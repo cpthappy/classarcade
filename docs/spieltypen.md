@@ -1,0 +1,157 @@
+# Class Arcade — Spieltypen
+
+**Stand:** 15.12.2026 · **Grundlage:** `brainstorm.md` §5, `architektur.md` §2.5
+
+> Aktuell ist genau ein Typ umgesetzt: **Quiz-Rennen** (`quiz_race`, Schema v1).
+> Die Hülle mit `type`-Feld ist aber schon so gebaut, dass ein zweiter Typ
+> dazukommt, ohne den ersten anzufassen. Dieses Dokument sammelt, was dafür
+> jeweils nötig wäre — als Entscheidungsgrundlage, nicht als Zusage.
+
+---
+
+## 1. Status auf einen Blick
+
+| Typ | Status | Schema-Aufwand | Renderer-Aufwand | Demo-Wert |
+|---|---|---|---|---|
+| **Quiz-Rennen** (`quiz_race`) | **implementiert** (Schema v1) | — | — | hoch |
+| **Zuordnungsspiel** (`match_pairs`) | im Brainstorming vorgesehen, zweiter Typ | klein | **groß** (Drag & Drop, Touch) | hoch |
+| **Lückentext** (`cloze`) | neue Idee, nicht im Brainstorming | klein | klein | mittel |
+| **Escape Room** | Stretch, bewusst nicht MVP | groß | groß | Teaser |
+
+Empfehlung am Ende: Quiz fertigstellen, dann `match_pairs`, `cloze` als günstiger
+dritter Typ, Escape Room parken.
+
+---
+
+## 2. Was ein neuer Typ mitbringt
+
+Die Mechanik steht schon — pro Typ sind es immer dieselben vier Teile:
+
+1. **Schema** — ein Modell mit eigenem `type`-Literal, in die `Game`-Union
+   (`backend/schemas/game.py`), plus `to_public()` ohne Lösungen.
+2. **Prompt** — eigener Prompt pro Typ, plus ein Testthema in der Eval-Suite.
+3. **Renderer** — eine Komponente in der Registry (`type` → Komponente).
+   Der Einstieg bleibt gleich, nur der Eintrag kommt dazu.
+4. **Scoring** — eine Funktion `score(game, answer) -> int` im Backend.
+   Bewertung gehört nie in den Renderer.
+
+Was **nicht** neu gebaut werden muss: Spiel anlegen, Frage-für-Frage-Generierung,
+Validierung mit Retry, QR/Link, Join-Flow, Ergebnisübersicht, Verfall.
+Das ist der Grund, warum die Hülle so früh festgezogen wurde.
+
+---
+
+## 3. Zuordnungsspiel (`match_pairs`)
+
+Begriffe links, Definitionen rechts, per Drag & Drop verbinden. Aus dem
+Brainstorming: „nur wenn der Kern steht".
+
+```jsonc
+{
+  "schema_version": 1,
+  "game_id": "uuid",
+  "type": "match_pairs",
+  "title": "Photosynthese — Begriff und Aufgabe",
+  "content_language": "de",
+  "ui_language": "de",
+  "grade_level": "Klasse 7",
+  "pairs": [
+    { "id": "p1", "left": "Chloroplast", "right": "Ort der Photosynthese" },
+    { "id": "p2", "left": "Stomata",     "right": "Aufnahme von CO2" },
+    { "id": "p3", "left": "Glucose",     "right": "Produkt der Photosynthese" }
+  ],
+  "extra_right": ["Zellkern"],        // optionale Ablenker, ohne Partner
+  "time_limit_seconds": 120
+}
+```
+
+**Entscheidungen, die dieser Typ erzwingt:**
+
+- **Reihenfolge der rechten Seite wird serverseitig gemischt.** Sonst wäre die
+  Paarung an der Reihenfolge ablesbar. `to_public()` mischt deterministisch
+  (Seed = `game_id`), damit die Vorschau reproduzierbar bleibt.
+- **Teilpunkte:** ein Punkt pro korrektes Paar, falsche Versuche kosten nichts,
+  werden aber gezählt (`attempts`) — die Auswertung soll zeigen, welche Paarung
+  schwer war.
+- **Bedienung ohne Drag:** Tippen auf links, dann rechts, als gleichwertiger Weg.
+  Drag & Drop ist auf Schultablets und mit Tastatur sonst schnell kaputt.
+- **`item_ref`** in der Antwort-Tabelle ist die Paar-ID (`p1`), `given` ist
+  `{"right_id": "p2"}` — deshalb steht in `architektur.md` schon `given jsonb`
+  statt `given_index int`.
+
+**Aufwand:** Schema + Prompt + Scoring etwa ein halber Tag, der Renderer
+(Drag, Touch, Tastatur, Layout) ein bis zwei Tage. Das ist der teuerste Teil,
+nicht die Generierung.
+
+---
+
+## 4. Lückentext (`cloze`) — günstiger Kandidat
+
+Nicht im Brainstorming, aber der billigste zweite Typ: derselbe Antwortmechanismus
+wie das Quiz, nur im Satz statt als Frage.
+
+```jsonc
+{
+  "schema_version": 1,
+  "type": "cloze",
+  "title": "Photosynthese — Lückentext",
+  "content_language": "de",
+  "ui_language": "de",
+  "grade_level": "Klasse 7",
+  "text": "Die Pflanze nimmt {{b1}} aus der Luft auf und gibt {{b2}} ab.",
+  "blanks": [
+    { "id": "b1", "options": ["CO2", "O2", "N2"], "correct_index": 0, "explanation": "…" },
+    { "id": "b2", "options": ["CO2", "O2", "N2"], "correct_index": 1, "explanation": "…" }
+  ]
+}
+```
+
+- Antwortmodell identisch zum Quiz (`{"index": 1}`), Scoring fast geschenkt.
+- Der Renderer ist der Quiz-Renderer mit anderem Layout — deutlich weniger Arbeit
+  als `match_pairs`, aber auch weniger „Wow" in der Demo.
+- Ehrlicher Hinweis: es ist eine Variation des Quiz, kein neues Spielgefühl.
+  Wenn die Demo „mehr als Quiz" zeigen soll, trägt `match_pairs` das besser.
+
+---
+
+## 5. Escape Room — warum bewusst nicht jetzt
+
+Aus dem Brainstorming: „als Demo-Teaser stark, als MVP zu teuer".
+
+- Braucht **serverseitigen Zustand pro Spieler:in** (Inventar, freigeschaltete Räume,
+  gelöste Rätsel). Die aktuelle Antwort-Tabelle ist absichtlich zustandslos.
+- Der **Rätselgraph** muss generiert *und* balanciert werden — deutlich schwerer
+  validierbar als eine einzelne Frage. Genau das Risiko „Modell liefert kaputtes
+  JSON" wird hier zum Spielspaß-Killer.
+- Der Demo-Nutzen pro investierter Stunde ist schlechter als bei `match_pairs`.
+
+Wenn er kommt, dann als eigener `type` mit eigener Zustands-Tabelle
+(`player_state`), nicht als Erweiterung des Quiz.
+
+---
+
+## 6. Was jetzt schon dafür getan ist
+
+| Baustein | Status |
+|---|---|
+| Hülle mit `type` + `schema_version` | steht (`game.py`) |
+| Getrennte Spieler-/Lehrkraft-Sicht (`to_public()`) | steht |
+| Antworten typagnostisch (`item_ref` + `given jsonb`) | in `architektur.md` angepasst |
+| Renderer-Registry | beim Bau von Stream B von Anfang an vorsehen |
+| Scoring pro Typ im Backend | beim Bau von Stream A von Anfang an vorsehen |
+
+Die letzten zwei Punkte sind je eine Zeile mehr beim ersten Typ und sparen beim
+zweiten Typ einen Umbau. Mehr Vorbereitung braucht es nicht.
+
+---
+
+## 7. Empfehlung
+
+1. **Quiz-Rennen fertig und poliert** — das ist die Demo.
+2. **`match_pairs` als zweiter Typ**, sobald der Kern steht. Er zeigt sichtbar,
+   dass Class Arcade ein Generator ist und kein einzelnes Quiz.
+3. **`cloze`** nur, wenn danach noch Zeit ist — billig, aber kein neues Gefühl.
+4. **Escape Room** bleibt Parkplatz, mit eigener Zustands-Tabelle als Bedingung.
+
+Entscheidung offen fürs Team: Reihenfolge 2/3 und ob `match_pairs` noch ins
+Buildathon-Fenster passt.

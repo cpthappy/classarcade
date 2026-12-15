@@ -1,0 +1,273 @@
+# Class Arcade — Architekturentwurf
+
+**Stand:** 15.12.2026 · **Status:** Entwurf, zur Abstimmung im Team
+**Grundlage:** `brainstorm.md` (Entscheidungen vom 15.12.2026)
+
+> Dieses Dokument zieht die technischen Konsequenzen aus den Brainstorming-Entscheidungen.
+> Es beschreibt das MVP. Alles aus dem Ideen-Parkplatz ist bewusst nicht enthalten,
+> die Architektur macht die Erweiterungen aber nicht kaputt.
+
+---
+
+## 1. Systemübersicht
+
+```
+                    ┌──────────────────────────────────────────────┐
+                    │                   Browser                    │
+                    │                                              │
+                    │  Lehrkraft-App        Spiel-Renderer         │
+                    │  (Generator, Vorschau, (spielt das           │
+                    │   QR, Auswertung)      Spiel-JSON)           │
+                    └──────────┬───────────────────┬──────────────┘
+                               │ HTTPS             │ HTTPS
+                    ┌──────────▼───────────────────▼──────────────┐
+                    │              Next.js (Frontend)             │
+                    │   Seiten: / · /create · /game/[id]          │
+                    │           /play/[id] · /results/[token]     │
+                    └──────────────────┬──────────────────────────┘
+                                       │ REST (JSON)
+                    ┌──────────────────▼──────────────────────────┐
+                    │            FastAPI (Backend)                │
+                    │                                             │
+                    │  /games      Spiel anlegen + generieren     │
+                    │  /games/{id} Spiel lesen (ohne Lösungen)    │
+                    │  /answers    Antwort schreiben              │
+                    │  /results    Auswertung (geheimer Link)     │
+                    └───────┬─────────────────────┬───────────────┘
+                            │                     │
+              ┌─────────────▼───────┐   ┌─────────▼───────────────────┐
+              │  Postgres (JSONB)   │   │  Fireworks / Nexus Auto     │
+              │  games · answers    │   │  Open-Weight-Modelle        │
+              └─────────────────────┘   │  Frage für Frage, parallel  │
+                                        └─────────────────────────────┘
+```
+
+**Ein einziges Deployment** (FastAPI + Postgres + Next.js-Export via Compose auf dem kleinen VPS).
+Kein Load Balancer, keine Queue, kein eigener Cache — die Latenz-Ziele werden durch
+Streaming-Generierung erreicht, nicht durch Infrastruktur.
+
+---
+
+## 2. Bausteine
+
+### 2.1 Next.js-Frontend
+
+Eine App, drei Sichten, die dieselben Daten lesen:
+
+| Route | Rolle | Daten |
+|---|---|---|
+| `/create` | Lehrkraft: Thema + Klassenstufe, Generierung live verfolgen, Fragen einzeln neu erzeugen | `POST /games`, Streaming, `POST /games/{id}/regenerate` |
+| `/game/{id}` | Vorschau + Teilen: QR-Code, Spiel-Link, geheimer Auswertungs-Link | `GET /games/{id}` (voll, inkl. Lösungen) |
+| `/play/{id}` | Schüler:in: Name eingeben, Spiel spielen, Punkte | `GET /games/{id}/play` (ohne Lösungen), `POST /answers` |
+| `/results/{token}` | Lehrkraft: wer hatte was falsch, welche Frage war zu schwer | `GET /results/{token}` |
+
+- Das Spiel-JSON wird im Frontend **nicht interpretiert, sondern gerendert**: ein Renderer-Einstieg,
+  der anhand von `type` auf den Quiz-Rennen-Renderer verzweigt. Später kommen Renderer dazu,
+  der Einstieg bleibt gleich.
+- QR-Code wird clientseitig erzeugt (Bibliothek, keine extra API) — ein Klick, Beamer fertig.
+
+### 2.2 FastAPI-Backend
+
+Drei Verantwortlichkeiten, sonst nichts:
+
+1. **Orchestrierung der Generierung** — Prompt bauen, Modell wählen, Antwort streamen,
+   mit Pydantic validieren, bei kaputtem JSON ein Retry mit Fehlerfeedback, danach klare Fehlermeldung.
+2. **Vertrag wahren** — `/play` liefert das Spiel-JSON **ohne** `correct_index`/Lösungsfelder;
+   erst `/games/{id}` (Vorschau, Lehrkraft) und `/results/{token}` sehen die Lösungen.
+3. **Ergebnisse verwalten** — pseudonym, am Spiel hängend, 7-Tage-Verfall.
+
+Kein Auth, keine Sessions, keine User-Tabelle. Der Spiel-Link ist das Token
+fürs Spielen, der geheime Auswertungs-Link (random, nur in der Antwort von `POST /games`
+sichtbar) ist das Token fürs Auswerten.
+
+### 2.3 Generierung (Stream A — der kritische Pfad)
+
+Latenz-Ziele aus dem Brainstorming: **erste Frage < 3 s, komplettes Spiel < 12 s.**
+
+```
+POST /games  {topic, grade_level, question_count, content_language, ui_language}
+   │
+   ├─ Spiel-Datensatz anlegen (status=generating), id + result_token zurückgeben
+   │
+   ├─ Frage 1: ein Modellaufruf, Antwort wird gestreamt
+   │     → validieren → in DB schreiben → Frontend rendert sofort
+   │
+   └─ Fragen 2..n: parallel im Hintergrund (asyncio-Task-Gruppe)
+         → jede Frage einzeln validieren und schreiben
+         → Frontend holt per Polling (oder Stream) nach
+   → wenn alle da: status=ready
+```
+
+- **Modellwahl pro Aufgabe** ist im Backend eine kleine Tabelle/Config:
+  Frageinhalte → stärkstes Textmodell; spätere Aufgaben (z. B. Schwierigkeitsabstufung)
+  → ggf. schnelleres, kleineres Modell. Nicht hart codieren.
+- **Regenerieren einer einzelnen Frage** ist derselbe Pfad wie Frage 1 — nur mit
+  `question_id` als Ziel. Der Vorschau-Button „Neu erzeugen" ruft genau das auf.
+- **Validierung ist die Grenze zwischen Modell und System:** Eine Frage zählt erst,
+  wenn sie gegen das Spiel-JSON-Schema besteht. Kaputt → ein Retry mit der Fehlermeldung
+  im Prompt → kaputt → Frage fehlt, `status` sagt es, Frontend zeigt einen
+  „Frage neu erzeugen"-Button. Kein Spiel bricht.
+- **Eval-Mini-Suite:** drei feste Testthemen, die dieselben Endpunkte aufrufen und die
+  Ergebnisse gegen das Schema prüfen. Läuft lokal vor jedem Push und zeigt, ob ein
+  Modellwechsel die Qualität senkt.
+
+### 2.4 Postgres (JSONB)
+
+Zwei Tabellen reichen fürs MVP:
+
+```sql
+games (
+  id              uuid primary key,
+  result_token    text unique not null,      -- geheimer Auswertungs-Link
+  status          text not null,             -- generating | ready | partial | failed
+  type            text not null,             -- 'quiz_race'
+  title           text,
+  topic           text not null,
+  grade_level     text not null,
+  content_language text not null,            -- Sprache des Spiels
+  ui_language     text not null,             -- Sprache der Oberfläche
+  question_count  int not null,
+  created_at      timestamptz not null default now(),
+  expires_at      timestamptz not null       -- created_at + 7 Tage
+)
+
+games_questions (
+  game_id     uuid references games(id) on delete cascade,
+  ordinal     int not null,                  -- Reihenfolge im Spiel
+  payload     jsonb not null,                -- eine Frage, exakt das Teil-Schema
+  primary key (game_id, ordinal)
+)
+
+answers (
+  game_id     uuid references games(id) on delete cascade,
+  item_ref    text not null,                 -- 'q1' bei quiz_race, 'p3' bei match_pairs
+  player_name text not null,                 -- pseudonym, kein Account
+  score       int not null,
+  given       jsonb not null,                -- typabhängig: {"index": 2} oder {"pairs": {...}}
+  created_at  timestamptz not null default now()
+)
+```
+
+- **Spiele als JSONB** wie entschieden: das Spiel-JSON liegt genau so in der DB, wie es
+  der Renderer liest. Kein Mapping, keine Migrationen pro Spieltyp.
+- **Antworten typagnostisch** (`item_ref` + `given` als JSONB statt `ordinal` +
+  `given_index`): ein zweiter Spieltyp braucht keine Migration der Antwort-Tabelle.
+  Das ist die einzige Stelle, an der wir für Erweiterbarkeit jetzt schon etwas zahlen.
+- **Verfall nach 7 Tagen:** ein täglicher Job (oder beim Lesen geprüft) löscht Spiele,
+  deren `expires_at` vorbei ist. Antworten kaskadieren mit.
+
+### 2.5 Spiel-JSON — der Vertrag (v1, nur Quiz-Rennen)
+
+Eine gemeinsame Hülle mit `type`, darunter typspezifische Felder. Das Schema
+(Pydantic + JSON-Schema-Export) ist der Vertrag zwischen Stream A und B und wird
+als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
+
+```jsonc
+{
+  "schema_version": 1,
+  "game_id": "uuid",
+  "type": "quiz_race",                 // Renderer-Einstieg
+  "title": "Photosynthese-Quiz",
+  "content_language": "de",            // Sprache der Fragen
+  "ui_language": "de",                 // Sprache der Oberfläche
+  "grade_level": "Klasse 7",
+  "questions": [
+    {
+      "ordinal": 1,
+      "prompt": "Welcher Teil der Pflanze fängt Licht ein?",
+      "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
+      "correct_index": 2,                // in /play/{id} weggelassen
+      "explanation": "Das Blatt enthält Chloroplasten…",
+      "time_limit_seconds": 20
+    }
+  ]
+}
+```
+
+- **`correct_index` wird nie an Spieler:innen geschickt.** Die Auswertung passiert im
+  Backend beim Schreiben der Antwort — der Client schickt nur die gewählte Option und
+  bekommt „richtig/falsch" zurück. Damit ist Schummeln per Browser-Konsole unmöglich.
+- **`explanation` ist MVP-Pflicht**, nicht Stretch: ein Satz, der die richtige Antwort
+  begründet. Er kostet im Prompt nichts und trägt die Selbstlerner-Erweiterung später.
+- Erweiterung = neues `type` plus neue Felder darunter, `schema_version` hochziehen.
+  Bestehende Renderer prüfen `type` und bleiben unberührt. Konkrete Vorschläge für
+  den zweiten Typ (Zuordnungsspiel, Lückentext) stehen in `spieltypen.md`.
+
+---
+
+## 3. Abläufe
+
+### 3.1 Der Demo-Flow (glücklicher Pfad)
+
+1. Lehrkraft: `/create`, Felder ausgefüllt → `POST /games`.
+2. Antwort kommt sofort: Spiel-ID, Status `generating`. Das Frontend startet
+   Polling von `GET /games/{id}/play`.
+3. Nach < 3 s taucht Frage 1 auf und ist klickbar — im Vorschau-Modus der Lehrkraft.
+4. Fragen 2–5 trudeln ein; wenn alle da sind, zeigt die Seite QR-Code + Links an.
+5. Schüler:in: `/play/{id}` → Name → spielt → `POST /answers` pro Frage.
+6. Lehrkraft: geheimer `/results/{token}`-Link → Tabelle pro Frage und Name.
+
+### 3.2 Fehlerpfade
+
+| Fall | Verhalten |
+|---|---|
+| Modell liefert kaputtes JSON | 1 Retry mit Fehlermeldung im Prompt, danach `partial` + Button „Frage neu erzeugen" |
+| ModellTimeout | wie oben, pro Frage isoliert — Frage 1 fehlschlagen darf das Spiel retten |
+| Alle Fragen fehlgeschlagen | `failed`, klare Fehlermeldung, kein QR-Code |
+| Spieler:in öffnet abgelaufenes Spiel | klare Meldung „Dieses Spiel ist nicht mehr verfügbar" |
+| Unbekannter `/results/{token}` | 404, keine Rückmeldung, ob die ID existiert |
+
+---
+
+## 4. Deployment & Infrastruktur (Stream D)
+
+- **Docker Compose**, drei Services: `frontend` (Next.js), `backend` (FastAPI + Uvicorn),
+  `db` (Postgres). Ein Befehl, reproduzierbar.
+- **VPS-Staging:** Compose lief hinter einem Caddy/Nginx, TLS über die beiden Domains
+  (play- / joinclassarcade.com). Ein `make deploy` reicht — das Demo-Video braucht
+  eine öffentliche URL, also muss Deployieren langweilig sein.
+- **Secrets** (Fireworks-API-Key) nur als Umgebungsvariablen aus `.env`, nie im Repo.
+- **CI (minimal):** Lint + Pydantic-Schema-Tests + die Drei-Themen-Eval-Suite.
+  Kein e2e-Framework im MVP.
+
+---
+
+## 5. Was die Architektur bewusst *nicht* hat
+
+- **Kein Auth, keine User-Tabellen** — Links sind die Tokens, wie entschieden.
+- **Keine Message-Queue, kein Redis, kein WebSocket im MVP** — Einzelspieler braucht
+  keine Echtzeit; Polling reicht und fällt nicht in der Demo auf. Der Live-Modus
+  (Ideen-Parkplatz) würde WebSockets nachrüsten — die FastAPI-Struktur hält dafür Platz,
+  aber nichts wird dafür vorgebaut.
+- **Keine Bilder, kein CDN, kein Cache-Layer** — Typografie und CSS tragen das Spiel.
+- **Kein Multi-Game-Schema-Design** — ein Typ, vollständig und poliert. Die Hülle mit
+  `type` ist die Erweiterungsklause, mehr nicht.
+
+---
+
+## 6. Konsequenzen für die Streams
+
+| Stream | Baut an | Blockiert von |
+|---|---|---|
+| **A — Generierung** | `POST /games`, Streaming-Pipeline, Validierung, Modellwahl, Eval-Suite | Spiel-JSON-Schema (mit Stream B festziehen) |
+| **B — Spiel-Frontend** | Renderer-Einstieg, Quiz-Rennen-Renderer, `/play` | Spiel-JSON-Schema (ohne `correct_index` lesen können) |
+| **C — Sharing & Lehrkraft** | QR/Link, `/results`, Join-Flow | `result_token`-Vertrag (eine Zeile, früh fixieren) |
+| **D — Infra** | Compose, Domains, Deploy, CI | nichts — startet sofort |
+
+**Erster gemeinsamer Meilenstein:** Spiel-JSON-Schema v1 als Datei im Repo —
+`backend/schemas/game.py` (Pydantic) plus exportiertes JSON-Schema in
+`docs/schema/game.v1.json` und `docs/schema/game.v1.public.json` (ohne Lösungen) —
+*bevor* Stream A und B parallel anfangen. Das ist die direkte Umsetzung der
+Risiko-Gegenmaßnahme „Vertrag vor dem ersten Feature festziehen".
+
+---
+
+## 7. Offene Punkte fürs Team
+
+- [x] Spiel-JSON-Schema v1 geschrieben (`backend/schemas/game.py`, Tests in
+      `backend/tests/`, JSON-Export in `docs/schema/`) — festgelegt: 2–6 Optionen,
+      `time_limit_seconds` mit Default 20 s, `explanation` Pflicht
+- [ ] Schema v1 von Stream B abnehmen (Renderer liest `game.v1.public.json`)
+- [ ] Modell-Auswahl konkret: welches Open-Weight-Modell für Fragen, welches fürs Retrying
+- [ ] Polling-Intervall / Streaming-Format fürs Nachladen der Fragen 2–n
+- [ ] Wer baut was zuerst — Reihenfolge innerhalb der Streams
