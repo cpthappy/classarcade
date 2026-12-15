@@ -27,9 +27,10 @@ class Settings(BaseSettings):
     fireworks_base_url: str = "https://api.fireworks.ai/inference/v1"
     cors_origins: str = "http://localhost:3000"
 
-    # Modelle pro Aufgabe. IDs im Fireworks-Katalog geprüft (15.12.2026).
-    model_first: str = "accounts/fireworks/models/deepseek-v4p1-flash"
-    model_questions: str = "accounts/fireworks/models/kimi-k3p1-pro"
+    # Der Nexus-Plan erlaubt nur den Router (direkte Modell-IDs → 403).
+    # Der Router wählt pro Aufruf ein offenes Modell (z. B. glm-5p3-flash).
+    model_first: str = "nexus"
+    model_questions: str = "nexus"
     model_temperature: float = 0.7
     model_max_tokens: int = 800
     model_timeout_first_seconds: float = 20.0
