@@ -1,0 +1,39 @@
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--pill);
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.link:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.link[aria-current="page"] {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+/* Auf schmalen Geräten bekommt die Menüleiste eine eigene Zeile. */
+@media (max-width: 700px) {
+  .nav {
+    order: 3;
+    width: 100%;
+    margin-left: 0;
+    padding-top: var(--s-2);
+    border-top: 1px solid var(--line);
+  }
+}

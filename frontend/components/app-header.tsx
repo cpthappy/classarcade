@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { AppNav } from "./app-nav";
 import { ThemeSwitch } from "./theme-switch";
 
 import styles from "./app-header.module.css";
@@ -13,6 +14,7 @@ export function AppHeader() {
         </span>
         <span className={styles.wordmark}>Class Arcade</span>
       </Link>
+      <AppNav />
       <ThemeSwitch />
     </header>
   );
