@@ -1,4 +1,6 @@
+import { CreateForm } from "@/components/create/create-form";
 import { PageHead } from "@/components/page-head";
+import { getMode } from "@/lib/modes";
 
 import styles from "./page.module.css";
 
@@ -7,12 +9,9 @@ export default function KlausurtrainerPage() {
     <div className={styles.page}>
       <PageHead
         title="Klausurtrainer"
-        lead="Mehr Fragen, Rückmeldung erst am Ende. Dieser Modus ist noch nicht gebaut."
+        lead="Für die Vorbereitung auf eine Arbeit, mit Rückmeldung am Ende."
       />
-      <p className={styles.note}>
-        Der Ablauf wird derselbe wie beim Quiz: Thema, Klassenstufe, Generierung. Nur
-        Anzahl der Fragen und Zeitpunkt der Rückmeldung ändern sich.
-      </p>
+      <CreateForm mode={getMode("klausurtrainer")} />
     </div>
   );
 }

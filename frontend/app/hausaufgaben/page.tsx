@@ -1,4 +1,6 @@
+import { CreateForm } from "@/components/create/create-form";
 import { PageHead } from "@/components/page-head";
+import { getMode } from "@/lib/modes";
 
 import styles from "./page.module.css";
 
@@ -7,12 +9,9 @@ export default function HausaufgabenPage() {
     <div className={styles.page}>
       <PageHead
         title="Hausaufgaben"
-        lead="Kurze Einheit mit sofortiger Rückmeldung. Dieser Modus ist noch nicht gebaut."
+        lead="Kurz gehalten, mit sofortiger Rückmeldung zu jeder Antwort."
       />
-      <p className={styles.note}>
-        Der Ablauf wird derselbe wie beim Quiz: Thema, Klassenstufe, Generierung. Nur
-        Anzahl der Fragen und Zeitpunkt der Rückmeldung ändern sich.
-      </p>
+      <CreateForm mode={getMode("hausaufgaben")} />
     </div>
   );
 }
