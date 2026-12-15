@@ -22,7 +22,7 @@ infra/
 | Terraform ≥ 1.6 | `brew install hashicorp/tap/terraform` |
 | Ansible + Collection | `pip install ansible-core` bzw. vorhandenes Ansible |
 
-Kosten: eine `cx22` (2 vCPU, 4 GB) liegt bei wenigen Euro im Monat, die IPv4
+Kosten: eine `cpx22` (4 GB RAM) liegt bei wenigen Euro im Monat, die IPv4
 kostet extra. `cax11` (ARM) ist günstiger und funktioniert, weil alle Images
 im Repo multi-arch sind.
 

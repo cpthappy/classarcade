@@ -1,7 +1,7 @@
 # Kopie nach terraform.tfvars (gitignored), nur abweichende Werte eintragen.
 
 # name = "classarcade-staging"
-# server_type = "cx22"        # cax11 ist günstiger, aber arm64
+# server_type = "cpx22"       # cax11 ist günstiger, aber arm64
 # location    = "nbg1"
 # image       = "ubuntu-24.04"
 

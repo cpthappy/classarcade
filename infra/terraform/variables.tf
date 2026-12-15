@@ -12,9 +12,9 @@ variable "name" {
 }
 
 variable "server_type" {
-  description = "cx22 (x86, 2 vCPU / 4 GB) oder cax11 (ARM, günstiger). Beide laufen mit den Images im Repo."
+  description = "cpx22 (x86, 4 GB RAM) oder cax11 (ARM, günstiger). Beide laufen mit den Images im Repo."
   type        = string
-  default     = "cx22"
+  default     = "cpx22"
 }
 
 variable "location" {
