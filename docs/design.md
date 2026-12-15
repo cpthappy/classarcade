@@ -171,15 +171,17 @@ Fehler sagen, was passiert ist und was jetzt zu tun ist.
 | Route | Rolle | Stream |
 |---|---|---|
 | `/create` | Thema, Klassenstufe, Spieltyp, Generierung verfolgen | C |
+| `/klausurtrainer` | Platzhalter, später derselbe Ablauf mit mehr Fragen | C |
+| `/hausaufgaben` | Platzhalter, später derselbe Ablauf mit sofortiger Rückmeldung | C |
 | `/game/{id}` | Vorschau, Link, QR Code, geheimer Auswertungslink | C |
 | `/results/{token}` | Teilnahme, Punkte, schwere Fragen | C |
 | `/play/{id}` | Name, Fragen, Rückmeldung, Punkte | B |
 
 Gemeinsame Bausteine gehören beiden Streams. Änderungen daran gehen durch beide.
 
-Modi wie Klausurtrainer oder Hausaufgaben sind Voreinstellungen im Ablauf
-`/create`, keine eigenen Routen. Sie stehen in der Seitenleiste und ändern
-Anzahl, Zeitlimit und Rückmeldung, nicht den Bildschirmaufbau.
+Modi wie Klausurtrainer oder Hausaufgaben haben eigene Einstiegsseiten, nutzen
+aber denselben Ablauf wie `/create`. Sie ändern Anzahl, Zeitlimit und Rückmeldung,
+nicht den Bildschirmaufbau.
 
 Zwei Hostnamen, eine App: `playclassarcade.com` zeigt die Lehrkraftansicht mit
 Seitenleiste, `joinclassarcade.com` nur `/play/{id}`. Teilen Links und QR Codes

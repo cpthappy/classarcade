@@ -75,10 +75,6 @@
   color: var(--primary);
 }
 
-.item[aria-disabled="true"] {
-  opacity: 0.55;
-}
-
 .itemTop {
   display: flex;
   align-items: center;
@@ -96,14 +92,6 @@
   color: var(--muted);
   font-size: 0.78rem;
   line-height: 1.4;
-}
-
-.soon {
-  color: var(--muted);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .footer {
