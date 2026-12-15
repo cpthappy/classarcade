@@ -1,0 +1,11 @@
+# Kopieren nach `group_vars/staging/vault.yml` und verschlüsseln:
+#
+#   ansible-vault encrypt group_vars/staging/vault.yml
+#
+# Das Vault-Passwort liegt in ~/.config/classarcade/vault_pass
+# (steht so in ansible.cfg, Datei ist gitignored).
+#
+# Die Datei selbst bleibt gitignored — in ein öffentliches Repo gehört
+# auch Verschlüsseltes nicht, wenn es nicht sein muss.
+
+vault_fireworks_api_key: CHANGE_ME
