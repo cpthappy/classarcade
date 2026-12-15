@@ -61,9 +61,9 @@ Dazu gehört ein **vorab generiertes Fallback-Spiel**, falls das Modell in der D
 - [x] Einzelne Frage neu erzeugen
 - [ ] Eval-Suite mit drei festen Testthemen — gültiges JSON **und** fachliche Korrektheit
 
-**Zwischenstand:** Solange M2 fehlt, zeigt `/create` den Zustand „Der Generator ist
-noch nicht angeschlossen“ und sperrt die Aktion. Kein HTTP Statuscode im Text, kein
-Versprechen auf eine Latenz.
+**Zwischenstand:** Die Generierung ist im Backend vorhanden. Ohne `FIREWORKS_API_KEY`
+antwortet sie mit `upstream_unavailable`, und `/create` zeigt die Meldung des Backends
+ohne Statuscode. Vorschau und Teilen warten auf die Spieleransicht.
 
 **Abnahme:** drei Themen, je erste Frage < 3 s und komplett < 12 s, kein kaputtes JSON in der Ausgabe, keine fachlich falsche Frage.
 
@@ -97,7 +97,7 @@ Details und JSON-Beispiele in `spieltypen.md`.
 | **Quiz-Rennen** (`quiz_race`) | MVP | M2–M3 | — |
 | **Zuordnungsspiel** (`match_pairs`) | geplant, nach MVP | nach M4 | Demo-Story läuft ohne ihn; Renderer 1–2 Tage |
 | **Lückentext** (`cloze`) | optional | nach `match_pairs` | nur wenn Zeit bleibt |
-| **Escape Room** | geparkt | nicht im Buildathon | eigene `player_state`-Tabelle nötig |
+| **Escape Room** | geparkt, in der Leiste als „in Vorbereitung“ sichtbar | nicht im Buildathon | eigene `player_state`-Tabelle nötig |
 
 **Regel:** Ein Spieltyp vollständig und poliert schlägt drei halbfertige.
 `match_pairs` wird erst angefangen, wenn M4 steht — nicht parallel zum Quiz.

@@ -72,9 +72,10 @@ Akzente. Die Leitfarben werden heller, damit sie auf dunklem Grund Kontrast halt
 
 Beide Fassungen sind gleichwertig und werden getestet. Kontrast mindestens AA.
 
-**Darstellung:** Vorgabe ist `prefers-color-scheme`. In der App gibt es einen
-Umschalter mit Auto, Hell und Dunkel. Die Wahl liegt in `localStorage`, wird vor
-dem ersten Zeichnen gesetzt (kein Aufblitzen) und gilt für beide Ansichten.
+**Darstellung:** Vorgabe ist `prefers-color-scheme`. In der App schaltet ein
+Symbolknopf zwischen Hell und Dunkel, ohne eigene Wahl gilt Auto. Die Wahl liegt in
+`localStorage`, wird vor dem ersten Zeichnen gesetzt (kein Aufblitzen) und gilt für
+beide Ansichten.
 
 ### 1.3 Radien und Schatten
 
@@ -88,6 +89,8 @@ dem ersten Zeichnen gesetzt (kein Aufblitzen) und gilt für beide Ansichten.
 - Hell: `0 1px 2px rgba(32,33,36,.08), 0 8px 24px rgba(32,33,36,.07)`
 - Dunkel: `0 1px 2px rgba(0,0,0,.40), 0 8px 24px rgba(0,0,0,.35)`
 - Keine harten Versatzschatten.
+- Marke: Verlauf von `--primary` nach `--violet`.
+- Hintergrund: zwei weiche Lichtflächen in `--primary` und `--violet`, sehr leise und langsam wandernd.
 
 ### 1.4 Abstände
 
@@ -118,7 +121,13 @@ dem ersten Zeichnen gesetzt (kein Aufblitzen) und gilt für beide Ansichten.
 - **Hauptaktion:** `--primary`, Text `--primary-ink`, Radius `--r-sm`. Eine pro Bildschirm.
 - **Nebenaktion:** transparent, 1 px `--line`.
 - **Chip:** Pille, `--surface`, 1 px `--line`. Gewählt: `--primary-soft`, Rahmen `--primary`, Text `--primary`.
-- **Klassenstufe:** Segment Control als Radiogruppe in einer Reihe, Trefferfläche 44 px. Auf schmalen Breiten waagerecht scrollbar, nicht zufällig umbrechend.
+- **Klassenstufe:** Segment Control als Radiogruppe in einer Reihe, Trefferfläche 44 px. Gewählt: Fläche `--primary`, Text `--primary-ink`. Auf schmalen Breiten waagerecht scrollbar, nicht zufällig umbrechend.
+- **Symbol:** eigene Linienzeichnung, 20 px, `currentColor`. Kein Iconpaket.
+- **Materialien:** gestrichelte Fläche in `--surface-2`, Dateien auswählen, Liste der Namen, ehrlicher Hinweis auf den fehlenden Upload.
+- **Teilen:** Linkfeld mit Kopierknopf, QR Platzhalter mit Beschriftung.
+- **Schritte:** nummerierte Abschnitte im Formular. Quiz: `1 · Thema`, `2 · Klassenstufe`, `3 · Anzahl Fragen`, `4 · Modus`. Probeklausuren: `1 · Thema`, `2 · Klassenstufe`, `3 · Materialien`.
+- **Anzahl Fragen:** Zähler mit 1 bis 10, Vorgabe aus dem Modus, Trefferfläche 44 px.
+- **Vorschau:** Karte rechts, gleich hoch wie das Formular, mit Modus, Klassenstufe, Thema und einem Satz Erklärung.
 - **Eingabe:** `--surface`, 1 px `--line-strong`, Radius `--r-sm`. Label sichtbar darüber.
 - **Antwort:** `--surface`, 1 px `--line`, Radius `--r-sm`, links Buchstabe in eigener Farbe. Gewählt: Ring in `--primary`. Richtig: `--good-soft` und `--good`. Falsch: `--bad-soft` und `--bad`.
 - **Rückmeldung:** Fläche `--good-soft` oder `--bad-soft`, linker Rand 3 px, immer mit Wort.
@@ -126,7 +135,7 @@ dem ersten Zeichnen gesetzt (kein Aufblitzen) und gilt für beide Ansichten.
 - **Tabelle:** Kopfzeile `--muted`, dünne Linien, Zahlen rechtsbündig.
 - **Fortschritt:** 6 px, Fläche `--line`, Füllung `--primary`.
 - **Schrittleiste:** vier Pillen, aktueller Schritt in `--primary-soft`.
-- **Darstellung:** Umschalter mit Auto, Hell und Dunkel. Die Wahl wird gespeichert.
+- **Darstellung:** ein Symbolknopf, Sonne oder Mond. Ohne eigene Wahl gilt Auto.
 - **Fokus:** `outline: 2px solid var(--primary); outline-offset: 2px`.
 
 ---
@@ -135,15 +144,18 @@ dem ersten Zeichnen gesetzt (kein Aufblitzen) und gilt für beide Ansichten.
 
 | Fläche | Breite |
 |---|---|
-| App Hülle | `1080px` |
-| Seitenleiste | `248px` |
+| App Rahmen | volle Breite, 16 px Rand |
+| Seitenleiste | `264px`, eingeklappt `76px` |
+| Arbeitsfläche | `1600px` |
 | Lesespalte | `720px` |
 | Umbruch auf eine Spalte | `860px` |
 | Handy unterste Breite | `360px` |
 
-Die Lehrkraftansicht hat links eine Seitenleiste mit Marke, Moduswahl und
-Darstellung. Sie ist so hoch wie ihr Inhalt. Unter `860px` wird daraus eine
-Kopfleiste, der Inhalt rutscht darunter.
+Die Lehrkraftansicht ist ein zusammenhängender Rahmen. Oben die Kopfleiste mit
+Menü, Marke und Darstellung, darunter links die Leiste mit Bereich und Bibliothek,
+getrennt nur durch Linien. Die Leiste lässt sich auf Symbole einklappen und hält die
+Wahl in `localStorage`. Rechts die Arbeitsfläche. Unter `860px` wird aus der Leiste
+eine Kopfleiste.
 
 Trefferflächen mindestens 44 px. Kein waagerechtes Scrollen. Lehrkraft zuerst am
 Desktop, Spieleransicht zuerst am Handy.
@@ -166,9 +178,8 @@ Jeder Bildschirm braucht leer, lädt, Fehler und fertig.
 
 Fehler sagen, was passiert ist und was jetzt zu tun ist.
 
-Solange der Generator fehlt, zeigt `/create` den Zustand **noch nicht verfügbar**:
-Aktion gesperrt, ein Satz Erklärung in `--surface-2` mit linker Linie, kein Fehlerrot
-und kein HTTP Statuscode im Text.
+Ist die Generierung nicht konfiguriert, zeigt `/create` die Meldung des Backends in
+`--bad-soft` mit linker Linie, ohne Statuscode und ohne Schuldzuweisung.
 
 ---
 
@@ -177,18 +188,20 @@ und kein HTTP Statuscode im Text.
 | Route | Rolle | Stream |
 |---|---|---|
 | `/create` | Thema, Klassenstufe, Spieltyp, Generierung verfolgen | C |
-| `/klausurtrainer` | Platzhalter, später derselbe Ablauf mit mehr Fragen | C |
+| `/probeklausuren` | Ablauf mit mehr Fragen und Materialien | C |
 | `/hausaufgaben` | Platzhalter, später derselbe Ablauf mit sofortiger Rückmeldung | C |
 | `/game/{id}` | Vorschau, Link, QR Code, geheimer Auswertungslink | C |
+| `/game/demo` | Demo der Teilen Seite: Link und QR Platzhalter, Teil des Erstell Ablaufs | C |
 | `/results/{token}` | Teilnahme, Punkte, schwere Fragen | C |
 | `/play/{id}` | Name, Fragen, Rückmeldung, Punkte | B |
 
 Gemeinsame Bausteine gehören beiden Streams. Änderungen daran gehen durch beide.
 
-Modi wie Klausurtrainer oder Hausaufgaben haben eigene Routen, rendern aber
+Modi wie Probeklausuren oder Hausaufgaben haben eigene Routen, rendern aber
 denselben Formularbaustein mit einer `mode` Eigenschaft. Es gibt keine
-Platzhalterseiten. Jede Seite zeigt den Modus im Formular und markiert ihn in der
-Seitenleiste.
+Platzhalterseiten. Probeklausuren zeigen keine Spieltypen, das Quiz zeigt
+Quiz, Zuordnung und Lückentext. Hausaufgaben ist in der Leiste als „Bald“
+markiert und nicht klickbar.
 
 Zwei Hostnamen, eine App: `playclassarcade.com` zeigt die Lehrkraftansicht mit
 Seitenleiste, `joinclassarcade.com` nur `/play/{id}`. Teilen Links und QR Codes
@@ -203,12 +216,12 @@ zeigen immer auf `joinclassarcade.com`.
 3. Trefferflächen mindestens 44 px.
 4. Nichts unter `0.68rem`, keine kursive Schrift, zwei Familien.
 5. Fokus immer sichtbar.
-6. Bewegung höchstens 200 ms, bei reduzierter Bewegung aus.
-7. Keine Bilder, keine Iconsammlung, keine Verläufe.
+6. Bewegung in der Oberfläche höchstens 200 ms. Der Hintergrund darf langsam und leise wandern, bei reduzierter Bewegung ist beides aus.
+7. Keine Bilder. Verläufe nur für Marke und leisen Hintergrund. Symbole nur als eigener kleiner Satz Linienzeichnungen.
 8. Neue Bausteine: Eintrag hier und Beispiel in `design.html`.
 9. Token ändern: `design.md`, `design.html` und `globals.css` im selben PR.
 10. Abnahme durch beide Frontendbereiche.
-11. Darstellung: Auto, Hell, Dunkel. Beide Paletten sind gleichwertig.
+11. Darstellung: Auto ist die Vorgabe, der Symbolknopf wechselt zwischen Hell und Dunkel. Beide Paletten sind gleichwertig.
 12. Kein HTTP Statuscode im Fließtext. Fehler sagen, was passiert ist und was jetzt zu tun ist.
 
 ---
