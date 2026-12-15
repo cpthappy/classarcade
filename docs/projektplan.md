@@ -32,7 +32,9 @@ Dazu gehört ein **vorab generiertes Fallback-Spiel**, falls das Modell in der D
 - [x] Architekturentwurf (`architektur.md`)
 - [x] Spiel-JSON v1 als Pydantic-Modell + JSON-Export + Tests (`backend/schemas/`)
 - [x] Spieltypen-Entwurf, zweiter Typ konkretisiert (`spieltypen.md`)
+- [x] HTTP-API-Vertrag v1 (`api.md`): Endpunkte, Fehlerformat, SSE, `result_token`-Gating
 - [ ] Schema v1 von Stream B abnehmen
+- [ ] API-Vertrag v1 von Stream B und C abnehmen
 
 **Ergebnis:** Stream A und B können parallel starten, ohne aneinander vorbeizubauen.
 
@@ -52,7 +54,8 @@ Dazu gehört ein **vorab generiertes Fallback-Spiel**, falls das Modell in der D
 - [ ] `POST /games`: Spiel anlegen, Status `generating`, sofort ID zurück
 - [ ] Frage 1 streamen, Fragen 2–n parallel im Hintergrund
 - [ ] Validierung mit einem Retry, danach `partial` statt Absturz
-- [ ] `GET /games/{id}/play` ohne Lösungsfelder
+- [ ] `GET /games/{id}/play` ohne Lösungsfelder (Snapshot, `api.md` §4.2)
+- [ ] `GET /games/{id}/events` als SSE: `snapshot` → `question` → `status` → `done` (§4.3)
 - [ ] Einzelne Frage neu erzeugen
 - [ ] Eval-Suite mit drei festen Testthemen
 
@@ -117,8 +120,9 @@ M4 braucht M2 und M3.
 
 - [ ] Zielbild bestätigen (Georg, Sebastian) — ein Absatz, den alle zitieren
 - [ ] Schema v1 abnehmen (Stream B)
+- [ ] API-Vertrag v1 abnehmen (Stream B und C) — `api.md`
 - [ ] Modellwahl konkret: welches Open-Weight-Modell für Fragen, welches für Retries
-- [ ] Nachladen der Fragen 2–n: Polling oder SSE
+- [ ] Rate-Limit für `POST /games` und `regenerate` festlegen (`api.md` §9)
 - [ ] `match_pairs` im Buildathon-Fenster: ja/nein — Entscheidung nach M3
 - [ ] Wer schreibt das Demo-Skript
 

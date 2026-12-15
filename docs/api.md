@@ -1,0 +1,520 @@
+# Class Arcade — HTTP-API-Vertrag v1
+
+**Stand:** 15.12.2026 · **Status:** Entwurf zur Abnahme durch Stream A, B und C
+**Grundlage:** `architektur.md` §2–§3 · Spiel-JSON: `backend/schemas/game.py`,
+`docs/schema/game.v1.json`, `docs/schema/game.v1.public.json`
+**Abgeglichen mit:** `backend/app/main.py`, `backend/app/config.py`, `Caddyfile`,
+`docker-compose.yml` (Stand M1)
+
+> Dieses Dokument ist der Vertrag zwischen Frontend und Backend auf HTTP-Ebene.
+> Es ergänzt das Spiel-JSON, es ersetzt es nicht: Wo immer ein Spiel oder eine Frage
+> im Body steht, ist **exakt** das exportierte Schema gemeint. Weicht die
+> Implementierung hiervon ab, ist die Implementierung falsch — nicht das Dokument.
+
+---
+
+## 0. Prinzipien
+
+1. **Ein Datenvertrag, zwei Sichten.** Spieler:innen sehen `game.v1.public.json`,
+   Lehrkräfte sehen `game.v1.json`. Kein drittes Format für „fast fertig".
+2. **Lösungen nur mit Token.** `correct_index` und `explanation` verlassen den Server
+   ausschließlich über die `result_token`-geschützten Endpunkte — oder als Antwort
+   *nachdem* eine Antwort akzeptiert wurde.
+3. **Der Event-Stream ist immer die Spieler-Sicht.** Auch die Lehrkraft-Vorschau
+   streamt ohne Lösungen; die Lösung holt sie sich bei Bedarf über die Vollansicht.
+   Damit gibt es keinen Modus, in dem versehentlich Lösungen in den Stream geraten.
+4. **Generierung ist Zustand, nicht ein Request.** `POST /games` kehrt sofort zurück;
+   alles Weitere ist Lesen von Zustand (Snapshot) oder Abonnieren von Änderungen (SSE).
+5. **Kein Auth, Links sind die Identität.** `game_id` öffnet das Spiel, `result_token`
+   die Lehrkraft-Sicht. Für API-Aufrufe geht der Token als `Authorization`-Header
+   (nicht in die URL, damit er nicht in Logs und Referrern landet); einzig die
+   Auswertungs-*Seite* trägt ihn im Pfad (`/results/{token}`), weil sie der
+   teilbare Link ist.
+
+### 0.1 Was schon existiert (M1)
+
+Der Vertrag baut auf dem Grundgerüst aus M1 auf (Branch `infra-hetzner` bzw.
+`m1-grundgeruest`), er ersetzt es nicht:
+
+| Ort | Zustand |
+|---|---|
+| `backend/app/main.py` | FastAPI-App mit Lifespan und CORS; bisher nur `/health/live`, `/health/ready` |
+| `backend/app/config.py` | `Settings` aus `.env`: `DATABASE_URL`, `FIREWORKS_API_KEY`, `FIREWORKS_BASE_URL`, `CORS_ORIGINS` |
+| `backend/app/db.py` | async Engine, `get_session()` als Dependency, `check_db()`, `dispose_engine()` |
+| `docker-compose.yml` | `db`, `backend` (`:8000`, nur Loopback), `frontend` (`:3000`), `caddy` (Profil `staging`) |
+| `Caddyfile` | `handle_path /api/*` → `backend:8000` (Präfix weg), Rest → `frontend:3000` |
+| `backend/schemas/game.py` | Spiel-JSON v1, Quelle der Wahrheit für §4.2/§4.4 |
+| `backend/requirements.txt` | `fastapi`, `uvicorn`, `pydantic-settings`, `sqlalchemy[asyncio]`, `asyncpg` (im M1-Branch; `main` hat bisher nur `pydantic`) |
+| `backend/Dockerfile` | kopiert `app/` und `schemas/`, startet `uvicorn app.main:app` — neue Router unter `app/` brauchen kein Dockerfile-Update |
+| `.github/workflows/ci.yml` | Ruff, Pytest gegen einen Postgres-Service, Frontend-Typen + Build, `docker compose config`, Terraform/Ansible |
+
+**Was noch fehlt und womit dieser Vertrag es festlegt:** keine Router (nur Health),
+keine Tabellen und kein Migrationswerkzeug, kein Modell-Client, kein API-Client im
+Frontend. Die Spiel-Endpunkte kommen als Router unter `backend/app/routers/`, in
+`main.py` eingebunden — **ohne** `/api`-Präfix (§1). `get_session()` aus `app/db.py`
+ist die fertige Dependency dafür.
+
+---
+
+## 1. Gemeinsame Konventionen
+
+| Thema | Regel |
+|---|---|
+| Base-URL (Browser) | `/api/...`. Caddy (`handle_path /api/*`) **entfernt** das Präfix: die FastAPI-Routen heißen `/games`, `/answers`, `/results` — ohne `/api`. Neue Router also ohne Präfix registrieren, sonst gibt es in Staging ein 404, das lokal nie auftritt. |
+| Base-URL (Server) | Next.js-Serverkomponenten dürfen `BACKEND_URL` (`http://backend:8000`) direkt sprechen. Alles, was im Browser läuft — SSE, `localStorage`, Antworten — geht über `/api/*`. |
+| Format | JSON, `Content-Type: application/json; charset=utf-8` |
+| IDs | `game_id`, `player_id` als UUIDv4 in Kleinschreibung |
+| Zeit | ISO 8601 mit Zeitzone, UTC (`2026-12-15T11:50:00Z`) |
+| Sprache | `content_language` / `ui_language` als BCP-47-nah, Muster wie im Spiel-JSON |
+| Unbekannte Felder | Requests mit zusätzlichen Feldern werden abgelehnt (422), nicht still ignoriert |
+| CORS | In Staging gleiche Origin, keine Ausnahme nötig. Lokal (Frontend `:3000` → Backend `:8000`) ist die `CORSMiddleware` mit `CORS_ORIGINS` bereits in `app/main.py` aktiv und bleibt. |
+
+**Lehrkraft-Token:** `Authorization: Bearer <result_token>`. Der Token wird **einmalig**
+in der Antwort auf `POST /games` ausgeliefert und ist danach nicht mehr abrufbar.
+Geht er verloren, ist die Auswertung verloren — das Frontend speichert ihn deshalb
+lokal und hängt ihn an den Auswertungs-Link.
+
+---
+
+## 2. Fehlerformat
+
+Jeder Fehler hat denselben Umschlag, unabhängig vom Statuscode:
+
+```json
+{
+  "error": {
+    "code": "game_expired",
+    "message": "Dieses Spiel ist nicht mehr verfügbar."
+  }
+}
+```
+
+`message` ist für Menschen, `code` für Code. `message` wird in `ui_language` des
+Spiels geliefert, wenn das Spiel bekannt ist, sonst Deutsch.
+
+| HTTP | `code` | Wann |
+|---|---|---|
+| 400 | `invalid_request` | Body formal kaputt (kein JSON, falscher Typ) |
+| 401 | `invalid_token` | `result_token` fehlt oder passt nicht |
+| 404 | `game_not_found` | unbekannte `game_id` oder unbekannter Token — **nie** unterscheiden |
+| 404 | `question_not_found` | `ordinal` außerhalb von `1..expected_question_count` |
+| 409 | `answer_already_submitted` | für dieses Item liegt bereits eine **andere** Antwort vor |
+| 409 | `game_not_ready` | Aktion setzt `status=ready` voraus (z. B. Auswertung) |
+| 410 | `game_expired` | `expires_at` überschritten |
+| 422 | `validation_error` | Pydantic-Validierung; `details` enthält die Feldpfade |
+| 502 | `generation_failed` | Modell liefert nach Retry kein gültiges Spiel |
+| 503 | `upstream_unavailable` | Fireworks nicht erreichbar / Timeout |
+
+FastAPI liefert bei 422 standardmäßig `{"detail": [...]}`. Das wird per
+Exception-Handler in den Umschlag oben übersetzt (`details` statt `detail`), damit
+das Frontend genau einen Fehlerpfad hat.
+
+**Ausnahme: `/health/*`.** Die beiden Endpunkte existieren seit M1 mit ihrem eigenen,
+flachen Format (`{"status": "ok", "db": "up"}` bzw. 503 mit `{"status": "degraded",
+"db": "down"}`). Sie sind Infrastruktur, nicht Spiellogik — sie behalten das Format,
+damit Compose-Healthcheck und Deploy-Skripte nicht angefasst werden müssen.
+
+---
+
+## 3. Spielstatus
+
+| `status` | Bedeutung | Übergänge |
+|---|---|---|
+| `generating` | Spiel angelegt, Fragen trudeln ein | → `ready`, `partial`, `failed` |
+| `ready` | alle `expected_question_count` Fragen gültig vorhanden | Endzustand |
+| `partial` | mindestens eine Frage fehlt dauerhaft (Retry gescheitert) | → `generating` (Regenerate), `ready` |
+| `failed` | keine einzige Frage gültig | → `generating` (Regenerate) |
+
+`status` ist **abgeleitet**, nicht frei setzbar: `ready` heißt, dass
+`questions` lückenlos `1..expected_question_count` abdeckt.
+
+---
+
+## 4. Endpunkte
+
+| Methode | Pfad | Sicht | Zweck |
+|---|---|---|---|
+| `POST` | `/api/games` | Lehrkraft | Spiel anlegen, Generierung starten |
+| `GET` | `/api/games/{id}/play` | Spieler:in | Snapshot: Status + fertige Fragen |
+| `GET` | `/api/games/{id}/events` | beide | SSE: neue Fragen und Statuswechsel live |
+| `GET` | `/api/games/{id}` | Lehrkraft 🔒 | Vollansicht inkl. Lösungen, `missing_ordinals` |
+| `POST` | `/api/games/{id}/questions/{ordinal}/regenerate` | Lehrkraft 🔒 | eine Frage neu erzeugen |
+| `POST` | `/api/answers` | Spieler:in | Antwort abgeben, sofortiges Feedback |
+| `GET` | `/api/results/{token}` | Lehrkraft 🔒 | Auswertung pro Frage und pro Person |
+| `GET` | `/api/health/live`, `/api/health/ready` | Infra | Liveness/Readiness (bestehend, Route ohne Präfix: `/health/...`) |
+
+🔒 = `Authorization: Bearer <result_token>` erforderlich.
+
+Alle Pfade sind die **Browser-Sicht**. Im Backend fehlt `/api` (§1) — aus
+`/api/games` wird dort `@router.post("/games")`.
+
+---
+
+### 4.1 `POST /api/games`
+
+Legt das Spiel an und startet die Generierung. Kehrt sofort zurück; die erste Frage
+kommt über `/events` oder den Snapshot.
+
+**Request**
+
+```json
+{
+  "topic": "Photosynthese",
+  "grade_level": "Klasse 7",
+  "question_count": 5,
+  "content_language": "de",
+  "ui_language": "de"
+}
+```
+
+| Feld | Pflicht | Regel |
+|---|---|---|
+| `topic` | ja | 3–200 Zeichen |
+| `grade_level` | ja | 1–50 Zeichen, freier Text („Klasse 7", „Jgst. 9") |
+| `question_count` | ja | 1–10, MVP-Default im Frontend: 5 |
+| `content_language` | ja | Sprache der Fragen |
+| `ui_language` | ja | Sprache der Oberfläche |
+
+**Response 201** · `Location: /api/games/{id}/play`
+
+```json
+{
+  "game_id": "3f2a9c1e-7b4d-4e2f-9a10-5c8d6e7f8a90",
+  "status": "generating",
+  "result_token": "rq8V2mZ1tK4pX9sL0aB7nC3dE5fG6hJ2kM4nP6qR8s",
+  "expected_question_count": 5,
+  "created_at": "2026-12-15T11:50:00Z",
+  "expires_at": "2026-12-22T11:50:00Z"
+}
+```
+
+`result_token` ist danach **nicht mehr abrufbar**. Das Frontend zeigt den
+Auswertungs-Link sofort an, statt ihn „später zu besorgen".
+
+Ein doppelter Submit erzeugt zwei Spiele. Das ist bewusst billig zu halten:
+der Button wird nach dem ersten Klick deaktiviert; ein `Idempotency-Key` ist
+ein späterer Zusatz, kein MVP-Bedarf.
+
+---
+
+### 4.2 `GET /api/games/{id}/play`
+
+Der Snapshot für Spieler:innen. Kein Token. Genau das, was auch als erstes
+SSE-Event kommt — ein Format, zwei Transportwege.
+
+**Response 200**
+
+```json
+{
+  "status": "generating",
+  "expected_question_count": 5,
+  "created_at": "2026-12-15T11:50:00Z",
+  "expires_at": "2026-12-22T11:50:00Z",
+  "game": {
+    "schema_version": 1,
+    "game_id": "3f2a9c1e-7b4d-4e2f-9a10-5c8d6e7f8a90",
+    "type": "quiz_race",
+    "title": "Photosynthese-Quiz",
+    "content_language": "de",
+    "ui_language": "de",
+    "grade_level": "Klasse 7",
+    "questions": [
+      {
+        "ordinal": 1,
+        "prompt": "Welcher Teil der Pflanze fängt Licht ein?",
+        "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
+        "time_limit_seconds": 20
+      }
+    ]
+  }
+}
+```
+
+- `game` ist `null`, solange noch keine Frage gültig ist, danach **exakt**
+  `game.v1.public.json`. Es gibt kein Zwischenformat.
+- `questions` darf während `generating` Lücken haben; die Ordinalzahlen sagen,
+  welche Fragen fehlen. Das Frontend zeigt dafür Platzhalter.
+- 404 `game_not_found`, 410 `game_expired`.
+
+---
+
+### 4.3 `GET /api/games/{id}/events` — SSE
+
+Live-Ansicht der Generierung. `Content-Type: text/event-stream`, kein Token —
+der Stream ist immer die Spieler-Sicht (Prinzip 3).
+
+Ablauf einer Verbindung:
+
+1. **Sofort** ein `snapshot`-Event mit **demselben Body wie `GET /play`**.
+2. Je fertiger Frage ein `question`-Event.
+3. Bei jedem Statuswechsel ein `status`-Event.
+4. Ein `done`-Event, danach schließt der Server die Verbindung.
+5. Alle 15 s ein Kommentar-Heartbeat `: ping`, damit Caddy und Mobilfunk die
+   Verbindung nicht für tot erklären.
+
+```
+event: snapshot
+data: {"status":"generating","expected_question_count":5,...,"game":{...}}
+
+event: question
+id: 2
+data: {"ordinal":2,"prompt":"...","options":["..."],"time_limit_seconds":20}
+
+event: status
+data: {"status":"partial","expected_question_count":5}
+
+event: done
+data: {"status":"partial"}
+```
+
+- `id` ist die `ordinal` der Frage. Der Server **replayed nicht**: nach einem
+  Verbindungsabbruch ruft der Client `GET /play` und öffnet den Stream neu.
+  `Last-Event-ID` wird ignoriert — der Snapshot ist die Wahrheit.
+- Ein `error`-Event (`data` im Fehlerumschlag aus §2) beendet den Stream ebenfalls.
+- Unbekannte ID → 404, abgelaufen → 410, jeweils **vor** dem Stream-Beginn.
+- Implementierungshinweis Caddy (bestehende `Caddyfile`): `handle_path /api/*`
+  entfernt das Präfix, im Backend ist es also `/games/{id}/events`. `reverse_proxy`
+  braucht für diese Route `flush_interval -1`, und der Pfad muss vom
+  `encode zstd gzip` ausgenommen werden (eigener `path`-Matcher), sonst puffert
+  die Kompression den Stream und die erste Frage kommt erst mit der letzten.
+
+---
+
+### 4.4 `GET /api/games/{id}` 🔒
+
+Vollansicht für die Lehrkraft: Vorschau, Regenerate-Buttons, Lösungen.
+
+**Response 200**
+
+```json
+{
+  "status": "partial",
+  "expected_question_count": 5,
+  "missing_ordinals": [4],
+  "created_at": "2026-12-15T11:50:00Z",
+  "expires_at": "2026-12-22T11:50:00Z",
+  "game": {
+    "schema_version": 1,
+    "game_id": "3f2a9c1e-7b4d-4e2f-9a10-5c8d6e7f8a90",
+    "type": "quiz_race",
+    "title": "Photosynthese-Quiz",
+    "content_language": "de",
+    "ui_language": "de",
+    "grade_level": "Klasse 7",
+    "questions": [
+      {
+        "ordinal": 1,
+        "prompt": "Welcher Teil der Pflanze fängt Licht ein?",
+        "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
+        "correct_index": 2,
+        "explanation": "Das Blatt enthält Chloroplasten und liegt flach im Licht.",
+        "time_limit_seconds": 20
+      }
+    ]
+  }
+}
+```
+
+- `game` ist **exakt** `game.v1.json` (mit `correct_index`, `explanation`) oder `null`.
+- `missing_ordinals` ist die Liste der Ordinalzahlen, für die ein
+  „Frage neu erzeugen"-Button gehört. Sie ist redundant zu `questions`, aber
+  explizit im Vertrag, damit das Frontend sie nicht selbst herleiten muss.
+- 401 `invalid_token` bei fehlendem/falschem Token, 404 bei unbekannter ID.
+
+---
+
+### 4.5 `POST /api/games/{id}/questions/{ordinal}/regenerate` 🔒
+
+Erzeugt genau eine Frage neu — derselbe Pfad wie Frage 1, nur gezielt.
+
+**Request:** leerer Body.
+
+**Response 202**
+
+```json
+{ "ordinal": 4, "status": "generating" }
+```
+
+- Der Spielstatus wechselt auf `generating`, die neue Frage kommt über `/events`
+  bzw. den Snapshot. Die alte Frage bleibt sichtbar, bis die neue gültig ist
+  (kein Flackern im Vorschau-UI).
+- `ordinal` muss in `1..expected_question_count` liegen → sonst 404 `question_not_found`.
+- Bereits laufende Regenerierung derselben Frage → 409 `game_not_ready` mit
+  `message` „Frage wird bereits neu erzeugt".
+- Der Endpunkt kostet einen Modellaufruf. Rate-Limit ist offen (§9), aber die
+  Token-Pflicht ist die erste Hürde: ohne `result_token` kein Regenerate.
+
+---
+
+### 4.6 `POST /api/answers`
+
+Antwort abgeben. Bewertung passiert **ausschließlich** hier im Backend; der Client
+schickt nie eine Bewertung.
+
+**Request**
+
+```json
+{
+  "game_id": "3f2a9c1e-7b4d-4e2f-9a10-5c8d6e7f8a90",
+  "player_id": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e",
+  "player_name": "Anna",
+  "item_ref": "q1",
+  "given": { "index": 2 }
+}
+```
+
+| Feld | Regel |
+|---|---|
+| `player_id` | UUIDv4, **vom Client erzeugt** und in `localStorage` gehalten. Trennt zwei „Anna" in derselben Klasse. Kein Account, kein Login. |
+| `player_name` | 1–40 Zeichen, Anzeigename. Änderbar; Ergebnisse gruppieren über `player_id`, nicht über den Namen. |
+| `item_ref` | `q<ordinal>` bei `quiz_race`. Typagnostisch wie die Antwort-Tabelle. |
+| `given` | typabhängig; bei `quiz_race`: `{"index": <int>}` innerhalb der Optionen |
+
+**Response 200**
+
+```json
+{
+  "correct": true,
+  "correct_index": 2,
+  "explanation": "Das Blatt enthält Chloroplasten und liegt flach im Licht.",
+  "points": 1,
+  "total_score": 3
+}
+```
+
+- `correct_index` und `explanation` kommen **erst hier** — nach der Abgabe.
+  Das ist die einzige Stelle, an der Spieler:innen Lösungen sehen, und sie
+  betrifft nur die gerade beantwortete Frage.
+- `total_score` ist die Summe über alle Antworten dieser `player_id` in diesem Spiel.
+
+**Idempotenz.** Der Schlüssel ist `(game_id, player_id, item_ref)`.
+- Gleicher Body noch einmal → **200 mit der gespeicherten Antwort** (Netzwerk-Retry
+  auf Mobilfunk ist unschädlich).
+- Anderer Body für dasselbe Item → **409 `answer_already_submitted`**.
+  Die erste Antwort zählt. Damit ist Nachbessern nach dem Feedback ausgeschlossen.
+- 404 unbekannte `game_id`/`item_ref`, 410 abgelaufen, 409 `game_not_ready`
+  wenn die Frage noch nicht existiert.
+
+**Punkte (v1).** `points = 1` bei richtig, `0` sonst, ohne Zeitbonus. Ein Zeitbonus
+fürs „Rennen" ist eine spätere Änderung an genau dieser Zeile — der Vertrag muss
+dafür nicht brechen, `points` ist bereits serverseitig berechnet.
+
+---
+
+### 4.7 `GET /api/results/{token}` 🔒
+
+Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
+`Authorization` ist hier nicht nötig — ein Token, ein Weg.
+
+**Response 200**
+
+```json
+{
+  "game": {
+    "game_id": "3f2a9c1e-7b4d-4e2f-9a10-5c8d6e7f8a90",
+    "title": "Photosynthese-Quiz",
+    "topic": "Photosynthese",
+    "grade_level": "Klasse 7",
+    "content_language": "de",
+    "ui_language": "de",
+    "status": "ready",
+    "created_at": "2026-12-15T11:50:00Z",
+    "expires_at": "2026-12-22T11:50:00Z"
+  },
+  "players": [
+    {
+      "player_id": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e",
+      "player_name": "Anna",
+      "answered": 5,
+      "correct": 4,
+      "score": 4
+    }
+  ],
+  "questions": [
+    {
+      "ordinal": 1,
+      "prompt": "Welcher Teil der Pflanze fängt Licht ein?",
+      "correct_index": 2,
+      "explanation": "Das Blatt enthält Chloroplasten und liegt flach im Licht.",
+      "answered": 3,
+      "correct": 2,
+      "correct_rate": 0.667
+    }
+  ]
+}
+```
+
+- `players` ist nach `score` absteigend, dann `player_name` sortiert.
+- `correct_rate` ist `correct / answered` oder `null` bei `answered = 0` — damit
+  „niemand hat geantwortet" nicht als „alle falsch" gelesen wird.
+- 404 für unbekannte Tokens, **ohne** Hinweis, ob die ID existiert; 410 abgelaufen.
+- Token-Vergleich in konstanter Zeit (`secrets.compare_digest`).
+
+---
+
+## 5. Querschnitt: Verfall
+
+- `expires_at = created_at + 7 Tage`, beim Anlegen festgeschrieben und in jeder
+  Antwort mitgeliefert.
+- Nach Ablauf antworten **alle** Spiel-Endpunkte mit 410 `game_expired`, der
+  Auswertungs-Link mit 410 ebenfalls. Die Daten werden danach vom täglichen Job
+  gelöscht; Antworten kaskadieren.
+- Das Frontend zeigt bei 410 „Dieses Spiel ist nicht mehr verfügbar." und keinen
+  Retry-Button.
+
+---
+
+## 6. Was das Frontend aus diesem Vertrag ableiten darf
+
+- **`/play/{id}`**: `GET /play` → `game` rendern → `POST /answers` pro Frage →
+  `total_score` aus der Antwort. SSE nur, solange `status=generating`.
+- **`/create`**: `POST /games` → Token lokal merken → SSE abonnieren →
+  `GET /games/{id}` bei Bedarf für Lösungen und Regenerate-Buttons.
+- **`/game/{id}`** (Vorschau/Teilen): QR + Links aus `game_id` und `result_token`;
+  die Seite braucht selbst keinen API-Call, wenn sie den Token aus dem Speicher hat.
+- **`/results/{token}`**: `GET /results/{token}` → zwei Tabellen.
+
+---
+
+## 7. Was der Vertrag bewusst nicht enthält
+
+- **Keine Paginierung** — ein Spiel hat maximal 10 Fragen, eine Klasse selten über 40.
+- **Kein WebSocket** — SSE ist einseitig, mehr braucht die Generierung nicht.
+- **Kein Delete/Update von Spielen** — Verfall regelt das Aufräumen.
+- **Kein Auth-Flow** — Tokens sind die Identität.
+- **Keine Versionierung der API über die URL** — v1 ist die einzige Version;
+  `schema_version` im Spiel-JSON trägt die Erweiterung, nicht der Pfad.
+
+---
+
+## 8. Folgen für Datenbank und Schemas
+
+| Ort | Änderung |
+|---|---|
+| `answers` | zusätzliche Spalte `player_id uuid not null`, Unique-Index `(game_id, player_id, item_ref)` |
+| `games` | unverändert (`result_token`, `status`, `expires_at` sind schon da) |
+| `games_questions` | unverändert |
+| `backend/schemas/api.py` | **neu in M2**: Request/Response-Modelle für alle Endpunkte oben |
+| `backend/app/routers/` | **neu in M2**: `games.py`, `answers.py`, `results.py` — ohne `/api`-Präfix in `main.py` einbinden |
+| `backend/app/main.py` | Router registrieren, Exception-Handler für den Fehlerumschlag (§2); Health bleibt wie es ist |
+| `backend/app/config.py` | unverändert; `CORS_ORIGINS` bleibt für lokale Entwicklung |
+| Migrationen | **neu in M2**: es gibt noch kein Werkzeug. Entweder Alembic einführen oder ein idempotentes `CREATE TABLE IF NOT EXISTS` beim Start — Entscheidung vor dem ersten Insert, nicht danach |
+| `backend/tests/` | pro Endpunkt ein Erfolgs- und ein Fehlerfall (404, 410, 409, fehlender Token); CI ruft `pytest backend` schon auf |
+| `docs/schema/` | **neu in M2**: `api.v1.json` als Export, plus Tests für Fehlerfälle |
+
+---
+
+## 9. Offene Punkte
+
+- [ ] Rate-Limit für `POST /games` und `regenerate` (kosten Modellaufrufe) —
+      pro IP? pro Token? Reicht ein einfaches In-Memory-Limit im MVP?
+- [ ] Punkte: bleibt es bei 1 pro richtiger Antwort, oder kommt ein Zeitbonus
+      fürs „Rennen"? Entscheidung beeinflusst nur `points`/`score`, nicht die Form.
+- [ ] Migrationswerkzeug: Alembic einführen oder Tabellen beim Start idempotent anlegen?
+      Betrifft `games`, `games_questions`, `answers` — alle drei fehlen noch.
+- [ ] `player_id` in `answers`: bestätigen, dass die zusätzliche Spalte ins MVP darf
+      (sie löst Namenskollisionen, kostet eine Migration vor dem ersten Insert).
+- [ ] Abnahme durch Stream B (liest `game.v1.public.json` aus §4.2) und
+      Stream C (baut `result_token`-Links aus §4.1 und §4.7).
+- [ ] Ob `POST /games` einen `Idempotency-Key` bekommen soll — erst, wenn
+      Doppel-Submits in der Praxis auftreten.

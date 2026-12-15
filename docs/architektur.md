@@ -29,10 +29,12 @@
                     ┌──────────────────▼──────────────────────────┐
                     │            FastAPI (Backend)                │
                     │                                             │
-                    │  /games      Spiel anlegen + generieren     │
-                    │  /games/{id} Spiel lesen (ohne Lösungen)    │
-                    │  /answers    Antwort schreiben              │
-                    │  /results    Auswertung (geheimer Link)     │
+                    │  /games       Spiel anlegen + generieren    │
+                    │  /games/{id}/play   Spielen (ohne Lösungen) │
+                    │  /games/{id}/events SSE: Fragen live        │
+                    │  /games/{id}        Vollansicht (Token)     │
+                    │  /answers     Antwort schreiben             │
+                    │  /results     Auswertung (geheimer Link)    │
                     └───────┬─────────────────────┬───────────────┘
                             │                     │
               ┌─────────────▼───────┐   ┌─────────▼───────────────────┐
@@ -56,10 +58,13 @@ Eine App, drei Sichten, die dieselben Daten lesen:
 
 | Route | Rolle | Daten |
 |---|---|---|
-| `/create` | Lehrkraft: Thema + Klassenstufe, Generierung live verfolgen, Fragen einzeln neu erzeugen | `POST /games`, Streaming, `POST /games/{id}/regenerate` |
-| `/game/{id}` | Vorschau + Teilen: QR-Code, Spiel-Link, geheimer Auswertungs-Link | `GET /games/{id}` (voll, inkl. Lösungen) |
+| `/create` | Lehrkraft: Thema + Klassenstufe, Generierung live verfolgen, Fragen einzeln neu erzeugen | `POST /games`, SSE (`GET /games/{id}/events`), `POST /games/{id}/questions/{ordinal}/regenerate` |
+| `/game/{id}` | Vorschau + Teilen: QR-Code, Spiel-Link, geheimer Auswertungs-Link | `GET /games/{id}` (voll, inkl. Lösungen, **nur mit `result_token`**) |
 | `/play/{id}` | Schüler:in: Name eingeben, Spiel spielen, Punkte | `GET /games/{id}/play` (ohne Lösungen), `POST /answers` |
 | `/results/{token}` | Lehrkraft: wer hatte was falsch, welche Frage war zu schwer | `GET /results/{token}` |
+
+Der HTTP-Vertrag im Detail (Bodies, Fehlercodes, SSE-Events) steht in
+[`api.md`](api.md).
 
 - Das Spiel-JSON wird im Frontend **nicht interpretiert, sondern gerendert**: ein Renderer-Einstieg,
   der anhand von `type` auf den Quiz-Rennen-Renderer verzweigt. Später kommen Renderer dazu,
@@ -73,7 +78,8 @@ Drei Verantwortlichkeiten, sonst nichts:
 1. **Orchestrierung der Generierung** — Prompt bauen, Modell wählen, Antwort streamen,
    mit Pydantic validieren, bei kaputtem JSON ein Retry mit Fehlerfeedback, danach klare Fehlermeldung.
 2. **Vertrag wahren** — `/play` liefert das Spiel-JSON **ohne** `correct_index`/Lösungsfelder;
-   erst `/games/{id}` (Vorschau, Lehrkraft) und `/results/{token}` sehen die Lösungen.
+   die Vollansicht `GET /games/{id}` und `/results/{token}` sehen die Lösungen nur mit
+   dem geheimen `result_token`. Die `game_id` allein reicht nie für die Lehrkraft-Sicht.
 3. **Ergebnisse verwalten** — pseudonym, am Spiel hängend, 7-Tage-Verfall.
 
 Kein Auth, keine Sessions, keine User-Tabelle. Der Spiel-Link ist das Token
@@ -94,7 +100,7 @@ POST /games  {topic, grade_level, question_count, content_language, ui_language}
    │
    └─ Fragen 2..n: parallel im Hintergrund (asyncio-Task-Gruppe)
          → jede Frage einzeln validieren und schreiben
-         → Frontend holt per Polling (oder Stream) nach
+         → Frontend bekommt jede Frage per SSE-Event, Snapshot als Wahrheit
    → wenn alle da: status=ready
 ```
 
@@ -140,11 +146,13 @@ games_questions (
 
 answers (
   game_id     uuid references games(id) on delete cascade,
+  player_id   uuid not null,                 -- vom Client erzeugt, trennt Namensvettern
   item_ref    text not null,                 -- 'q1' bei quiz_race, 'p3' bei match_pairs
   player_name text not null,                 -- pseudonym, kein Account
   score       int not null,
   given       jsonb not null,                -- typabhängig: {"index": 2} oder {"pairs": {...}}
-  created_at  timestamptz not null default now()
+  created_at  timestamptz not null default now(),
+  unique (game_id, player_id, item_ref)      -- erste Antwort zählt, Retry ist idempotent
 )
 ```
 
@@ -200,8 +208,9 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
 ### 3.1 Der Demo-Flow (glücklicher Pfad)
 
 1. Lehrkraft: `/create`, Felder ausgefüllt → `POST /games`.
-2. Antwort kommt sofort: Spiel-ID, Status `generating`. Das Frontend startet
-   Polling von `GET /games/{id}/play`.
+2. Antwort kommt sofort: Spiel-ID, `result_token`, Status `generating`. Das Frontend
+   abonniert `GET /games/{id}/events` (SSE); der erste Event ist derselbe Snapshot
+   wie `GET /games/{id}/play` und dient beim Wiederverbinden als Wahrheit.
 3. Nach < 3 s taucht Frage 1 auf und ist klickbar — im Vorschau-Modus der Lehrkraft.
 4. Fragen 2–5 trudeln ein; wenn alle da sind, zeigt die Seite QR-Code + Links an.
 5. Schüler:in: `/play/{id}` → Name → spielt → `POST /answers` pro Frage.
@@ -236,9 +245,9 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
 
 - **Kein Auth, keine User-Tabellen** — Links sind die Tokens, wie entschieden.
 - **Keine Message-Queue, kein Redis, kein WebSocket im MVP** — Einzelspieler braucht
-  keine Echtzeit; Polling reicht und fällt nicht in der Demo auf. Der Live-Modus
-  (Ideen-Parkplatz) würde WebSockets nachrüsten — die FastAPI-Struktur hält dafür Platz,
-  aber nichts wird dafür vorgebaut.
+  keine Echtzeit; die Generierung ist einseitig und läuft über SSE (`api.md` §4.3).
+  Der Live-Modus (Ideen-Parkplatz) würde echte Bidirektionalität nachrüsten — die
+  FastAPI-Struktur hält dafür Platz, aber nichts wird dafür vorgebaut.
 - **Keine Bilder, kein CDN, kein Cache-Layer** — Typografie und CSS tragen das Spiel.
 - **Kein Multi-Game-Schema-Design** — ein Typ, vollständig und poliert. Die Hülle mit
   `type` ist die Erweiterungsklause, mehr nicht.
@@ -249,9 +258,9 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
 
 | Stream | Baut an | Blockiert von |
 |---|---|---|
-| **A — Generierung** | `POST /games`, Streaming-Pipeline, Validierung, Modellwahl, Eval-Suite | Spiel-JSON-Schema (mit Stream B festziehen) |
-| **B — Spiel-Frontend** | Renderer-Einstieg, Quiz-Rennen-Renderer, `/play` | Spiel-JSON-Schema (ohne `correct_index` lesen können) |
-| **C — Sharing & Lehrkraft** | QR/Link, `/results`, Join-Flow | `result_token`-Vertrag (eine Zeile, früh fixieren) |
+| **A — Generierung** | `POST /games`, SSE-Pipeline, Validierung, Modellwahl, Eval-Suite | Spiel-JSON-Schema (mit Stream B festziehen) |
+| **B — Spiel-Frontend** | Renderer-Einstieg, Quiz-Rennen-Renderer, `/play` | Spiel-JSON-Schema (ohne `correct_index` lesen können), `api.md` §4.2/§4.3/§4.6 |
+| **C — Sharing & Lehrkraft** | QR/Link, `/results`, Join-Flow | `result_token`-Vertrag — fixiert in `api.md` §4.1/§4.4/§4.7 |
 | **D — Infra** | Compose, Domains, Deploy, CI | nichts — startet sofort |
 
 **Erster gemeinsamer Meilenstein:** Spiel-JSON-Schema v1 als Datei im Repo —
@@ -268,6 +277,8 @@ Risiko-Gegenmaßnahme „Vertrag vor dem ersten Feature festziehen".
       `backend/tests/`, JSON-Export in `docs/schema/`) — festgelegt: 2–6 Optionen,
       `time_limit_seconds` mit Default 20 s, `explanation` Pflicht
 - [ ] Schema v1 von Stream B abnehmen (Renderer liest `game.v1.public.json`)
+- [x] HTTP-Vertrag v1 (`docs/api.md`) — Endpunkte, Bodies, Fehlercodes, SSE-Events,
+      `result_token`-Gating; `player_id` in `answers` entschieden
+- [ ] `docs/api.md` von Stream B und C abnehmen
 - [ ] Modell-Auswahl konkret: welches Open-Weight-Modell für Fragen, welches fürs Retrying
-- [ ] Polling-Intervall / Streaming-Format fürs Nachladen der Fragen 2–n
 - [ ] Wer baut was zuerst — Reihenfolge innerhalb der Streams
