@@ -2,34 +2,27 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
-from datetime import UTC, datetime
-from uuid import uuid4
 
 import pytest
 
 from app.config import Settings
-from app.models import Game
-from app.services.generation import GenerationError, GenerationService, build_prompt
+from app.services import generation
+from app.services.generation import (
+    GameContext,
+    GenerationError,
+    build_prompt,
+    generate_question,
+)
 from schemas.game import GeneratedQuestion
 
-
-def _game() -> Game:
-    now = datetime.now(UTC)
-    return Game(
-        id=uuid4(),
-        result_token="token",
-        status="generating",
-        type="quiz_race",
-        title="Photosynthese",
-        topic="Photosynthese",
-        grade_level="Klasse 7",
-        content_language="de",
-        ui_language="de",
-        question_count=5,
-        created_at=now,
-        expires_at=now,
-    )
+CONTEXT = GameContext(
+    topic="Photosynthese",
+    grade_level="Klasse 7",
+    content_language="de",
+    question_count=5,
+)
 
 
 def _valid_json(ordinal: int) -> str:
@@ -45,7 +38,7 @@ def _valid_json(ordinal: int) -> str:
 
 
 def test_prompt_enthaelt_thema_sprache_und_bezug() -> None:
-    prompt = build_prompt(_game(), 3, reference_prompt="Frage 1?")
+    prompt = build_prompt(CONTEXT, 3, reference_prompt="Frage 1?")
 
     assert "Photosynthese" in prompt
     assert "Klasse 7" in prompt
@@ -61,36 +54,32 @@ def test_generierungsschema_hat_kein_ordinal() -> None:
     assert "ordinal" not in schema["required"]
 
 
-def test_retry_mit_fehlerfeedback() -> None:
-    service = GenerationService(None, Settings(fireworks_api_key="test"))
+def test_retry_mit_fehlerfeedback(monkeypatch: pytest.MonkeyPatch) -> None:
     responses = iter(["kein json", _valid_json(2)])
     calls: list[list[dict]] = []
 
-    async def fake_call(messages, ordinal):
+    async def fake_call(settings, messages, ordinal):
         calls.append(messages)
         return next(responses)
 
-    service._call_model = fake_call  # type: ignore[method-assign]
+    monkeypatch.setattr(generation, "call_model", fake_call)
 
-    import asyncio
-
-    question = asyncio.run(service._request_question("prompt", 2))
+    question, attempts = asyncio.run(
+        generate_question(Settings(fireworks_api_key="test"), CONTEXT, 2)
+    )
 
     assert question.ordinal == 2
     assert question.is_correct(1)
+    assert attempts == 2
     assert len(calls) == 2
     assert "ungültig" in calls[1][-1]["content"]
 
 
-def test_zwei_ungueltige_antworten_werfen_fehler() -> None:
-    service = GenerationService(None, Settings(fireworks_api_key="test"))
-
-    async def fake_call(messages, ordinal):
+def test_zwei_ungueltige_antworten_werfen_fehler(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fake_call(settings, messages, ordinal):
         return "immer noch kein json"
 
-    service._call_model = fake_call  # type: ignore[method-assign]
-
-    import asyncio
+    monkeypatch.setattr(generation, "call_model", fake_call)
 
     with pytest.raises(GenerationError):
-        asyncio.run(service._request_question("prompt", 1))
+        asyncio.run(generate_question(Settings(fireworks_api_key="test"), CONTEXT, 1))
