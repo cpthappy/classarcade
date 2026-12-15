@@ -1,9 +1,10 @@
 .field {
   display: grid;
-  gap: 6px;
+  gap: var(--s-2);
 }
 
 .label {
+  padding-left: 14px;
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.04em;
