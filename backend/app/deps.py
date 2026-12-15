@@ -14,7 +14,7 @@ from sqlalchemy.orm import joinedload
 from app.db import get_session
 from app.errors import ApiError
 from app.models import Game
-from app.ratelimit import DailyBudget, RateLimiter
+from app.ratelimit import DailyBudget, RateLimiter, StreamLimiter
 from app.services.events import EventBus
 from app.services.generation import GenerationService
 
@@ -40,6 +40,14 @@ def get_rate_limiter(request: Request) -> RateLimiter:
 
 def get_daily_budget(request: Request) -> DailyBudget:
     return request.app.state.daily_budget
+
+
+def get_daily_answers_budget(request: Request) -> DailyBudget:
+    return request.app.state.daily_answers_budget
+
+
+def get_stream_limiter(request: Request) -> StreamLimiter:
+    return request.app.state.stream_limiter
 
 
 def get_event_bus(request: Request) -> EventBus:

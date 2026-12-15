@@ -233,6 +233,8 @@ class GenerationService:
         self._events = event_bus
         self._running: set[tuple[UUID, int]] = set()
         self._tasks: set[asyncio.Task] = set()
+        # Obergrenze gleichzeitiger Modellaufrufe (Schutz vor Upstream-Flut).
+        self._semaphore = asyncio.Semaphore(max(1, settings.model_max_concurrency))
 
     # -- öffentliche Einstiege -------------------------------------------------
 
@@ -319,9 +321,10 @@ class GenerationService:
                     reference = await self._reference_prompt(session, game_id)
                     context = context_from_game(game)
 
-            question, attempts = await generate_question(
-                self._settings, context, ordinal, reference
-            )
+            async with self._semaphore:
+                question, attempts = await generate_question(
+                    self._settings, context, ordinal, reference
+                )
             if attempts > 1:
                 logger.info(
                     "Frage %s für Spiel %s brauchte %s Versuche",

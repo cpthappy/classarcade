@@ -327,6 +327,35 @@ def test_regenerate_verweigert_waehrend_laufender_generierung(test_app, monkeypa
     assert second is False
 
 
+def test_modellaufrufe_sind_begrenzt(test_app, monkeypatch: pytest.MonkeyPatch) -> None:
+    game_id, _ = test_app.create_game_row(
+        status="generating", count=3, with_questions=False
+    )
+    active = 0
+    peak = 0
+
+    async def fake_call(settings, messages, ordinal):
+        nonlocal active, peak
+        active += 1
+        peak = max(peak, active)
+        await asyncio.sleep(0.02)
+        active -= 1
+        return _valid_json(f"Frage {ordinal}?")
+
+    monkeypatch.setattr(generation, "call_model", fake_call)
+    settings = test_app.settings.model_copy(update={"model_max_concurrency": 1})
+    service = GenerationService(test_app.factory, settings)
+
+    async def run() -> Game:
+        service.start(game_id)
+        game = await _wait_final(test_app.factory, game_id)
+        await service.shutdown()
+        return game
+
+    assert asyncio.run(run()).status == "ready"
+    assert peak == 1
+
+
 def test_context_und_fragetyp_helfer() -> None:
     context = GameContext(
         topic="Photosynthese",
