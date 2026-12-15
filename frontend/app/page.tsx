@@ -1,6 +1,8 @@
 // M1-Skelett: die Seite zeigt nur, dass Frontend und Backend sich sehen.
 // Der Generator und die Spielrouten kommen mit M2 und M3.
 
+import { ThemeSwitch } from "@/components/theme-switch";
+
 import styles from "./page.module.css";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +35,10 @@ export default async function Home() {
   return (
     <main className={styles.page}>
       <div className={styles.wrap}>
-        <div className={styles.mark}>CA</div>
+        <div className={styles.top}>
+          <div className={styles.mark}>CA</div>
+          <ThemeSwitch />
+        </div>
         <h1 className={styles.title}>
           Ein Thema rein,
           <br />

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Inter, Manrope } from "next/font/google";
 
+import { THEME_STORAGE_KEY } from "@/lib/theme";
+
 import "./globals.css";
 
 const manrope = Manrope({
@@ -17,6 +19,11 @@ const inter = Inter({
   display: "swap",
 });
 
+// Vor dem ersten Zeichnen setzen, sonst blitzt kurz die falsche Fassung auf.
+const themeScript = `(function(){try{var t=localStorage.getItem(${JSON.stringify(
+  THEME_STORAGE_KEY,
+)});if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t}}catch(e){}})();`;
+
 export const metadata: Metadata = {
   title: "Class Arcade",
   description: "Ein Thema rein, ein Spiel raus.",
@@ -25,7 +32,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="de" className={`${manrope.variable} ${inter.variable}`}>
-      <body>{children}</body>
+      <body>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {children}
+      </body>
     </html>
   );
 }

@@ -10,10 +10,17 @@
   padding-top: 72px;
 }
 
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-bottom: var(--s-7);
+}
+
 .mark {
   width: 34px;
   height: 34px;
-  margin-bottom: var(--s-7);
   display: grid;
   place-items: center;
   border-radius: var(--r-xs);
