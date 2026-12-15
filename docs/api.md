@@ -175,6 +175,11 @@ kommt über `/events` oder den Snapshot.
 | `content_language` | ja | Sprache der Fragen |
 | `ui_language` | ja | Sprache der Oberfläche |
 
+**Titel.** Der Request hat kein `title` Feld. Das Backend setzt `title` beim Anlegen
+aus `topic` — der Titel ist der eingegebene Themenname, ohne Zusatz. Kein zweiter
+Modellaufruf, kein leeres Pflichtfeld: `QuizRaceGame.title` verlangt mindestens ein
+Zeichen. Ein eigener Titel der Lehrkraft wäre eine Vertragsänderung an dieser Stelle.
+
 **Response 201** · `Location: /api/games/{id}/play`
 
 ```json
@@ -518,3 +523,11 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
       Stream C (baut `result_token`-Links aus §4.1 und §4.7).
 - [ ] Ob `POST /games` einen `Idempotency-Key` bekommen soll — erst, wenn
       Doppel-Submits in der Praxis auftreten.
+- [ ] Antwort im 409 `answer_already_submitted`: reicht der Hinweis „die erste Antwort
+      gilt"? Das Frontend muss den ersten Body lokal cachen und ihn erneut senden, um
+      das Feedback zu bekommen (§4.6). Alternative: der 409 Body trägt `correct`,
+      `correct_index`, `explanation`, `points` und `total_score` der gespeicherten
+      Antwort. Das wäre eine Vertragsänderung, Absprache mit Stream B nötig.
+- [ ] Export des Frage Teil Schemas: `docs/schema/question.v1.json` aus
+      `QuizQuestion`, damit die Generierung ihr `response_format` nicht aus dem Spiel
+      Schema ableiten muss. Kommt in M2 zusammen mit `api.v1.json` (§8).
