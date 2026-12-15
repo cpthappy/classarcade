@@ -140,16 +140,19 @@ games_questions (
 
 answers (
   game_id     uuid references games(id) on delete cascade,
-  ordinal     int not null,                  -- welche Frage
+  item_ref    text not null,                 -- 'q1' bei quiz_race, 'p3' bei match_pairs
   player_name text not null,                 -- pseudonym, kein Account
   score       int not null,
-  given_index int,                           -- was gewählt wurde
+  given       jsonb not null,                -- typabhängig: {"index": 2} oder {"pairs": {...}}
   created_at  timestamptz not null default now()
 )
 ```
 
 - **Spiele als JSONB** wie entschieden: das Spiel-JSON liegt genau so in der DB, wie es
   der Renderer liest. Kein Mapping, keine Migrationen pro Spieltyp.
+- **Antworten typagnostisch** (`item_ref` + `given` als JSONB statt `ordinal` +
+  `given_index`): ein zweiter Spieltyp braucht keine Migration der Antwort-Tabelle.
+  Das ist die einzige Stelle, an der wir für Erweiterbarkeit jetzt schon etwas zahlen.
 - **Verfall nach 7 Tagen:** ein täglicher Job (oder beim Lesen geprüft) löscht Spiele,
   deren `expires_at` vorbei ist. Antworten kaskadieren mit.
 
@@ -182,12 +185,13 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
 ```
 
 - **`correct_index` wird nie an Spieler:innen geschickt.** Die Auswertung passiert im
-  Backend beim Schreiben der Antwort — der Client schickt `given_index` und bekommt
-  nur „richtig/falsch" zurück. Damit ist Schummeln per Browser-Konsole unmöglich.
+  Backend beim Schreiben der Antwort — der Client schickt nur die gewählte Option und
+  bekommt „richtig/falsch" zurück. Damit ist Schummeln per Browser-Konsole unmöglich.
 - **`explanation` ist MVP-Pflicht**, nicht Stretch: ein Satz, der die richtige Antwort
   begründet. Er kostet im Prompt nichts und trägt die Selbstlerner-Erweiterung später.
 - Erweiterung = neues `type` plus neue Felder darunter, `schema_version` hochziehen.
-  Bestehende Renderer prüfen `type` und bleiben unberührt.
+  Bestehende Renderer prüfen `type` und bleiben unberührt. Konkrete Vorschläge für
+  den zweiten Typ (Zuordnungsspiel, Lückentext) stehen in `spieltypen.md`.
 
 ---
 
