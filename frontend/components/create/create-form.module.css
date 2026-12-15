@@ -1,0 +1,147 @@
+.layout {
+  display: grid;
+  align-items: stretch;
+  gap: var(--s-4);
+}
+
+.form {
+  display: grid;
+  gap: var(--s-5);
+}
+
+.label {
+  padding-left: 14px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.submit {
+  width: 100%;
+  max-width: 360px;
+}
+
+.types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.upload {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.drop {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: var(--s-4);
+  background: var(--surface-2);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-sm);
+  text-align: center;
+  cursor: pointer;
+}
+
+.drop:hover {
+  border-color: var(--primary);
+}
+
+.drop:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.dropTitle {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.dropHint {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.fileList {
+  margin: 0;
+  padding-left: var(--s-5);
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.error {
+  padding: var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--bad-soft);
+  border-left: 3px solid var(--bad);
+  font-size: 0.86rem;
+}
+
+.info {
+  padding: var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--good-soft);
+  border-left: 3px solid var(--good);
+  font-size: 0.86rem;
+}
+
+.aside {
+  display: grid;
+  align-content: start;
+  gap: var(--s-2);
+}
+
+.previewTitle {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.previewTopic {
+  padding-bottom: var(--s-3);
+  border-bottom: 1px solid var(--line);
+  font-size: 0.95rem;
+}
+
+.asideText {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* Ab 1100 px steht neben der Karte eine kurze Einordnung des Modus. */
+@media (min-width: 1100px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 380px;
+  }
+}
+
+/* Auf sehr breiten Schirmen bleibt das Formular lesbar, das Paar steht mittig. */
+@media (min-width: 1750px) {
+  .layout {
+    grid-template-columns: minmax(0, 860px) 380px;
+    justify-content: center;
+  }
+}
