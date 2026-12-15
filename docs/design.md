@@ -118,6 +118,7 @@ dem ersten Zeichnen gesetzt (kein Aufblitzen) und gilt für beide Ansichten.
 - **Hauptaktion:** `--primary`, Text `--primary-ink`, Radius `--r-sm`. Eine pro Bildschirm.
 - **Nebenaktion:** transparent, 1 px `--line`.
 - **Chip:** Pille, `--surface`, 1 px `--line`. Gewählt: `--primary-soft`, Rahmen `--primary`, Text `--primary`.
+- **Klassenstufe:** Segment Control als Radiogruppe in einer Reihe, Trefferfläche 44 px. Auf schmalen Breiten waagerecht scrollbar, nicht zufällig umbrechend.
 - **Eingabe:** `--surface`, 1 px `--line-strong`, Radius `--r-sm`. Label sichtbar darüber.
 - **Antwort:** `--surface`, 1 px `--line`, Radius `--r-sm`, links Buchstabe in eigener Farbe. Gewählt: Ring in `--primary`. Richtig: `--good-soft` und `--good`. Falsch: `--bad-soft` und `--bad`.
 - **Rückmeldung:** Fläche `--good-soft` oder `--bad-soft`, linker Rand 3 px, immer mit Wort.
@@ -141,7 +142,8 @@ dem ersten Zeichnen gesetzt (kein Aufblitzen) und gilt für beide Ansichten.
 | Handy unterste Breite | `360px` |
 
 Die Lehrkraftansicht hat links eine Seitenleiste mit Marke, Moduswahl und
-Darstellung. Unter `860px` wird daraus eine Kopfleiste, der Inhalt rutscht darunter.
+Darstellung. Sie ist so hoch wie ihr Inhalt. Unter `860px` wird daraus eine
+Kopfleiste, der Inhalt rutscht darunter.
 
 Trefferflächen mindestens 44 px. Kein waagerechtes Scrollen. Lehrkraft zuerst am
 Desktop, Spieleransicht zuerst am Handy.
@@ -164,6 +166,10 @@ Jeder Bildschirm braucht leer, lädt, Fehler und fertig.
 
 Fehler sagen, was passiert ist und was jetzt zu tun ist.
 
+Solange der Generator fehlt, zeigt `/create` den Zustand **noch nicht verfügbar**:
+Aktion gesperrt, ein Satz Erklärung in `--surface-2` mit linker Linie, kein Fehlerrot
+und kein HTTP Statuscode im Text.
+
 ---
 
 ## 6. Bildschirme
@@ -179,9 +185,10 @@ Fehler sagen, was passiert ist und was jetzt zu tun ist.
 
 Gemeinsame Bausteine gehören beiden Streams. Änderungen daran gehen durch beide.
 
-Modi wie Klausurtrainer oder Hausaufgaben haben eigene Einstiegsseiten, nutzen
-aber denselben Ablauf wie `/create`. Sie ändern Anzahl, Zeitlimit und Rückmeldung,
-nicht den Bildschirmaufbau.
+Modi wie Klausurtrainer oder Hausaufgaben haben eigene Routen, rendern aber
+denselben Formularbaustein mit einer `mode` Eigenschaft. Es gibt keine
+Platzhalterseiten. Jede Seite zeigt den Modus im Formular und markiert ihn in der
+Seitenleiste.
 
 Zwei Hostnamen, eine App: `playclassarcade.com` zeigt die Lehrkraftansicht mit
 Seitenleiste, `joinclassarcade.com` nur `/play/{id}`. Teilen Links und QR Codes
@@ -202,6 +209,7 @@ zeigen immer auf `joinclassarcade.com`.
 9. Token ändern: `design.md`, `design.html` und `globals.css` im selben PR.
 10. Abnahme durch beide Frontendbereiche.
 11. Darstellung: Auto, Hell, Dunkel. Beide Paletten sind gleichwertig.
+12. Kein HTTP Statuscode im Fließtext. Fehler sagen, was passiert ist und was jetzt zu tun ist.
 
 ---
 

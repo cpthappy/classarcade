@@ -61,6 +61,10 @@ Dazu gehört ein **vorab generiertes Fallback-Spiel**, falls das Modell in der D
 - [ ] Einzelne Frage neu erzeugen
 - [ ] Eval-Suite mit drei festen Testthemen — gültiges JSON **und** fachliche Korrektheit
 
+**Zwischenstand:** Solange M2 fehlt, zeigt `/create` den Zustand „Der Generator ist
+noch nicht angeschlossen“ und sperrt die Aktion. Kein HTTP Statuscode im Text, kein
+Versprechen auf eine Latenz.
+
 **Abnahme:** drei Themen, je erste Frage < 3 s und komplett < 12 s, kein kaputtes JSON in der Ausgabe, keine fachlich falsche Frage.
 
 ### M3 — Spielen (Stream B)
