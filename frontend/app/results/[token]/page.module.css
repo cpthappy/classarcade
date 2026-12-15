@@ -298,6 +298,225 @@
   color: var(--ink);
 }
 
+/* Je Person und Frage: eine Zeile je Name, darunter kompakte Fragezeichen. */
+.perPlayerCard {
+  padding: var(--s-4) var(--s-5);
+}
+
+.perPlayer {
+  display: grid;
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.perPlayerRow {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s-3);
+  padding-bottom: var(--s-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.perPlayerRow:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.perPlayerName {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.perPlayerName > span:first-child {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.perPlayerScore {
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.badgeQ {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.badgeState {
+  font-variant-numeric: tabular-nums;
+}
+
+.badgeGood {
+  border-color: color-mix(in srgb, var(--good) 40%, transparent);
+  background: var(--good-soft);
+  color: var(--good);
+}
+
+.badgeBad {
+  border-color: color-mix(in srgb, var(--bad) 40%, transparent);
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.badgeOpen {
+  color: var(--muted);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Verteilung je Antwortoption. */
+.options {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.optionsLabel {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.optionList {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.option {
+  display: grid;
+  gap: 6px;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.optionCorrect {
+  border-color: color-mix(in srgb, var(--good) 45%, transparent);
+  background: var(--good-soft);
+}
+
+.optionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.optionText {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.88rem;
+}
+
+.optionLetter {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.optionCorrect .optionLetter {
+  border-color: var(--good);
+  background: var(--good);
+  color: var(--surface);
+}
+
+.correctTag {
+  padding: 1px 7px;
+  border-radius: var(--pill);
+  background: var(--good);
+  color: var(--surface);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.optionCount {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.optionCorrect .optionCount {
+  color: var(--good);
+}
+
+.optionBar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--pill);
+  background: var(--line);
+}
+
+.optionBar > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--pill);
+}
+
+.optionBarGood {
+  background: var(--good);
+}
+
+.optionBarBad {
+  background: var(--bad);
+}
+
 /* Ruhezustände: laden, Fehler, leer. */
 .stateWrap {
   display: grid;
@@ -375,6 +594,11 @@
 @media (max-width: 860px) {
   .headAside {
     align-items: flex-start;
+  }
+
+  .perPlayerRow {
+    grid-template-columns: 1fr;
+    gap: var(--s-2);
   }
 
   .table thead {
