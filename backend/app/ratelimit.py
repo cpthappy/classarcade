@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import time
 from collections import deque
+from datetime import UTC, date, datetime, timedelta
 
 WINDOW_SECONDS = 3600
 
@@ -29,4 +30,30 @@ class RateLimiter:
             return False, retry_after
 
         hits.append(now)
+        return True, 0
+
+
+def seconds_until_midnight_utc() -> int:
+    now = datetime.now(UTC)
+    midnight = (now + timedelta(days=1)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    return max(1, int((midnight - now).total_seconds()))
+
+
+class DailyBudget:
+    """Globales Tagesbudget — schützt vor verteilten Angriffen (siehe #32)."""
+
+    def __init__(self) -> None:
+        self._day: date | None = None
+        self._used = 0
+
+    def allow(self, limit: int) -> tuple[bool, int]:
+        # Gleiche Zeitzone wie der Retry-After: UTC, nicht die lokale des Containers.
+        today = datetime.now(UTC).date()
+        if self._day != today:
+            self._day, self._used = today, 0
+        if self._used >= limit:
+            return False, seconds_until_midnight_utc()
+        self._used += 1
         return True, 0

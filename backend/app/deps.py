@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_session
 from app.errors import ApiError
 from app.models import Game
-from app.ratelimit import RateLimiter
+from app.ratelimit import DailyBudget, RateLimiter
 from app.services.generation import GenerationService
 
 MESSAGES = {
@@ -32,6 +32,10 @@ def client_ip(request: Request) -> str:
 
 def get_rate_limiter(request: Request) -> RateLimiter:
     return request.app.state.rate_limiter
+
+
+def get_daily_budget(request: Request) -> DailyBudget:
+    return request.app.state.daily_budget
 
 
 def is_expired(game: Game, now: datetime | None = None) -> bool:

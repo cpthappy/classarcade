@@ -68,6 +68,35 @@ def test_regenerate_ist_pro_token_begrenzt(test_app) -> None:
     assert second.json()["error"]["code"] == "rate_limited"
 
 
+def test_globales_tagesbudget(test_app) -> None:
+    from app.deps import get_daily_budget
+    from app.ratelimit import DailyBudget
+
+    _limit(
+        test_app,
+        rate_limit_games_per_hour=10_000,
+        rate_limit_answers_per_hour=10_000,
+        budget_games_per_day=2,
+    )
+    budget = DailyBudget()
+    test_app.client.app.dependency_overrides[get_daily_budget] = lambda: budget
+
+    for i in range(2):
+        response = test_app.client.post(
+            "/games", json=PAYLOAD, headers={"X-Forwarded-For": f"203.0.113.{60 + i}"}
+        )
+        assert response.status_code == 201
+
+    third = test_app.client.post(
+        "/games", json=PAYLOAD, headers={"X-Forwarded-For": "203.0.113.99"}
+    )
+
+    assert third.status_code == 429
+    assert third.json()["error"]["code"] == "rate_limited"
+    assert int(third.headers["Retry-After"]) > 0
+    assert "Tagesbudget" in third.json()["error"]["message"]
+
+
 def test_antworten_haben_eigenes_limit(test_app) -> None:
     _limit(test_app, rate_limit_games_per_hour=10_000, rate_limit_answers_per_hour=2)
     game_id, _ = test_app.create_game_row(count=2)
