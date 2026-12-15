@@ -4,9 +4,12 @@ help: ## Diese Hilfe
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
 
 env: ## .env aus Vorlage anlegen (mit zufälligem DB-Passwort)
-	@test -f .env && echo ".env existiert bereits" || \
-		sed "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$$(openssl rand -hex 24)/" .env.example > .env && \
-		echo ".env angelegt — FIREWORKS_API_KEY noch eintragen"
+	@if [ -f .env ]; then \
+		echo ".env existiert bereits"; \
+	else \
+		sed "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$$(openssl rand -hex 24)/" .env.example > .env; \
+		echo ".env angelegt — FIREWORKS_API_KEY noch eintragen"; \
+	fi
 
 up: ## Alles lokal starten (db, backend, frontend)
 	docker compose up --build
