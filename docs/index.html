@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class Arcade Team-Übersicht</title>
+<meta name="claude:search" content="Sammelseite für das Class-Arcade-Team beim Fireworks Ultra-fast Buildathon. Sie zeigt die Idee in drei Sätzen, die getroffenen Entscheidungen zu Spiel-JSON, Login, Bildern und Ergebnissen, die Arbeitsteilung und Links zum Brainstorming-Dokument und zum klickbaren Prototyp.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Welt: ein Briefing-Blatt. Papier und Tinte, Kobalt als einziger lauter Akzent,
+   harte Offset-Schatten nur an den zwei Links, die man wirklich anklickt. */
+:root {
+  --paper: #f4f6fa;
+  --surface: #ffffff;
+  --surface-2: #f7f9fc;
+  --ink: #101528;
+  --muted: #5b6478;
+  --line: #dde2ec;
+  --line-strong: #c8d0e0;
+  --accent: #2a3fd0;
+  --accent-soft: #e7eafd;
+  --amber: #b06f0c;
+  --amber-soft: #fbf0dc;
+  --good: #1c7a50;
+  --good-soft: #e2f4ea;
+  --hard: rgba(16, 21, 40, 0.16);
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --r: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0c1018; --surface: #151b27; --surface-2: #1a2130;
+    --ink: #e8ebf3; --muted: #98a1b4; --line: #273043; --line-strong: #354055;
+    --accent: #8f9dff; --accent-soft: #1c2442;
+    --amber: #e5b060; --amber-soft: #2b2314;
+    --good: #6fd3a2; --good-soft: #12291f;
+    --hard: rgba(0, 0, 0, 0.55);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0c1018; --surface: #151b27; --surface-2: #1a2130;
+  --ink: #e8ebf3; --muted: #98a1b4; --line: #273043; --line-strong: #354055;
+  --accent: #8f9dff; --accent-soft: #1c2442;
+  --amber: #e5b060; --amber-soft: #2b2314;
+  --good: #6fd3a2; --good-soft: #12291f;
+  --hard: rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font-family: var(--font-body); font-size: 17px; line-height: 1.6;
+  padding: 0 20px 80px;
+}
+.wrap { max-width: 960px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.12; letter-spacing: -0.02em; }
+h1 { font-size: clamp(2.5rem, 6.5vw, 4rem); font-weight: 800; }
+h2 { font-size: clamp(1.4rem, 3vw, 1.8rem); font-weight: 800; }
+h3 { font-size: 1rem; font-weight: 700; }
+p { margin: 0; }
+
+/* Kopf */
+header { padding: 56px 0 34px; border-bottom: 1px solid var(--line); }
+.top { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+.mark { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: #fff; display: grid; place-items: center; font-family: var(--font-display); font-weight: 800; font-size: 0.9rem; }
+.wordmark { font-family: var(--font-display); font-weight: 700; font-size: 1rem; }
+.badge { font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: var(--amber); background: var(--amber-soft); padding: 3px 9px; border-radius: 99px; }
+.sub { color: var(--muted); margin-top: 14px; max-width: 58ch; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 24px; font-size: 0.85rem; color: var(--muted); }
+.meta b { color: var(--ink); font-weight: 600; }
+
+/* Idee */
+.pitch { padding: 40px 0 8px; }
+.pitch p {
+  font-family: var(--font-display); font-weight: 600;
+  font-size: clamp(1.25rem, 2.8vw, 1.62rem); line-height: 1.4;
+  max-width: 40ch; letter-spacing: -0.01em;
+}
+.pitch em { font-style: normal; color: var(--accent); }
+
+section { padding-top: 44px; }
+.sec-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 18px; }
+.num { font-family: var(--font-display); font-size: 0.8rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; min-width: 24px; }
+
+/* Entscheidungen */
+.decisions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.decision { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 18px 20px; }
+.decision .k { font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-bottom: 6px; }
+.decision p { font-size: 0.95rem; }
+.decision p b { font-weight: 700; }
+
+/* Links */
+.links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.linkcard {
+  display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: inherit;
+  background: var(--surface); border: 1.5px solid var(--line-strong); border-radius: var(--r);
+  padding: 22px; box-shadow: 3px 3px 0 var(--hard);
+  transition: transform 90ms ease, box-shadow 90ms ease;
+}
+.linkcard:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--hard); }
+.linkcard:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+.linkcard .lc-k { font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+.linkcard .lc-t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.linkcard .lc-d { font-size: 0.92rem; color: var(--muted); }
+.linkcard .lc-go { margin-top: auto; padding-top: 10px; font-size: 0.86rem; color: var(--accent); font-weight: 600; }
+
+/* Team */
+.streams { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); overflow: hidden; }
+.stream { display: grid; grid-template-columns: 42px 1fr 1fr; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
+.stream:last-child { border-bottom: 0; }
+.stream .s-id { font-family: var(--font-display); font-weight: 800; color: var(--accent); }
+.stream .s-name { font-weight: 600; }
+.stream .s-out { color: var(--muted); }
+
+/* Schritte */
+ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+ol.steps li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; align-items: start; font-size: 0.95rem; }
+ol.steps li .box { width: 16px; height: 16px; border: 1.5px solid var(--line-strong); border-radius: 4px; margin-top: 4px; }
+ol.steps li.done .box { background: var(--good-soft); border-color: var(--good); color: var(--good); display: grid; place-items: center; font-size: 10px; font-weight: 700; }
+ol.steps li.done { color: var(--muted); }
+
+footer { margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.82rem; color: var(--muted); }
+
+@media (max-width: 760px) {
+  body { font-size: 16px; padding: 0 16px 56px; }
+  .decisions, .links { grid-template-columns: 1fr; }
+  .stream { grid-template-columns: 32px 1fr; }
+  .stream .s-out { grid-column: 2; }
+  header { padding-top: 40px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="top">
+    <span class="mark">CA</span>
+    <span class="wordmark">Class Arcade</span>
+    <span class="badge">Team-Übersicht</span>
+  </div>
+  <h1>Ein Thema rein,<br>ein Spiel raus.</h1>
+  <p class="sub">Alles, was ihr für den Buildathon wissen müsst, auf einer Seite. Die Details stehen im Brainstorming-Dokument, den Ablauf kann man im Prototyp durchklicken.</p>
+  <div class="meta">
+    <span><b>Fireworks Ultra-fast Buildathon</b></span>
+    <span>Track Indie</span>
+    <span>Georg, Sebastian, Marvin</span>
+    <span>Stand 15. Dezember 2026</span>
+  </div>
+</header>
+
+<div class="pitch">
+  <p>Eine Lehrkraft tippt <em>„Photosynthese, Klasse 7"</em> ein — Sekunden später steht ein spielbares Browser-Spiel, und die Klasse kommt per Link oder QR-Code hinein. Kein Account, kein Setup, keine Vorbereitung.</p>
+</div>
+
+<section>
+  <div class="sec-head"><div class="num">01</div><h2>Was entschieden ist</h2></div>
+  <div class="decisions">
+    <div class="decision">
+      <div class="k">Spiel-JSON</div>
+      <p><b>Ein gemeinsames Schema</b> mit <code>type</code>-Feld. Gemeinsame Hülle, typspezifische Felder darunter — ein Renderer-Einstieg.</p>
+    </div>
+    <div class="decision">
+      <div class="k">Login</div>
+      <p><b>Keins im MVP.</b> Der Spiel-Link ist das Token, die Auswertung hängt an einem zweiten, geheimen Link.</p>
+    </div>
+    <div class="decision">
+      <div class="k">Bilder</div>
+      <p><b>Keine.</b> Typografie, Farbe und CSS tragen das Spiel — schnell und verlässlich.</p>
+    </div>
+    <div class="decision">
+      <div class="k">Ergebnisse</div>
+      <p><b>Pseudonym, 7 Tage.</b> Sie hängen am Spiel und verfallen danach.</p>
+    </div>
+  </div>
+  <p class="sub" style="margin-top:16px;">Stack: Next.js · FastAPI · Postgres (JSONB für Spiele) · Docker Compose · kleiner VPS als Staging · Einzelspieler zuerst.</p>
+</section>
+
+<section>
+  <div class="sec-head"><div class="num">02</div><h2>Zum Anschauen</h2></div>
+  <div class="links">
+    <a class="linkcard" href="brainstorm.md">
+      <span class="lc-k">Dokument</span>
+      <span class="lc-t">Projektbrainstorming</span>
+      <span class="lc-d">Idee, Zielgruppen, MVP-Flow, Spieltypen, Arbeitsteilung, Demo-Story, offene Fragen, Risiken und der Ideen-Parkplatz.</span>
+      <span class="lc-go">Öffnen →</span>
+    </a>
+    <a class="linkcard" href="prototype.html">
+      <span class="lc-k">Prototyp</span>
+      <span class="lc-t">Der Ablauf, klickbar</span>
+      <span class="lc-d">Thema eingeben, Generierung ansehen, Quiz spielen, teilen, Auswertung. Keine echten Modellaufrufe.</span>
+      <span class="lc-go">Durchklicken →</span>
+    </a>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><div class="num">03</div><h2>Wer baut was</h2></div>
+  <div class="streams">
+    <div class="stream"><span class="s-id">A</span><span class="s-name">Generierung</span><span class="s-out">Prompting, Spiel-JSON, Modellwahl, Validierung</span></div>
+    <div class="stream"><span class="s-id">B</span><span class="s-name">Spiel-Frontend</span><span class="s-out">Renderer für das Spiel-JSON, Spielfluss, Punkte</span></div>
+    <div class="stream"><span class="s-id">C</span><span class="s-name">Teilen &amp; Lehrkraft</span><span class="s-out">Link, QR, Join-Flow, Ergebnisübersicht</span></div>
+    <div class="stream"><span class="s-id">D</span><span class="s-name">Infra</span><span class="s-out">Repo, Compose, Staging, Secrets</span></div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><div class="num">04</div><h2>Nächste Schritte</h2></div>
+  <ol class="steps">
+    <li class="done"><span class="box">✓</span><span>Brainstorming-Dokument und klickbarer Prototyp</span></li>
+    <li class="done"><span class="box">✓</span><span>Entscheidungen zu Schema, Login, Bildern, Ergebnissen</span></li>
+    <li><span class="box"></span><span>Zielbild im Team bestätigen</span></li>
+    <li><span class="box"></span><span>Spiel-JSON-Schema schreiben — entblockt Stream A und B</span></li>
+    <li><span class="box"></span><span><code>AGENTS.md</code>: Stack, Konventionen, Definition of Done</span></li>
+    <li><span class="box"></span><span>Repo-Grundgerüst: Next.js, FastAPI, Compose</span></li>
+  </ol>
+</section>
+
+<footer>
+  <span>Class Arcade · Team-Übersicht</span>
+  <span>Quelle: Team-Chat 04.–15.12.2026</span>
+  <span>Repo: cpthappy/classarcade, Branch brainstorm</span>
+</footer>
+
+</div>
+</body>
+</html>
