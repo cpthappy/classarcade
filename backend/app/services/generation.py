@@ -141,8 +141,8 @@ class GenerationService:
                 else:
                     row.payload = payload
                 await session.commit()
-        except GenerationError:
-            logger.warning("Frage %s für Spiel %s bleibt offen", ordinal, game_id)
+        except GenerationError as exc:
+            logger.warning("Frage %s für Spiel %s bleibt offen: %s", ordinal, game_id, exc)
         finally:
             self._running.discard(key)
 

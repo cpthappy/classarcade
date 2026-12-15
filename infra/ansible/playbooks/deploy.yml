@@ -52,10 +52,11 @@
           - "--exclude=.DS_Store"
 
     - name: Datenbank-Passwort erzeugen (nur beim ersten Deploy)
-      ansible.builtin.command:
-        cmd: openssl rand -hex 24
-        creates: "{{ app_dir }}/.postgres_password"
-      register: generated_db_password
+      ansible.builtin.copy:
+        dest: "{{ app_dir }}/.postgres_password"
+        content: "{{ lookup('password', '/dev/null length=48 chars=hexdigits') }}"
+        mode: "0600"
+        force: false
       no_log: true
 
     - name: Datenbank-Passwort lesen
@@ -92,10 +93,7 @@
 
     - name: Frontend über Caddy prüfen
       ansible.builtin.uri:
-        url: "https://127.0.0.1/"
-        headers:
-          Host: "{{ play_domain }}"
-        validate_certs: false
+        url: "https://{{ play_domain }}/"
         status_code: 200
       register: health
       until: health.status == 200
