@@ -24,8 +24,21 @@ Rechne mit 15 Minuten.
    plausibel ist — nicht 0 %, nur weil niemand geantwortet hat.
 6. **Fallback:** das vorab erzeugte Spiel öffnen und durchspielen. Es muss ohne
    Modellaufruf funktionieren, sonst ist es kein Fallback.
-7. **Abgelaufen:** ein Spiel mit überschrittenem `expires_at` aufrufen — 410,
-   verständliche Meldung, kein Retry-Button.
+7. **Abgelaufen:** ein Spiel künstlich verfallen lassen, dann aufrufen — 410,
+   verständliche Meldung, kein Retry Knopf. `expires_at` liegt sieben Tage in der
+   Zukunft, ohne Eingriff ist der Schritt nicht prüfbar:
+   ```sh
+   # Staging
+   ssh root@<ip> -t "cd /srv/classarcade && docker compose exec -T db \
+     psql -U classarcade -d classarcade \
+     -c \"update games set expires_at = now() - interval '1 minute' where id = '<game_id>'\""
+
+   # lokal
+   docker compose exec db psql -U classarcade -d classarcade \
+     -c "update games set expires_at = now() - interval '1 minute' where id = '<game_id>'"
+   ```
+   Danach `GET /play` **und** `POST /answers` prüfen. Beide müssen 410 liefern, nicht
+   nur die Seite.
 
 ## Was schiefgeht, und warum
 

@@ -32,9 +32,31 @@ Sicht des Spiels.
    `GET /api/games/{id}/events` abonnieren. Danach Stream schließen lassen.
 3. Frage beantworten → `POST /api/answers` → Feedback und `total_score` anzeigen.
 4. Fehler behandeln:
-   - `410 game_expired` → freundlicher Text, **kein** Retry-Knopf
-   - `409 answer_already_submitted` → die erste Antwort gilt, weiterschalten
+   - `410 game_expired` → freundlicher Text, **kein** Retry Knopf
+   - `409 answer_already_submitted` → gespeicherten Body erneut senden, siehe unten
    - `503 upstream_unavailable` → „gleich nochmal", einmal
+
+## 409: die erste Antwort gilt
+
+Der 409 sagt nur, dass für dieses Item schon eine **andere** Antwort vorliegt. Die
+gespeicherte Antwort selbst steht nicht im Body, und es gibt keinen Endpunkt, sie
+nachzuholen. Ohne Gegenmaßnahme sieht der Spieler das Feedback zu seiner ersten
+Antwort nie.
+
+Der Vertrag löst das über die Idempotenz in `api.md` §4.6: **derselbe** Body noch
+einmal ergibt 200 mit der gespeicherten Antwort. Also:
+
+1. Beim Abgeben `{item_ref, given}` pro Item in `localStorage` ablegen, **bevor** der
+   Request rausgeht.
+2. Bei `409 answer_already_submitted` genau diesen gespeicherten Body erneut senden.
+   Antwort ist 200 mit `correct`, `correct_index`, `explanation`, `points` und
+   `total_score`.
+3. Dieses Feedback anzeigen und weiterschalten. Kein zweiter Versuch, keine
+   Nachbesserung — die erste Antwort zählt.
+
+Der Eintrag bleibt bis zum Ende des Spiels liegen; nach einem Neuladen der Seite ist
+er der einzige Weg zurück zum Feedback. Ob die Antwort stattdessen im 409 Body
+mitkommen soll, steht offen in `api.md` §9.
 
 ## Gestaltung
 

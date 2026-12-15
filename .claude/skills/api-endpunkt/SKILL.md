@@ -40,10 +40,15 @@ description: Baut oder ändert einen FastAPI-Endpunkt nach dem Vertrag in docs/a
 ## Prüfen, dass es durch Caddy auch geht
 
 ```sh
-curl -s localhost:8080/api/health/ready
+curl -s http://localhost:8000/health/ready             # lokal, ohne Caddy
+curl -s https://playclassarcade.com/api/health/ready   # Staging, über Caddy
 ```
 
-Lokal ohne Caddy liegt dieselbe Route ohne Präfix: `http://localhost:8000/health/ready`.
+Einen Port 8080 gibt es nicht. Compose bindet das Backend auf `127.0.0.1:8000` und das
+Frontend auf `127.0.0.1:3000`; Caddy läuft nur im Profil `staging` auf 80 und 443 und
+sollte lokal nicht starten, weil er echte Zertifikate ziehen will (`docs/staging.md`).
+Der Unterschied zwischen den beiden Zeilen ist allein der `/api` Präfix: Caddy entfernt
+ihn (`handle_path /api/*`), lokal sprichst du FastAPI direkt.
 
 ## Häufige Fehler
 
