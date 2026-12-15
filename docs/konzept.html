@@ -201,7 +201,25 @@ footer { margin-top: 52px; padding-top: 20px; border-top: 1px solid var(--line);
 </section>
 
 <section>
-  <div class="sec-head"><div class="num">06</div><h2>Was im MVP gebaut wird</h2></div>
+  <div class="sec-head"><div class="num">06</div><h2>Modellwahl — Vorschlag</h2></div>
+  <p class="lead">Noch nicht entschieden. Alle Modelle sind offen und laufen über Nexus Auto → Fireworks. Verlangt sind deutsche und spanische Inhalte, striktes JSON und die erste Frage in unter 3 Sekunden.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Aufgabe</th><th>Vorschlag</th><th>Warum</th></tr></thead>
+      <tbody>
+        <tr><td>Erste Frage</td><td>Step 3.7 Flash oder Qwen3 8B</td><td>klein und schnell; für eine Frage reicht das</td></tr>
+        <tr><td>Fragen 2–5</td><td>Qwen3.7 Plus, alternativ Kimi K3.1 Pro</td><td>mehr Sprachqualität, läuft parallel — niemand wartet darauf</td></tr>
+        <tr><td>Erklärungen</td><td>im selben Aufruf wie die Frage</td><td>spart einen zweiten Roundtrip</td></tr>
+        <tr><td>Retry und Reparatur</td><td>dasselbe Modell mit Fehlerfeedback, danach MiniMax M3</td><td>der Fehler ist meist Format, nicht Wissen</td></tr>
+        <tr><td>Fallback-Spiel</td><td>vorab mit dem Qualitätsmodell erzeugt</td><td>die Demo darf nicht am Modell hängen</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">JSON wird über <code>response_format: json_schema</code> mit dem exportierten <code>game.v1</code>-Schema erzwungen, zusätzlich steht das Schema im Prompt. Gemessen wird an drei Testthemen: Zeit bis Frage 1, Gesamtzeit, Anteil gültiger Ausgaben ohne Retry.</p>
+</section>
+
+<section>
+  <div class="sec-head"><div class="num">07</div><h2>Was im MVP gebaut wird</h2></div>
   <div class="tbl">
     <table>
       <thead><tr><th>Feature</th><th>Was es tut</th><th>Meilenstein</th></tr></thead>
@@ -218,7 +236,7 @@ footer { margin-top: 52px; padding-top: 20px; border-top: 1px solid var(--line);
 </section>
 
 <section>
-  <div class="sec-head"><div class="num">07</div><h2>Offene Fragen</h2></div>
+  <div class="sec-head"><div class="num">08</div><h2>Offene Fragen</h2></div>
   <ol class="q">
     <li><b>Zielbild:</b> Wer schreibt den einen Absatz, den alle zitieren können?</li>
     <li><b>Arbeitsteilung:</b> Wer übernimmt Generierung, Spiel-Frontend und Teilen &amp; Lehrkraft?</li>

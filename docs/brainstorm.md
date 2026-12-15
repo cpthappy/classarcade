@@ -105,7 +105,35 @@ Der Sprung auf **2.0.0** ist Absicht. Live-Modus baut zwar auf derselben Generie
 der Server muss plötzlich Verbindungen halten und Zustand teilen. Das ist keine
 Feature-Erweiterung mehr, sondern ein anderer Betrieb.
 
-## 4. Was im MVP gebaut wird
+## 4. Modellwahl — Vorschlag
+
+Stand 15.12.2026, noch nicht entschieden. Alle Modelle sind offen und laufen über
+Nexus Auto → Fireworks.
+
+Was die Aufgabe verlangt: deutsche und spanische Inhalte, striktes JSON nach `game.v1`,
+und die erste Frage in unter 3 Sekunden.
+
+| Aufgabe | Vorschlag | Warum |
+|---|---|---|
+| Erste Frage (latenzkritisch) | **Step 3.7 Flash** oder **Qwen3 8B** | klein und schnell; für eine Frage reicht das |
+| Fragen 2–5 (Qualität) | **Qwen3.7 Plus**, alternativ **Kimi K3.1 Pro** | mehr Sprachqualität, läuft parallel — niemand wartet darauf |
+| Erklärungen | im selben Aufruf wie die Frage | spart einen zweiten Roundtrip |
+| Retry und Reparatur | dasselbe Modell mit Fehlerfeedback, danach **MiniMax M3** | der Fehler ist meist Format, nicht Wissen |
+| Fallback-Spiel | vorab mit dem Qualitätsmodell erzeugt | die Demo darf nicht am Modell hängen |
+
+**JSON erzwingen:** `response_format: {"type": "json_schema"}` mit dem exportierten
+`game.v1`-Schema, zusätzlich das Schema im Prompt. Achtung: mit `json_schema` schaltet
+Fireworks die Reasoning-Ausgabe ab — für uns richtig, wir wollen nur das Spiel.
+
+**Woran wir es messen:** drei Testthemen (Photosynthese Klasse 7, Geschichte Klasse 9,
+Spanisch Klasse 8). Je Thema: Zeit bis Frage 1, Gesamtzeit, Anteil gültiger Ausgaben
+ohne Retry.
+
+**Vor M2 zu klären:** exakte Modell-IDs im Katalog prüfen — die Namen hier sind
+Familien, keine API-IDs. Und deutsche Qualität gegen englische testen, bevor wir uns
+festlegen.
+
+## 5. Was im MVP gebaut wird
 
 | Feature | Was es tut | Meilenstein |
 |---|---|---|
@@ -118,7 +146,7 @@ Feature-Erweiterung mehr, sondern ein anderer Betrieb.
 
 **Optional, wenn Zeit bleibt:** Zuordnungsspiel als zweiter Spieltyp (nach M4).
 
-## 5. Ideen für später
+## 6. Ideen für später
 
 - **Escape Room** — Rätselgraph, Zustand, Balancing. Als Demo-Teaser stark, als MVP zu teuer.
 - **Live-Modus wie Kahoot** — die Lehrkraft steuert, die Klasse spielt gleichzeitig. Eigener Meilenstein nach dem MVP, baut auf der bestehenden Generierung auf.
@@ -139,9 +167,10 @@ festgelegt ist. Es geht nicht um neue Technik, sondern darum, wer was umstellen 
 - **Zielsprache erzwingen** — im Spanischunterricht legt die Lehrkraft fest, dass das Quiz auf Spanisch ist. Die Oberfläche darf deutsch bleiben, damit man an der Sprache scheitert und nicht an der Bedienung.
 - **Übersetzungsfragen** — Vokabeln in beide Richtungen (Deutsch ↔ Zielsprache) als eigener Fragetyp. Der erste Kandidat für einen dritten `type` nach dem Quiz.
 
-## 6. Offene Fragen
+## 7. Offene Fragen
 
 1. **Zielbild:** Wer schreibt den einen Absatz, den alle zitieren können?
 2. **Arbeitsteilung:** Wer übernimmt Generierung, Spiel-Frontend und Teilen & Lehrkraft?
 3. **Demo-Video:**
 4. **Öffentliches Repo:** Das Regelwerk verlangt ein öffentliches GitHub-Repo zur Bewertung.
+5. **Modellwahl:** Vorschlag steht in Abschnitt 4 — bestätigen oder ändern, bevor M2 anfängt.
