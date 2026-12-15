@@ -41,6 +41,7 @@ class Game(Base):
     content_language: Mapped[str] = mapped_column(String(10), nullable=False)
     ui_language: Mapped[str] = mapped_column(String(10), nullable=False)
     question_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    question_types: Mapped[list | None] = mapped_column(JSONType, nullable=True)
     source_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     source_kind: Mapped[str | None] = mapped_column(String(20), nullable=True)
     created_at: Mapped[datetime] = mapped_column(

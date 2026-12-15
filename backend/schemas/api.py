@@ -11,9 +11,9 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from schemas.game import LanguageCode, PublicQuizRaceGame, QuizQuestion
+from schemas.game import LanguageCode, PublicQuizRaceGame, QuestionType, QuizQuestion
 
 
 class _ApiModel(BaseModel):
@@ -32,6 +32,19 @@ class GameCreate(_ApiModel):
     content_language: LanguageCode
     ui_language: LanguageCode
     source: SourceInput | None = None
+    question_types: list[QuestionType] = Field(
+        default_factory=lambda: ["single_choice"],
+        min_length=1,
+        max_length=2,
+        description="Erlaubte Fragetypen; werden reihum auf die Fragen verteilt",
+    )
+
+    @field_validator("question_types")
+    @classmethod
+    def question_types_unique(cls, values: list[str]) -> list[str]:
+        if len(set(values)) != len(values):
+            raise ValueError("question_types dürfen sich nicht wiederholen")
+        return values
 
 
 class GameCreated(_ApiModel):
@@ -81,17 +94,25 @@ class GivenIndex(_ApiModel):
     index: int = Field(ge=0)
 
 
+class GivenIndices(_ApiModel):
+    indices: list[int] = Field(min_length=2, max_length=6)
+
+
+GivenAnswer = GivenIndex | GivenIndices
+
+
 class AnswerSubmit(_ApiModel):
     game_id: UUID
     player_id: UUID
     player_name: str = Field(min_length=1, max_length=40)
     item_ref: str = Field(pattern=r"^q[1-9][0-9]*$")
-    given: GivenIndex
+    given: GivenAnswer
 
 
 class AnswerFeedback(_ApiModel):
     correct: bool
-    correct_index: int
+    correct_index: int | None = None
+    correct_indices: list[int] | None = None
     explanation: str
     points: int
     total_score: int

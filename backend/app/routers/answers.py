@@ -15,21 +15,53 @@ from app.deps import client_ip, get_rate_limiter, is_expired
 from app.errors import ApiError
 from app.models import Answer, Game, GameQuestion
 from app.ratelimit import RateLimiter
-from schemas.api import AnswerFeedback, AnswerSubmit
+from schemas.api import AnswerFeedback, AnswerSubmit, GivenIndex, GivenIndices
 from schemas.game import QuizQuestion
 
 router = APIRouter(tags=["answers"])
 
 
-def _feedback(question: QuizQuestion, given_index: int, total_score: int) -> AnswerFeedback:
-    correct = question.is_correct(given_index)
+def _feedback(question: QuizQuestion, given: dict, total_score: int) -> AnswerFeedback:
+    correct = question.is_correct_given(given)
     return AnswerFeedback(
         correct=correct,
-        correct_index=question.correct_index,
+        correct_index=question.correct_index
+        if question.type == "single_choice"
+        else None,
+        correct_indices=question.correct_indices
+        if question.type == "multi_select"
+        else None,
         explanation=question.explanation,
         points=1 if correct else 0,
         total_score=total_score,
     )
+
+
+def _validated_given(question: QuizQuestion, given: object) -> dict:
+    """Prüft, ob die Antwortform zum Fragetyp passt, und normalisiert sie."""
+    if question.type == "single_choice":
+        if not isinstance(given, GivenIndex):
+            raise ApiError(
+                422, "validation_error", "Diese Frage erwartet genau eine Antwort."
+            )
+        if given.index >= len(question.options):
+            raise ApiError(
+                422, "validation_error", "Diese Antwortmöglichkeit gibt es nicht."
+            )
+        return {"index": given.index}
+
+    if not isinstance(given, GivenIndices):
+        raise ApiError(
+            422, "validation_error", "Diese Frage erwartet mehrere Antworten."
+        )
+    indices = given.indices
+    if len(set(indices)) != len(indices):
+        raise ApiError(422, "validation_error", "Antworten dürfen sich nicht wiederholen.")
+    if any(index >= len(question.options) for index in indices):
+        raise ApiError(
+            422, "validation_error", "Diese Antwortmöglichkeit gibt es nicht."
+        )
+    return {"indices": sorted(indices)}
 
 
 async def _total_score(session: AsyncSession, game_id: UUID, player_id: UUID) -> int:
@@ -92,16 +124,14 @@ async def submit_answer(
         raise ApiError(409, "game_not_ready", "Diese Frage wird noch erzeugt.")
 
     question = QuizQuestion.model_validate(row.payload)
-    if payload.given.index >= len(question.options):
-        raise ApiError(422, "validation_error", "Diese Antwortmöglichkeit gibt es nicht.")
+    given = _validated_given(question, payload.given)
 
-    given = {"index": payload.given.index}
     existing = await _existing(session, game.id, payload.player_id, payload.item_ref)
     if existing is not None:
         if existing.given == given:
             return _feedback(
                 question,
-                payload.given.index,
+                given,
                 await _total_score(session, game.id, payload.player_id),
             )
         raise ApiError(
@@ -110,7 +140,7 @@ async def submit_answer(
             "Für diese Frage liegt schon eine Antwort vor.",
         )
 
-    correct = question.is_correct(payload.given.index)
+    correct = question.is_correct_given(given)
     session.add(
         Answer(
             game_id=game.id,
@@ -131,7 +161,7 @@ async def submit_answer(
         if existing is not None and existing.given == given:
             return _feedback(
                 question,
-                payload.given.index,
+                given,
                 await _total_score(session, game.id, payload.player_id),
             )
         raise ApiError(
@@ -142,6 +172,6 @@ async def submit_answer(
 
     return _feedback(
         question,
-        payload.given.index,
+        given,
         await _total_score(session, game.id, payload.player_id),
     )

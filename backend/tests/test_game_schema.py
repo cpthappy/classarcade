@@ -125,6 +125,41 @@ def test_unsicheres_diagramm_wird_abgelehnt() -> None:
         QuizRaceGame.model_validate(data)
 
 
+def test_multi_select_braucht_zwei_indices() -> None:
+    data = payload()
+    data["questions"][0].update(
+        {"type": "multi_select", "correct_indices": [1], "correct_index": None}
+    )
+
+    with pytest.raises(ValidationError, match="correct_indices"):
+        QuizRaceGame.model_validate(data)
+
+
+def test_multi_select_lehnt_correct_index_ab() -> None:
+    data = payload()
+    data["questions"][0].update(
+        {"type": "multi_select", "correct_indices": [0, 1], "correct_index": 0}
+    )
+
+    with pytest.raises(ValidationError, match="correct_index"):
+        QuizRaceGame.model_validate(data)
+
+
+def test_multi_select_wird_oeffentlich_ohne_loesung() -> None:
+    data = payload()
+    data["questions"][0].update(
+        {"type": "multi_select", "correct_indices": [0, 2], "correct_index": None}
+    )
+
+    game = QuizRaceGame.model_validate(data)
+    public = game.to_public().model_dump(mode="json")
+
+    assert public["questions"][0]["type"] == "multi_select"
+    assert "correct_indices" not in public["questions"][0]
+    assert game.questions[0].is_correct_given({"indices": [2, 0]})
+    assert not game.questions[0].is_correct_given({"indices": [0]})
+
+
 def test_spieler_sicht_enthaelt_keine_loesungen() -> None:
     game = QuizRaceGame.model_validate(payload())
     public = game.to_public()

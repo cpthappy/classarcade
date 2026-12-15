@@ -27,6 +27,7 @@ def test_richtige_antwort_liefert_feedback(test_app) -> None:
     assert response.json() == {
         "correct": True,
         "correct_index": 2,
+        "correct_indices": None,
         "explanation": "Erklärung zu Frage 1.",
         "points": 1,
         "total_score": 1,
@@ -117,3 +118,75 @@ def test_index_ausserhalb_ist_422(test_app) -> None:
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
+
+
+def _answer_multi(client, game_id, *, player_id=None, item="q1", indices=(0, 1, 3)):
+    return client.post(
+        "/answers",
+        json={
+            "game_id": str(game_id),
+            "player_id": str(player_id or uuid4()),
+            "player_name": "Anna",
+            "item_ref": item,
+            "given": {"indices": list(indices)},
+        },
+    )
+
+
+def test_multi_select_richtig_liefert_indices(test_app) -> None:
+    game_id, _ = test_app.create_game_row(count=1, question_types=["multi_select"])
+
+    response = _answer_multi(test_app.client, game_id, indices=(0, 1, 3))
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["correct"] is True
+    assert body["points"] == 1
+    assert body["correct_indices"] == [0, 1, 3]
+    assert body["correct_index"] is None
+
+
+def test_multi_select_teilweise_falsch_zaehlt_null(test_app) -> None:
+    game_id, _ = test_app.create_game_row(count=1, question_types=["multi_select"])
+
+    body = _answer_multi(test_app.client, game_id, indices=(0, 1)).json()
+
+    assert body["correct"] is False
+    assert body["points"] == 0
+
+
+def test_multi_select_reihenfolge_egal_bei_idempotenz(test_app) -> None:
+    game_id, _ = test_app.create_game_row(count=1, question_types=["multi_select"])
+    player_id = uuid4()
+
+    first = _answer_multi(test_app.client, game_id, player_id=player_id, indices=(0, 1, 3))
+    second = _answer_multi(test_app.client, game_id, player_id=player_id, indices=(3, 0, 1))
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert second.json() == first.json()
+
+
+def test_multi_select_lehnt_einzelindex_ab(test_app) -> None:
+    game_id, _ = test_app.create_game_row(count=1, question_types=["multi_select"])
+
+    response = _answer(test_app.client, game_id, index=0)
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_single_choice_lehnt_indices_ab(test_app) -> None:
+    game_id, _ = test_app.create_game_row(count=1)
+
+    response = _answer_multi(test_app.client, game_id, indices=(0, 1))
+
+    assert response.status_code == 422
+
+
+def test_multi_select_doppelte_indices_422(test_app) -> None:
+    game_id, _ = test_app.create_game_row(count=1, question_types=["multi_select"])
+
+    response = _answer_multi(test_app.client, game_id, indices=(0, 0))
+
+    assert response.status_code == 422
