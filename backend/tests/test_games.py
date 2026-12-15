@@ -344,3 +344,13 @@ def test_upload_unbekannte_schwierigkeit_422(test_app) -> None:
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_kurzmodus_wird_gespeichert(test_app) -> None:
+    response = _create(test_app.client, compact=True)
+
+    assert response.status_code == 201
+    assert response.json()["compact"] is True
+    game = _stored_game(test_app, response.json()["game_id"])
+    assert game is not None
+    assert game.compact is True

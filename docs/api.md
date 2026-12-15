@@ -171,6 +171,7 @@ kommt über `/events` oder den Snapshot.
   "content_language": "de",
   "ui_language": "de",
   "difficulty": "medium",
+  "compact": false,
   "question_types": ["single_choice", "multi_select"],
   "source": { "type": "url", "url": "https://example.org/photosynthese" }
 }
@@ -184,6 +185,7 @@ kommt über `/events` oder den Snapshot.
 | `content_language` | ja | Sprache der Fragen |
 | `ui_language` | ja | Sprache der Oberfläche |
 | `difficulty` | nein | `easy`, `medium` (Default) oder `hard`; steuert den Prompt (Grundlagen vs. Transfer) |
+| `compact` | nein | Kurzmodus (`true`): Prompt ≤ 90 Zeichen, Option ≤ 30 Zeichen, Erklärung ≤ 160 Zeichen, `time_limit_seconds` 10–15; Verstöße lösen den Retry aus |
 | `question_types` | nein | `single_choice` und/oder `multi_select`; wird reihum auf die Fragen verteilt. Default: `["single_choice"]` |
 | `source` | nein | `type`: `url` oder `youtube`; `url` http(s). Das Material wird bei der Erstellung extrahiert und im Spiel gespeichert. |
 
@@ -221,7 +223,7 @@ Spiel aus einer Datei, `multipart/form-data`:
 | Feld | Pflicht | Regel |
 |---|---|---|
 | `file` | ja | PDF, DOCX, TXT oder MD, maximal 5 MB |
-| `topic`, `grade_level`, `question_count`, `content_language`, `ui_language` | ja | wie §4.1 (inkl. optional `difficulty`, `question_types`) |
+| `topic`, `grade_level`, `question_count`, `content_language`, `ui_language` | ja | wie §4.1 (inkl. optional `difficulty`, `compact`, `question_types`) |
 
 Antwort wie §4.1 (201 + `result_token`). Fehler: 413 `source_too_large`,
 422 `source_unreadable`.
@@ -620,7 +622,7 @@ Beendet ein Spiel für die Klasse (z. B. nach der Stunde).
 | Ort | Änderung |
 |---|---|
 | `answers` | zusätzliche Spalte `player_id uuid not null`, Unique-Index `(game_id, player_id, item_ref)` |
-| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47), `difficulty` (#52) und `closed_at` (#54); Migrationen `0002`–`0005` |
+| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47), `difficulty` (#52), `closed_at` (#54), `compact` (Kurzmodus); Migrationen `0002`–`0007` |
 | `games_questions` | unverändert |
 | `backend/schemas/api.py` | **neu in M2**: Request/Response-Modelle für alle Endpunkte oben |
 | `backend/app/routers/` | **neu in M2**: `games.py`, `answers.py`, `results.py` — ohne `/api`-Präfix in `main.py` einbinden |

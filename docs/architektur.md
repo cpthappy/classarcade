@@ -135,6 +135,7 @@ games (
   ui_language     text not null,             -- Sprache der Oberfläche
   question_count  int not null,
   difficulty      text,                       -- easy | medium | hard (#52)
+  compact         boolean,                    -- Kurzmodus (weniger Text)
   question_types  jsonb,                      -- z. B. ["single_choice", "multi_select"]
   source_text     text,                       -- extrahiertes Material (#33), max. 12.000 Zeichen
   source_kind     text,                       -- url | youtube | pdf | docx | text
