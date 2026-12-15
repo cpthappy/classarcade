@@ -2,7 +2,14 @@
 
 Der Staging-Server ist reproduzierbar: **Terraform** legt Server, Firewall und
 SSH-Key an, **Ansible** installiert Docker, schreibt die `.env` und rollt die App aus.
-Beides liegt unter `infra/`, Secrets stehen nur in der Umgebung des Ausführenden.
+Beides liegt unter `infra/`, Secrets liegen verschlüsselt bzw. in Dateien außerhalb
+des Repos:
+
+| Secret | Wo |
+|---|---|
+| Hetzner-Token | `~/.config/classarcade/hcloud_token` (für `terraform apply`) |
+| Fireworks-Key | Ansible-Vault: `group_vars/staging/vault.yml` (verschlüsselt) |
+| Vault-Passwort | `~/.config/classarcade/vault_pass` (steht so in `ansible.cfg`) |
 
 ```
 infra/
@@ -22,7 +29,7 @@ infra/
 | Terraform ≥ 1.6 | `brew install hashicorp/tap/terraform` |
 | Ansible + Collection | `pip install ansible-core` bzw. vorhandenes Ansible |
 
-Kosten: eine `cx22` (2 vCPU, 4 GB) liegt bei wenigen Euro im Monat, die IPv4
+Kosten: eine `cpx22` (4 GB RAM) liegt bei wenigen Euro im Monat, die IPv4
 kostet extra. `cax11` (ARM) ist günstiger und funktioniert, weil alle Images
 im Repo multi-arch sind.
 
@@ -82,10 +89,32 @@ make provision        # oder: ansible-playbook playbooks/bootstrap.yml
 Das installiert Docker (inkl. Compose-Plugin), Logrotation, automatische
 Sicherheitsupdates und legt `/srv/classarcade` an.
 
+Dazu kommt die Härtung:
+
+- **ufw** aktiv, eingehend nur 22/80/443, ausgehend offen
+- **fail2ban** für sshd (5 Versuche / 10 Minuten, 1 Stunde Sperre, `banaction = ufw`)
+- **SSH** nur noch mit Schlüssel (`PasswordAuthentication no`, Root nur mit Key)
+- **unattended-upgrades** aktiv
+
+> ufw schützt **nicht** vor veröffentlichten Docker-Ports: Docker schreibt eigene
+> iptables-Regeln. Deshalb binden Backend und Frontend im Compose nur an
+> `127.0.0.1`; öffentlich ist allein Caddy (80/443). Die Hetzner-Cloud-Firewall
+> aus Terraform bleibt als zweite Schicht davor.
+
 ## Ausrollen
 
+Voraussetzung: Vault-Passwort-Datei und verschlüsselter Key.
+
 ```sh
-export FIREWORKS_API_KEY=...
+# einmalig: Vault-Passwort und verschlüsselter Key
+mkdir -p ~/.config/classarcade
+openssl rand -base64 32 > ~/.config/classarcade/vault_pass
+chmod 600 ~/.config/classarcade/vault_pass
+# Passwort aus der Datei im Passwort-Manager sichern, dann:
+cp infra/ansible/group_vars/staging/vault.yml.example infra/ansible/group_vars/staging/vault.yml
+ansible-vault encrypt infra/ansible/group_vars/staging/vault.yml \
+  --vault-password-file ~/.config/classarcade/vault_pass   # vault_fireworks_api_key eintragen
+
 make deploy
 ```
 
@@ -113,8 +142,8 @@ Erster Deploy dauert einige Minuten (Next.js-Build auf 2 vCPU). Danach:
 
 ## Regeln
 
-- **Secrets nur als Umgebungsvariable** (`HCLOUD_TOKEN`, `FIREWORKS_API_KEY`).
-  Nichts davon in `terraform.tfvars`, `.env`-Commits oder im Chat.
+- **Secrets nie im Repo, nie im Chat.** Hetzner-Token und Vault-Passwort in
+  `~/.config/classarcade/`, Fireworks-Key nur verschlüsselt im Vault.
 - **State nicht committen.** Aktuell appliziert eine Person. Wenn mehrere
   deployen, zuerst ein Remote-Backend (S3 oder Terraform Cloud) einrichten.
 - **DNS ist nicht automatisiert.** Die Domains liegen nicht zwingend bei Hetzner;

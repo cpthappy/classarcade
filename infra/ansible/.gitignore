@@ -1,3 +1,4 @@
 inventory.ini
+group_vars/staging/vault.yml
 *.retry
 .ansible/

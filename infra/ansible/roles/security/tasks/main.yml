@@ -1,0 +1,71 @@
+---
+- name: Sicherheitspakete installieren
+  ansible.builtin.apt:
+    name:
+      - ufw
+      - fail2ban
+      - python3-systemd
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: UFW-Regeln setzen
+  ansible.builtin.command:
+    cmd: "ufw {{ item }}"
+  loop:
+    - "default deny incoming"
+    - "default allow outgoing"
+    - "allow 22/tcp comment SSH"
+    - "allow 80/tcp comment HTTP"
+    - "allow 443/tcp comment HTTPS"
+  register: security_ufw_rule
+  changed_when: "'Rules updated' in security_ufw_rule.stdout or 'Default' in security_ufw_rule.stdout"
+
+- name: UFW-Status lesen
+  ansible.builtin.command: ufw status
+  register: security_ufw_status
+  changed_when: false
+
+- name: UFW aktivieren
+  ansible.builtin.command: ufw --force enable
+  when: "'Status: active' not in ufw_status.stdout"
+
+- name: fail2ban-Konfiguration schreiben
+  ansible.builtin.copy:
+    dest: /etc/fail2ban/jail.local
+    mode: "0644"
+    content: |
+      [DEFAULT]
+      backend = systemd
+      bantime = 1h
+      findtime = 10m
+      maxretry = 5
+      banaction = ufw
+
+      [sshd]
+      enabled = true
+  notify: fail2ban neu starten
+
+- name: fail2ban-Konfiguration prüfen
+  ansible.builtin.command: fail2ban-client -t
+  changed_when: false
+
+- name: fail2ban aktivieren
+  ansible.builtin.service:
+    name: fail2ban
+    state: started
+    enabled: true
+
+- name: SSH-Passwortanmeldung abschalten
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/99-classarcade.conf
+    mode: "0644"
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin prohibit-password
+  notify: SSH neu laden
+
+- name: SSH-Konfiguration prüfen
+  ansible.builtin.command: sshd -t
+  changed_when: false
