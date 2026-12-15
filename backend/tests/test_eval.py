@@ -58,7 +58,7 @@ def test_paraphrase_mit_gleicher_antwort_zaehlt_als_dopplung() -> None:
 
 def test_synonyme_frage_ist_keine_dopplung() -> None:
     # Gleicher Satzrahmen, andere Formulierung, andere richtige Antwort:
-    # Prompt-Ähnlichkeit 0,71 — soll nicht als Dopplung zählen.
+    # Promptähnlichkeit 0,71, soll nicht als Dopplung zählen.
     first = QuestionResult(
         ordinal=1,
         attempts=1,
@@ -83,20 +83,22 @@ def test_synonyme_frage_ist_keine_dopplung() -> None:
 
 
 def test_identischer_prompt_ist_dopplung() -> None:
+    # Gleicher Prompt, verschiedene richtige Antworten: nur die Promptähnlichkeit
+    # kann das Paar melden.
     first = QuestionResult(
         ordinal=1,
         attempts=1,
         valid=True,
-        prompt="Welcher Teil der Pflanze fängt Licht ein?",
+        prompt="Welcher Teil der Pflanze nimmt Wasser auf?",
         options=["Wurzel", "Blatt", "Stängel", "Blüte"],
-        correct_index=1,
+        correct_index=0,
     )
     second = QuestionResult(
         ordinal=2,
         attempts=1,
         valid=True,
-        prompt="Welcher Teil der Pflanze fängt Licht ein?",
-        options=["Blatt", "Wurzel", "Blüte", "Stängel"],
+        prompt="Welcher Teil der Pflanze nimmt Wasser auf?",
+        options=["Blatt", "Stängel", "Blüte", "Wurzel"],
         correct_index=0,
     )
 
@@ -104,6 +106,90 @@ def test_identischer_prompt_ist_dopplung() -> None:
 
     assert pairs == 1
     assert flagged == 2
+
+
+def test_prompt_knapp_ueber_schwelle_ist_dopplung() -> None:
+    # Ein Wort von 14 getauscht: Promptähnlichkeit 13/15 = 0,87, Antworten
+    # verschieden, also zählt allein der Prompt.
+    first = QuestionResult(
+        ordinal=1,
+        attempts=1,
+        valid=True,
+        prompt=(
+            "Welches Dokument verabschiedete die französische Nationalversammlung "
+            "im Jahr 1789 nach langen Beratungen in Versailles?"
+        ),
+        options=[
+            "Die Erklärung der Menschenrechte",
+            "Die Verfassung von 1791",
+            "Der Staatsrat",
+            "Das Königliche Dekret",
+        ],
+        correct_index=0,
+    )
+    second = QuestionResult(
+        ordinal=2,
+        attempts=1,
+        valid=True,
+        prompt=(
+            "Welches Dokument verabschiedete die französische Nationalversammlung "
+            "im Jahr 1789 nach kurzen Beratungen in Versailles?"
+        ),
+        options=[
+            "Die Verfassung von 1791",
+            "Die Erklärung der Menschenrechte",
+            "Der Staatsrat",
+            "Das Königliche Dekret",
+        ],
+        correct_index=0,
+    )
+
+    pairs, flagged, _ = _duplicates([first, second])
+
+    assert pairs == 1
+    assert flagged == 2
+
+
+def test_prompt_knapp_unter_schwelle_ist_keine_dopplung() -> None:
+    # Ein Wort von 12 getauscht: Promptähnlichkeit 11/13 = 0,846, knapp unter
+    # der Schwelle, Antworten verschieden, also keine Dopplung.
+    first = QuestionResult(
+        ordinal=1,
+        attempts=1,
+        valid=True,
+        prompt=(
+            "Welches Dokument verabschiedete die französische Nationalversammlung "
+            "im Jahr 1789 nach langen Beratungen?"
+        ),
+        options=[
+            "Die Erklärung der Menschenrechte",
+            "Die Verfassung von 1791",
+            "Der Staatsrat",
+            "Das Königliche Dekret",
+        ],
+        correct_index=0,
+    )
+    second = QuestionResult(
+        ordinal=2,
+        attempts=1,
+        valid=True,
+        prompt=(
+            "Welches Dokument verabschiedete die französische Nationalversammlung "
+            "im Jahr 1789 nach kurzen Beratungen?"
+        ),
+        options=[
+            "Die Verfassung von 1791",
+            "Die Erklärung der Menschenrechte",
+            "Der Staatsrat",
+            "Das Königliche Dekret",
+        ],
+        correct_index=0,
+    )
+
+    pairs, flagged, _ = _duplicates([first, second])
+
+    assert pairs == 0
+    assert flagged == 0
 
 
 def test_verschiedene_fragen_sind_keine_dopplung() -> None:
