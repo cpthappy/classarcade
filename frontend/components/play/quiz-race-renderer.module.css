@@ -1,0 +1,65 @@
+.quiz {
+  display: grid;
+  gap: var(--s-4);
+  touch-action: manipulation;
+}
+
+.prompt {
+  font-size: 1.2rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  scroll-margin-top: var(--s-4);
+}
+
+.options {
+  display: grid;
+  gap: var(--s-2);
+}
+
+/* Der Platz unter den Antworten bleibt reserviert, damit die Antworten beim
+   Erscheinen von Rückmeldung und Punkten nicht springen. */
+.feedbackSlot {
+  display: grid;
+  gap: var(--s-3);
+  min-height: 5.5rem;
+  align-content: start;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.scoreRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s-2);
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.score {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.continue {
+  width: 100%;
+}
+
+@media (max-width: 860px) {
+  .continue {
+    position: sticky;
+    bottom: calc(var(--s-4) + env(safe-area-inset-bottom, 0px));
+    z-index: 2;
+  }
+}
+
+.error {
+  padding: 11px 13px;
+  border-left: 3px solid var(--bad);
+  border-radius: var(--r-sm);
+  background: var(--bad-soft);
+  font-size: 0.86rem;
+}
