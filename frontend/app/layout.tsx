@@ -33,7 +33,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="de" className={`${manrope.variable} ${inter.variable}`}>
+    <html
+      lang="de"
+      className={`${manrope.variable} ${inter.variable}`}
+      // Das Vorabskript setzt data-theme vor der Hydration, das ist gewollt.
+      suppressHydrationWarning
+    >
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <div className={styles.shell}>
