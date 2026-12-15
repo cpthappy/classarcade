@@ -20,11 +20,53 @@ export function QuizRaceRenderer({
 }: RendererProps) {
   const [selected, setSelected] = useState<number | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const quiz = useRef<HTMLElement>(null);
+  const firstQuestion = useRef(true);
 
-  // Neue Frage, neue Auswahl.
+  // Neue Frage, neue Auswahl. Nach "Weiter" landet der Fokus auf der ersten
+  // Antwort, damit die Tastatur nicht im Nichts steht.
   useEffect(() => {
     setSelected(null);
+
+    if (firstQuestion.current) {
+      firstQuestion.current = false;
+      return;
+    }
+
+    quiz.current?.querySelector<HTMLButtonElement>("button")?.focus();
   }, [question.ordinal]);
+
+  // A bis D und 1 bis 4 wählen eine Antwort. Enter oder Leertaste auf einem
+  // fokussierten Knopf funktioniert ohnehin.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (pending || feedback || event.repeat) {
+        return;
+      }
+      if (event.altKey || event.ctrlKey || event.metaKey) {
+        return;
+      }
+
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+        return;
+      }
+
+      const key = event.key.toUpperCase();
+      let index = "ABCD".indexOf(key);
+      if (index < 0 && /^[1-9]$/.test(key)) {
+        index = Number(key) - 1;
+      }
+
+      if (index >= 0 && index < question.options.length) {
+        event.preventDefault();
+        choose(index);
+      }
+    }
+
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [feedback, onSubmit, pending, question.ordinal, question.options.length]);
 
   function choose(index: number) {
     if (pending || feedback) {
@@ -35,7 +77,7 @@ export function QuizRaceRenderer({
   }
 
   return (
-    <section className={styles.quiz} aria-labelledby="play-question">
+    <section ref={quiz} className={styles.quiz} aria-labelledby="play-question">
       <h2 id="play-question" ref={heading} tabIndex={-1} className={styles.prompt}>
         {question.prompt}
       </h2>

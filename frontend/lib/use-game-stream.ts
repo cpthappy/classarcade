@@ -74,6 +74,12 @@ export function useGameStream(
     });
 
     listen("error", (event) => {
+      // EventSource meldet auch Transportfehler als "error". Ein Server-Event
+      // aus docs/api.md §4.3 trägt data, ein Transportfehler nicht.
+      if (!event.data) {
+        return;
+      }
+
       const body = parse<{ error?: { message?: string } }>(event);
       handler.current({
         kind: "error",

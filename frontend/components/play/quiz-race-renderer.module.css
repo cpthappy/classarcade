@@ -1,12 +1,14 @@
 .quiz {
   display: grid;
   gap: var(--s-4);
+  touch-action: manipulation;
 }
 
 .prompt {
   font-size: 1.2rem;
   font-weight: 700;
   overflow-wrap: anywhere;
+  scroll-margin-top: var(--s-4);
 }
 
 .options {
@@ -14,10 +16,13 @@
   gap: var(--s-2);
 }
 
+/* Der Platz unter den Antworten bleibt reserviert, damit die Antworten beim
+   Erscheinen von Rückmeldung und Punkten nicht springen. */
 .feedbackSlot {
   display: grid;
   gap: var(--s-3);
-  min-height: 0;
+  min-height: 5.5rem;
+  align-content: start;
 }
 
 .hint {
@@ -41,6 +46,14 @@
 
 .continue {
   width: 100%;
+}
+
+@media (max-width: 860px) {
+  .continue {
+    position: sticky;
+    bottom: calc(var(--s-4) + env(safe-area-inset-bottom, 0px));
+    z-index: 2;
+  }
 }
 
 .error {

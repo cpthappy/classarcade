@@ -160,6 +160,13 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as ApiErrorBody | null;
         const terminal = response.status === 404 || response.status === 410;
+
+        // Ein kurzer Aussetzer beim Nachladen darf die laufende Frage nicht
+        // wegnehmen. Der nächste Abgleich versucht es erneut.
+        if (!terminal && snapshotRef.current) {
+          return;
+        }
+
         setLoadError({
           message:
             body?.error?.message ??
@@ -180,6 +187,10 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       setSnapshot((current) => mergeSnapshot(current, data));
       setLoadError(null);
     } catch {
+      if (snapshotRef.current) {
+        return;
+      }
+
       setLoadError({
         message: "Wir konnten das Spiel nicht laden. Prüfe deine Verbindung.",
         terminal: false,
@@ -404,7 +415,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
           Class Arcade
         </span>
         <span className={styles.spacer} />
-        {joined ? (
+        {joined && snapshot && !loadError ? (
           <span className={styles.score} aria-live="polite">
             {score} {score === 1 ? "Punkt" : "Punkte"}
           </span>
