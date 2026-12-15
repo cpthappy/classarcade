@@ -132,10 +132,16 @@ Gesammelt, nicht bewertet. Alles hier ist ausdrücklich *nicht* MVP.
 
 ## 13. Nächste Schritte
 
+> Der fortgeschriebene Plan mit Meilensteinen und Abnahmekriterien steht in
+> `projektplan.md`; die Technik in `architektur.md`, der zweite Spieltyp in
+> `spieltypen.md`.
+
 - [x] Klickbarer Prototyp des Flows (Artifact: „Class Arcade Prototyp")
+- [x] Architekturentwurf fürs MVP (`architektur.md`)
+- [x] Spiel-JSON-Schema als ersten Vertrag schreiben (`backend/schemas/game.py`)
+- [x] Spieltypen-Entwurf: zweiter Typ konkretisiert (`spieltypen.md`)
 - [ ] Dieses Dokument im Team bestätigen (Georg, Sebastian)
 - [ ] Zielbild daraus ableiten — ein Absatz, den alle zitieren können
 - [ ] `AGENTS.md` anlegen: Stack, Konventionen, Definition of Done
-- [x] Spiel-JSON-Schema als ersten Vertrag schreiben (`backend/schemas/game.py`)
 - [ ] Repo-Grundgerüst: Next.js + FastAPI + Compose
 - [ ] Skills zusammenstellen, die die Agents im Repo brauchen
