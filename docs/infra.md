@@ -82,6 +82,18 @@ make provision        # oder: ansible-playbook playbooks/bootstrap.yml
 Das installiert Docker (inkl. Compose-Plugin), Logrotation, automatische
 Sicherheitsupdates und legt `/srv/classarcade` an.
 
+Dazu kommt die Härtung:
+
+- **ufw** aktiv, eingehend nur 22/80/443, ausgehend offen
+- **fail2ban** für sshd (5 Versuche / 10 Minuten, 1 Stunde Sperre, `banaction = ufw`)
+- **SSH** nur noch mit Schlüssel (`PasswordAuthentication no`, Root nur mit Key)
+- **unattended-upgrades** aktiv
+
+> ufw schützt **nicht** vor veröffentlichten Docker-Ports: Docker schreibt eigene
+> iptables-Regeln. Deshalb binden Backend und Frontend im Compose nur an
+> `127.0.0.1`; öffentlich ist allein Caddy (80/443). Die Hetzner-Cloud-Firewall
+> aus Terraform bleibt als zweite Schicht davor.
+
 ## Ausrollen
 
 ```sh
