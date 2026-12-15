@@ -18,6 +18,7 @@ from app.errors import (
     http_error_handler,
     validation_error_handler,
 )
+from app.ratelimit import RateLimiter
 from app.routers import answers, games, results
 from app.services.generation import GenerationService
 
@@ -26,6 +27,7 @@ from app.services.generation import GenerationService
 async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.generator = GenerationService(get_session_factory(), settings)
+    app.state.rate_limiter = RateLimiter()
     yield
     await app.state.generator.shutdown()
     await dispose_engine()

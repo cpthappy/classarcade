@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     model_timeout_first_seconds: float = 20.0
     model_timeout_seconds: float = 60.0
 
+    # In-Memory-Rate-Limit pro Stunde (docs/api.md §9, entschieden 15.12.2026).
+    rate_limit_games_per_hour: int = 5
+    rate_limit_regenerate_per_hour: int = 20
+    rate_limit_answers_per_hour: int = 200
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
