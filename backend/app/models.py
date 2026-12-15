@@ -45,6 +45,9 @@ class Game(Base):
     question_types: Mapped[list | None] = mapped_column(JSONType, nullable=True)
     source_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     source_kind: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

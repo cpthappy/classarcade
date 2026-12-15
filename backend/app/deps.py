@@ -18,6 +18,7 @@ from app.services.generation import GenerationService
 MESSAGES = {
     "game_not_found": "Dieses Spiel gibt es nicht.",
     "game_expired": "Dieses Spiel ist nicht mehr verfügbar.",
+    "game_closed": "Dieses Spiel wurde beendet.",
     "invalid_token": "Der Zugang ist ungültig.",
 }
 
@@ -45,12 +46,18 @@ def is_expired(game: Game, now: datetime | None = None) -> bool:
     return expires_at <= (now or datetime.now(UTC))
 
 
-async def load_game(session: AsyncSession, game_id: UUID) -> Game:
+def is_closed(game: Game) -> bool:
+    return game.closed_at is not None
+
+
+async def load_game(session: AsyncSession, game_id: UUID, *, allow_closed: bool = False) -> Game:
     game = await session.get(Game, game_id)
     if game is None:
         raise ApiError(404, "game_not_found", MESSAGES["game_not_found"])
     if is_expired(game):
         raise ApiError(410, "game_expired", MESSAGES["game_expired"])
+    if not allow_closed and is_closed(game):
+        raise ApiError(410, "game_closed", MESSAGES["game_closed"])
     return game
 
 
@@ -63,18 +70,36 @@ def _bearer_token(authorization: str | None) -> str:
     return token
 
 
-async def require_result_token(
+async def _require_token(
     game_id: UUID,
-    authorization: str | None = Header(default=None),
-    session: AsyncSession = Depends(get_session),
+    authorization: str | None,
+    session: AsyncSession,
+    *,
+    allow_closed: bool = False,
 ) -> Game:
-    game = await load_game(session, game_id)
+    game = await load_game(session, game_id, allow_closed=allow_closed)
     token = _bearer_token(authorization)
     if not secrets.compare_digest(
         token.encode("utf-8"), game.result_token.encode("utf-8")
     ):
         raise ApiError(401, "invalid_token", MESSAGES["invalid_token"])
     return game
+
+
+async def require_result_token(
+    game_id: UUID,
+    authorization: str | None = Header(default=None),
+    session: AsyncSession = Depends(get_session),
+) -> Game:
+    return await _require_token(game_id, authorization, session)
+
+
+async def require_result_token_for_close(
+    game_id: UUID,
+    authorization: str | None = Header(default=None),
+    session: AsyncSession = Depends(get_session),
+) -> Game:
+    return await _require_token(game_id, authorization, session, allow_closed=True)
 
 
 def get_generator(request: Request) -> GenerationService:

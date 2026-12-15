@@ -26,6 +26,7 @@ from app.deps import (
     get_rate_limiter,
     load_game,
     require_result_token,
+    require_result_token_for_close,
 )
 from app.errors import ApiError
 from app.models import Game, GameQuestion
@@ -39,8 +40,8 @@ from app.services.sources import (
     extract_url,
     extract_youtube,
 )
-from app.views import full_view, questions_from_rows, snapshot
-from schemas.api import GameCreate, GameCreated, RegenerateResponse
+from app.views import full_view, questions_from_rows, snapshot, utc
+from schemas.api import CloseResponse, GameCreate, GameCreated, RegenerateResponse
 from schemas.game import QuizQuestion
 
 router = APIRouter(tags=["games"])
@@ -208,6 +209,21 @@ async def _questions(session: AsyncSession, game_id: UUID) -> list[GameQuestion]
         )
     ).scalars().all()
     return list(rows)
+
+
+@router.post("/games/{game_id}/close", response_model=CloseResponse)
+async def close_game(
+    game: Game = Depends(require_result_token_for_close),
+    session: AsyncSession = Depends(get_session),
+) -> CloseResponse:
+    if game.closed_at is None:
+        game.closed_at = datetime.now(UTC)
+        await session.commit()
+    return CloseResponse(
+        game_id=game.id,
+        status="closed",
+        closed_at=utc(game.closed_at),
+    )
 
 
 @router.get("/games/{game_id}/play")
