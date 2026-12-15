@@ -63,6 +63,10 @@ auf den anderen wartet; das Beispielspiel aus 0.1.0 macht das möglich.
 
 ## 3. Meilensteine
 
+> Der fortgeschriebene Plan mit Meilensteinen und Abnahmekriterien steht in
+> `projektplan.md`; die Technik in `architektur.md`, der zweite Spieltyp in
+> `spieltypen.md`.
+
 **Was MVP heißt:** die kleinste Version, die den Kernnutzen wirklich liefert — echte Funktion,
 aber ohne alles, was nicht zum Kern gehört. Bei uns: Thema rein, gültiges Spiel raus; die Klasse
 kommt per Link rein; die Lehrkraft sieht danach, was saß. Nicht im MVP: Multiplayer, Bilder,
