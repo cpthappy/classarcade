@@ -174,14 +174,7 @@ textarea {
   color: inherit;
 }
 
-/* Hülle und Lesespalte, Umbrüche nach docs/design.md §4. */
-.shell {
-  width: 100%;
-  max-width: var(--shell);
-  margin: 0 auto;
-  padding: 0 var(--s-5);
-}
-
+/* Lesespalte, Umbrüche nach docs/design.md §4. Die Hülle liegt im Layout. */
 .reading {
   max-width: var(--reading);
 }

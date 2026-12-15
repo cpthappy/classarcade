@@ -1,7 +1,7 @@
 // M1-Skelett: die Seite zeigt nur, dass Frontend und Backend sich sehen.
 // Der Generator und die Spielrouten kommen mit M2 und M3.
 
-import { ThemeSwitch } from "@/components/theme-switch";
+import { PageHead } from "@/components/page-head";
 
 import styles from "./page.module.css";
 
@@ -33,36 +33,31 @@ export default async function Home() {
   const status = await apiStatus();
 
   return (
-    <main className={styles.page}>
-      <div className={styles.wrap}>
-        <div className={styles.top}>
-          <div className={styles.mark}>CA</div>
-          <ThemeSwitch />
-        </div>
-        <h1 className={styles.title}>
-          Ein Thema rein,
-          <br />
-          ein Spiel raus.
-        </h1>
-        <p className={styles.lead}>
-          Das Grundgerüst steht: Next.js spricht mit FastAPI, FastAPI mit Postgres.
-          Der Generator und die Spielrouten kommen als Nächstes.
-        </p>
+    <div className={styles.wrap}>
+      <PageHead
+        title={
+          <>
+            Ein Thema rein,
+            <br />
+            ein Spiel raus.
+          </>
+        }
+        lead="Das Grundgerüst steht: Next.js spricht mit FastAPI, FastAPI mit Postgres. Der Generator und die Spielrouten kommen als Nächstes."
+      />
 
-        <p className={styles.status} role="status">
-          <span className={status.ok ? styles.dot : `${styles.dot} ${styles.offline}`} />
-          {status.text}
-        </p>
+      <p className={styles.status} role="status">
+        <span className={status.ok ? styles.dot : `${styles.dot} ${styles.offline}`} />
+        {status.text}
+      </p>
 
-        <div className={styles.next}>
-          <h2>Als Nächstes</h2>
-          <ol>
-            <li>Spiel generieren (M2)</li>
-            <li>Spiel spielen (M3)</li>
-            <li>Teilen und auswerten (M4)</li>
-          </ol>
-        </div>
+      <div className={styles.next}>
+        <h2>Als Nächstes</h2>
+        <ol>
+          <li>Spiel generieren (M2)</li>
+          <li>Spiel spielen (M3)</li>
+          <li>Teilen und auswerten (M4)</li>
+        </ol>
       </div>
-    </main>
+    </div>
   );
 }

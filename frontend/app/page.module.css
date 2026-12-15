@@ -1,44 +1,8 @@
 /* Startseite des M1-Skeletts. Wird ersetzt, sobald es echte Einstiege gibt. */
 
-.page {
-  padding: 0 var(--s-5) var(--s-8);
-}
-
 .wrap {
   max-width: var(--reading);
   margin: 0 auto;
-  padding-top: 72px;
-}
-
-.top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-4);
-  margin-bottom: var(--s-7);
-}
-
-.mark {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--r-xs);
-  background: var(--primary);
-  color: var(--primary-ink);
-  font-family: var(--font-display);
-  font-size: 0.85rem;
-  font-weight: 800;
-}
-
-.title {
-  margin-bottom: var(--s-4);
-}
-
-.lead {
-  max-width: 52ch;
-  margin-bottom: var(--s-7);
-  color: var(--muted);
 }
 
 .status {

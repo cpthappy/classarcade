@@ -1,0 +1,24 @@
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-bottom: var(--s-7);
+}
+
+.text {
+  min-width: 0;
+}
+
+.lead {
+  max-width: 60ch;
+  margin-top: var(--s-3);
+  color: var(--muted);
+}
+
+.aside {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
