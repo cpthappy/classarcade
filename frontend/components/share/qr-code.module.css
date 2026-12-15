@@ -1,0 +1,32 @@
+.frame {
+  display: grid;
+  place-items: center;
+  width: min(100%, 360px);
+  aspect-ratio: 1;
+  padding: var(--s-3);
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.pending {
+  color: #5f6b7a;
+  font-size: 0.84rem;
+}
+
+.failed {
+  max-width: 360px;
+  padding: var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border-left: 3px solid var(--line-strong);
+  color: var(--muted);
+  font-size: 0.86rem;
+}
