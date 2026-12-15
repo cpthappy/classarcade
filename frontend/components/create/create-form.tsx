@@ -9,42 +9,13 @@ import { Input } from "@/components/ui/input";
 
 import styles from "./create-form.module.css";
 
-const GRADES = ["5", "6", "7", "8", "9"];
-
-type Mode = {
-  id: string;
-  name: string;
-  description: string;
-  available: boolean;
-};
-
-const MODES: Mode[] = [
-  {
-    id: "quiz",
-    name: "Quiz",
-    description: "Fünf Fragen, Mehrfachauswahl.",
-    available: true,
-  },
-  {
-    id: "klausur",
-    name: "Klausurtrainer",
-    description: "Mehr Fragen, Rückmeldung am Ende.",
-    available: false,
-  },
-  {
-    id: "hausaufgaben",
-    name: "Hausaufgaben",
-    description: "Kurze Einheit, sofortige Rückmeldung.",
-    available: false,
-  },
-];
+const GRADES = ["5", "6", "7", "8", "9", "10", "11", "12", "13"];
 
 type Status = { tone: "error" | "info"; text: string };
 
 export function CreateForm() {
   const [topic, setTopic] = useState("");
   const [grade, setGrade] = useState("7");
-  const [mode, setMode] = useState("quiz");
   const [status, setStatus] = useState<Status | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -102,26 +73,6 @@ export function CreateForm() {
   return (
     <Card>
       <form className={styles.form} onSubmit={submit}>
-        <div className={styles.field}>
-          <span className={styles.label}>Modus</span>
-          <div className={styles.modes}>
-            {MODES.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                className={styles.mode}
-                aria-pressed={mode === option.id}
-                disabled={!option.available}
-                onClick={() => setMode(option.id)}
-              >
-                {option.available ? null : <span className={styles.soon}>Später</span>}
-                <span className={styles.modeName}>{option.name}</span>
-                <span className={styles.modeDescription}>{option.description}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
         <Input
           id="topic"
           label="Thema"
