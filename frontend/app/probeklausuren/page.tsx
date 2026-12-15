@@ -4,14 +4,21 @@ import { getMode } from "@/lib/modes";
 
 import styles from "./page.module.css";
 
-export default function KlausurtrainerPage() {
+export default function ProbeklausurenPage() {
   return (
     <div className={styles.page}>
       <PageHead
-        title="Klausurtrainer"
+        breadcrumb={
+          <>
+            <span>Neues Spiel</span>
+            <span aria-hidden="true">›</span>
+            <span>Probeklausuren</span>
+          </>
+        }
+        title="Probeklausuren"
         lead="Für die Vorbereitung auf eine Arbeit, mit Rückmeldung am Ende."
       />
-      <CreateForm mode={getMode("klausurtrainer")} />
+      <CreateForm mode={getMode("probeklausuren")} />
     </div>
   );
 }

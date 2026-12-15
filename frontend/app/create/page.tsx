@@ -8,6 +8,13 @@ export default function CreatePage() {
   return (
     <div className={styles.page}>
       <PageHead
+        breadcrumb={
+          <>
+            <span>Neues Spiel</span>
+            <span aria-hidden="true">›</span>
+            <span>Quiz</span>
+          </>
+        }
         title="Was soll deine Klasse heute spielen?"
         lead="Ein Thema, eine Klassenstufe, ein Modus."
       />

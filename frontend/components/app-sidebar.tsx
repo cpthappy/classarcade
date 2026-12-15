@@ -3,28 +3,62 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { MODES } from "@/lib/modes";
+import { MODES, type ModeId } from "@/lib/modes";
 
-import { ThemeSwitch } from "./theme-switch";
+import {
+  IconDoor,
+  IconExam,
+  IconHomework,
+  IconLayers,
+  IconQuiz,
+  IconStack,
+} from "./icons";
 
 import styles from "./app-sidebar.module.css";
 
-export function AppSidebar() {
+const MODE_ICONS: Record<ModeId, typeof IconQuiz> = {
+  quiz: IconQuiz,
+  probeklausuren: IconExam,
+  hausaufgaben: IconHomework,
+};
+
+type AppSidebarProps = {
+  collapsed: boolean;
+};
+
+export function AppSidebar({ collapsed }: AppSidebarProps) {
   const pathname = usePathname();
 
   return (
-    <aside className={styles.sidebar}>
-      <Link href="/" className={styles.brand} aria-label="Class Arcade, Startseite">
-        <span className={styles.mark} aria-hidden="true">
-          CA
-        </span>
-        <span className={styles.wordmark}>Class Arcade</span>
-      </Link>
-
-      <nav className={styles.nav} aria-label="Modus">
-        <span className={styles.groupLabel}>Modus</span>
+    <aside
+      id="app-sidebar"
+      className={`${styles.sidebar} ${collapsed ? styles.collapsed : ""}`}
+    >
+      <nav className={styles.nav} aria-label="Hauptnavigation">
+        <span className={styles.groupLabel}>Bereich</span>
         {MODES.map((mode) => {
+          const Icon = MODE_ICONS[mode.id];
           const active = pathname === mode.href;
+
+          if (!mode.available) {
+            return (
+              <span
+                key={mode.id}
+                className={styles.item}
+                aria-disabled="true"
+                title={`${mode.name}, in Vorbereitung`}
+              >
+                <span className={styles.icon}>
+                  <Icon />
+                </span>
+                <span className={styles.itemText}>
+                  <span className={styles.itemName}>{mode.name}</span>
+                  <span className={styles.itemDescription}>In Vorbereitung.</span>
+                </span>
+                <span className={styles.badge}>Bald</span>
+              </span>
+            );
+          }
 
           return (
             <Link
@@ -32,19 +66,57 @@ export function AppSidebar() {
               href={mode.href}
               className={styles.item}
               aria-current={active ? "page" : undefined}
+              aria-label={mode.name}
+              title={mode.name}
             >
-              <span className={styles.itemTop}>
-                <span className={styles.itemName}>{mode.name}</span>
+              <span className={styles.icon}>
+                <Icon />
               </span>
-              <span className={styles.itemDescription}>{mode.description}</span>
+              <span className={styles.itemText}>
+                <span className={styles.itemName}>{mode.name}</span>
+                <span className={styles.itemDescription}>{mode.description}</span>
+              </span>
             </Link>
           );
         })}
-      </nav>
 
-      <div className={styles.footer}>
-        <ThemeSwitch />
-      </div>
+        <span
+          className={styles.item}
+          aria-disabled="true"
+          title="Escape Room, in Vorbereitung"
+        >
+          <span className={styles.icon}>
+            <IconDoor />
+          </span>
+          <span className={styles.itemText}>
+            <span className={styles.itemName}>Escape Room</span>
+            <span className={styles.itemDescription}>In Vorbereitung.</span>
+          </span>
+          <span className={styles.badge}>Bald</span>
+        </span>
+
+        <span className={styles.groupLabel}>Bibliothek</span>
+        <span className={styles.item} aria-disabled="true" title="Meine Spiele, in Vorbereitung">
+          <span className={styles.icon}>
+            <IconStack />
+          </span>
+          <span className={styles.itemText}>
+            <span className={styles.itemName}>Meine Spiele</span>
+            <span className={styles.itemDescription}>In Vorbereitung.</span>
+          </span>
+          <span className={styles.badge}>Bald</span>
+        </span>
+        <span className={styles.item} aria-disabled="true" title="Vorlagen, in Vorbereitung">
+          <span className={styles.icon}>
+            <IconLayers />
+          </span>
+          <span className={styles.itemText}>
+            <span className={styles.itemName}>Vorlagen</span>
+            <span className={styles.itemDescription}>In Vorbereitung.</span>
+          </span>
+          <span className={styles.badge}>Bald</span>
+        </span>
+      </nav>
     </aside>
   );
 }

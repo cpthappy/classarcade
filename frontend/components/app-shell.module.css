@@ -1,0 +1,89 @@
+.shell {
+  width: 100%;
+  padding: var(--s-3) var(--s-4) var(--s-6);
+}
+
+.frame {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  overflow: clip;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
+}
+
+/* Leiser Hintergrund, der langsam wandert. */
+.frame::before {
+  content: "";
+  position: absolute;
+  inset: -10%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      40% 40% at 18% 8%,
+      color-mix(in srgb, var(--primary) 12%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      35% 45% at 86% 18%,
+      color-mix(in srgb, var(--violet) 10%, transparent),
+      transparent 70%
+    );
+  animation: drift 26s ease-in-out infinite alternate;
+}
+
+.body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  min-height: calc(100vh - 96px);
+}
+
+.main {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--s-6);
+}
+
+.main > * {
+  animation: rise 200ms ease-out both;
+}
+
+@keyframes drift {
+  from {
+    transform: translate3d(-3%, -2%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(3%, 2%, 0) scale(1.08);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .shell {
+    padding: var(--s-2);
+  }
+
+  .body {
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .main {
+    padding: var(--s-4);
+  }
+}

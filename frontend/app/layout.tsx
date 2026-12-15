@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { Inter, Manrope } from "next/font/google";
 
-import { AppSidebar } from "@/components/app-sidebar";
+import { AppShell } from "@/components/app-shell";
 import { THEME_STORAGE_KEY } from "@/lib/theme";
 
-import styles from "./layout.module.css";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -41,10 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-        <div className={styles.shell}>
-          <AppSidebar />
-          <main className={styles.main}>{children}</main>
-        </div>
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );

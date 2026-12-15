@@ -1,4 +1,4 @@
-export type ModeId = "quiz" | "klausurtrainer" | "hausaufgaben";
+export type ModeId = "quiz" | "probeklausuren" | "hausaufgaben";
 
 export type Mode = {
   id: ModeId;
@@ -7,6 +7,7 @@ export type Mode = {
   description: string;
   questionCount: number;
   detail: string;
+  available: boolean;
 };
 
 export const MODES: Mode[] = [
@@ -18,15 +19,17 @@ export const MODES: Mode[] = [
     questionCount: 5,
     detail:
       "Kurze Einheit für den Einstieg. Die Klasse spielt am Handy, nach jeder Antwort gibt es sofort eine Rückmeldung.",
+    available: true,
   },
   {
-    id: "klausurtrainer",
-    href: "/klausurtrainer",
-    name: "Klausurtrainer",
+    id: "probeklausuren",
+    href: "/probeklausuren",
+    name: "Probeklausuren",
     description: "Zehn Fragen, Rückmeldung am Ende.",
     questionCount: 10,
     detail:
       "Für die Vorbereitung auf eine Arbeit. Mehr Fragen am Stück, die Auswertung zeigt, wo es noch hakt.",
+    available: true,
   },
   {
     id: "hausaufgaben",
@@ -36,6 +39,7 @@ export const MODES: Mode[] = [
     questionCount: 3,
     detail:
       "Für den Abschluss der Stunde. Kurz gehalten, mit sofortiger Rückmeldung zu jeder Antwort.",
+    available: false,
   },
 ];
 

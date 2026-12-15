@@ -8,6 +8,13 @@ export default function HausaufgabenPage() {
   return (
     <div className={styles.page}>
       <PageHead
+        breadcrumb={
+          <>
+            <span>Neues Spiel</span>
+            <span aria-hidden="true">›</span>
+            <span>Hausaufgaben</span>
+          </>
+        }
         title="Hausaufgaben"
         lead="Kurz gehalten, mit sofortiger Rückmeldung zu jeder Antwort."
       />
