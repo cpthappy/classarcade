@@ -19,6 +19,9 @@ Caddy holt die Zertifikate selbst (ACME/Let's Encrypt) und legt sie im Volume
 `caddy-data` ab. Voraussetzung: DNS zeigt auf den Server, Port 80 und 443 sind offen.
 HTTP wird automatisch auf HTTPS umgeleitet.
 
+Das Profil `staging` **nicht lokal** starten: Caddy würde echte Zertifikate für die
+Domains anfordern. Lokal reicht `make up` (ohne Caddy).
+
 Der Code liegt unter `/srv/classarcade`, die `.env` daneben mit `0600`.
 Deployt wird per `make deploy` (rsync + `docker compose up`).
 
