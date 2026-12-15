@@ -1,0 +1,25 @@
+.page {
+  width: 100%;
+  max-width: 1600px;
+}
+
+.errorCard {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-4);
+  max-width: 560px;
+  color: var(--muted);
+}
+
+.errorLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 11px 18px;
+  border-radius: var(--r-sm);
+  background: var(--primary);
+  color: var(--primary-ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}

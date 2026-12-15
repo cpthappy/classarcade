@@ -114,22 +114,35 @@ class ResultGame(_ApiModel):
     expires_at: datetime
 
 
+class PlayerAnswer(_ApiModel):
+    """Eine gegebene Antwort, aus Sicht der Auswertung."""
+
+    ordinal: int
+    given_index: int
+    correct: bool
+    points: int
+
+
 class ResultPlayer(_ApiModel):
     player_id: UUID
     player_name: str
     answered: int
     correct: int
     score: int
+    answers: list[PlayerAnswer] = Field(default_factory=list)
 
 
 class ResultQuestion(_ApiModel):
     ordinal: int
     prompt: str
+    options: list[str]
     correct_index: int
     explanation: str
     answered: int
     correct: int
     correct_rate: float | None
+    # Wie oft welche Antwortmöglichkeit gewählt wurde, Index wie in ``options``.
+    given_counts: list[int] = Field(default_factory=list)
 
 
 class ResultsView(_ApiModel):

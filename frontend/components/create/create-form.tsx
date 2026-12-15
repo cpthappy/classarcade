@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { GradePicker } from "@/components/ui/grade-picker";
@@ -9,6 +10,7 @@ import { Chip } from "@/components/ui/chip";
 import { CountPicker } from "@/components/ui/count-picker";
 import { Input } from "@/components/ui/input";
 import type { Mode } from "@/lib/modes";
+import { saveResultToken } from "@/lib/share";
 
 import styles from "./create-form.module.css";
 
@@ -21,6 +23,7 @@ type CreateFormProps = {
 type Status = { tone: "error" | "info"; text: string };
 
 export function CreateForm({ mode }: CreateFormProps) {
+  const router = useRouter();
   const [topic, setTopic] = useState("");
   const [grade, setGrade] = useState("7");
   const [count, setCount] = useState(mode.questionCount);
@@ -64,11 +67,12 @@ export function CreateForm({ mode }: CreateFormProps) {
         return;
       }
 
-      const game = (await response.json()) as { game_id: string };
-      setStatus({
-        tone: "info",
-        text: `Spiel angelegt. Vorschau und Teilen kommen mit dem nächsten Schritt, die Kennung ist ${game.game_id}.`,
-      });
+      const created = (await response.json()) as {
+        game_id: string;
+        result_token: string;
+      };
+      saveResultToken(created.game_id, created.result_token);
+      router.push(`/game/${created.game_id}`);
     } catch {
       setStatus({
         tone: "error",

@@ -14,9 +14,15 @@ from app.deps import is_expired
 from app.errors import ApiError
 from app.models import Answer, Game, GameQuestion
 from app.views import questions_from_rows, utc
-from schemas.api import ResultGame, ResultPlayer, ResultQuestion, ResultsView
+from schemas.api import PlayerAnswer, ResultGame, ResultPlayer, ResultQuestion, ResultsView
 
 router = APIRouter(tags=["results"])
+
+
+def _given_index(answer: Answer) -> int:
+    """Index der gewählten Option, ``-1`` wenn die Antwort keinen trägt."""
+    given = answer.given.get("index")
+    return given if isinstance(given, int) else -1
 
 
 @router.get("/results/{token}", response_model=ResultsView)
@@ -64,27 +70,45 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
         player.answered += 1
         player.correct += 1 if answer.correct else 0
         player.score += answer.points
+        player.answers.append(
+            PlayerAnswer(
+                ordinal=int(answer.item_ref[1:]),
+                given_index=_given_index(answer),
+                correct=answer.correct,
+                points=answer.points,
+            )
+        )
 
-    per_question: dict[int, tuple[int, int]] = {}
+    per_question: dict[int, list[Answer]] = {}
     for answer in answers:
-        ordinal = int(answer.item_ref[1:])
-        answered, correct = per_question.get(ordinal, (0, 0))
-        per_question[ordinal] = (answered + 1, correct + (1 if answer.correct else 0))
+        per_question.setdefault(int(answer.item_ref[1:]), []).append(answer)
 
     question_rows = []
     for question in questions:
-        answered, correct = per_question.get(question.ordinal, (0, 0))
+        given = per_question.get(question.ordinal, [])
+        counts = [0] * len(question.options)
+        for answer in given:
+            index = _given_index(answer)
+            if 0 <= index < len(counts):
+                counts[index] += 1
+        answered = len(given)
+        correct = sum(1 for answer in given if answer.correct)
         question_rows.append(
             ResultQuestion(
                 ordinal=question.ordinal,
                 prompt=question.prompt,
+                options=list(question.options),
                 correct_index=question.correct_index,
                 explanation=question.explanation,
                 answered=answered,
                 correct=correct,
                 correct_rate=(correct / answered) if answered else None,
+                given_counts=counts,
             )
         )
+
+    for player in players.values():
+        player.answers.sort(key=lambda entry: entry.ordinal)
 
     return ResultsView(
         game=ResultGame(

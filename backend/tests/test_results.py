@@ -40,6 +40,29 @@ def test_auswertung_aggregiert_pro_person_und_frage(test_app) -> None:
     assert "correct_index" in body["questions"][0]
 
 
+def test_auswertung_zeigt_verteilung_und_einzelantworten(test_app) -> None:
+    game_id, token = test_app.create_game_row(count=2)
+    anna, ben, cem = uuid4(), uuid4(), uuid4()
+
+    _answer(test_app.client, game_id, anna, "Anna", "q1", 2)
+    _answer(test_app.client, game_id, ben, "Ben", "q1", 0)
+    _answer(test_app.client, game_id, cem, "Cem", "q1", 2)
+
+    body = test_app.client.get(f"/results/{token}").json()
+    question = body["questions"][0]
+
+    assert len(question["options"]) >= 3
+    assert len(question["given_counts"]) == len(question["options"])
+    assert sum(question["given_counts"]) == question["answered"] == 3
+    assert question["given_counts"][0] == 1
+    assert question["given_counts"][2] == 2
+
+    anna_row = next(p for p in body["players"] if p["player_name"] == "Anna")
+    # Nur die beantwortete Frage, in Reihenfolge der Ordinalzahl.
+    assert [entry["ordinal"] for entry in anna_row["answers"]] == [1]
+    assert anna_row["answers"][0]["given_index"] == 2
+
+
 def test_unbeantwortete_frage_hat_keine_quote(test_app) -> None:
     game_id, token = test_app.create_game_row(count=2)
 

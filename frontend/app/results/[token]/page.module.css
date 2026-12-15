@@ -1,0 +1,674 @@
+.page {
+  width: 100%;
+  max-width: 1600px;
+}
+
+.headAside {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s-1);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.statusReady {
+  border-color: color-mix(in srgb, var(--good) 40%, transparent);
+  background: var(--good-soft);
+  color: var(--good);
+}
+
+.statusLive {
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.statusWarn {
+  border-color: color-mix(in srgb, var(--honey) 40%, transparent);
+  background: var(--honey-soft);
+  color: var(--honey);
+}
+
+.statusBad {
+  border-color: color-mix(in srgb, var(--bad) 40%, transparent);
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.created {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.liveNote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-bottom: var(--s-5);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-sm);
+  background: var(--primary-soft);
+  border-left: 3px solid var(--primary);
+  color: var(--primary);
+  font-size: 0.88rem;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--s-3);
+  margin-bottom: var(--s-7);
+}
+
+.section {
+  margin-bottom: var(--s-8);
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+  margin-bottom: var(--s-4);
+}
+
+.sectionTitle {
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sectionLead {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+/* Tabelle: bleibt im Bild, Namen brechen um, Zahlen stehen rechts. */
+.tableCard {
+  padding: 0;
+  overflow: hidden;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.caption {
+  padding: var(--s-4) var(--s-5) 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+.table th {
+  padding: var(--s-3);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-align: right;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.table th:nth-child(2) {
+  text-align: left;
+}
+
+.table td {
+  padding: var(--s-3);
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table .rank {
+  width: 58px;
+  color: var(--muted);
+  text-align: left;
+}
+
+.table .name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.table .good {
+  color: var(--good);
+}
+
+.table .bad {
+  color: var(--bad);
+}
+
+.empty {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+}
+
+.emptyTitle {
+  font-weight: 700;
+}
+
+.emptyText {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.questions {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.question {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.questionTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.questionNum {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.rate {
+  padding: 3px 10px;
+  border-radius: var(--pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.prompt {
+  overflow-wrap: anywhere;
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
+.correct {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border-left: 3px solid var(--good);
+  border-radius: var(--r-sm);
+  background: var(--good-soft);
+  overflow-wrap: anywhere;
+  font-size: 0.92rem;
+}
+
+.correctLabel {
+  color: var(--good);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.bar {
+  display: flex;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--pill);
+  background: var(--surface-2);
+}
+
+.barCorrect {
+  background: var(--good);
+}
+
+.barWrong {
+  background: var(--bad);
+}
+
+.distribution {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.distribution b {
+  font-variant-numeric: tabular-nums;
+}
+
+.good {
+  color: var(--good);
+}
+
+.bad {
+  color: var(--bad);
+}
+
+.noAnswer {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.explanation {
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.explanation b {
+  color: var(--ink);
+}
+
+/* Je Person und Frage: eine Zeile je Name, darunter kompakte Fragezeichen. */
+.perPlayerCard {
+  padding: var(--s-4) var(--s-5);
+}
+
+.perPlayer {
+  display: grid;
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.perPlayerRow {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s-3);
+  padding-bottom: var(--s-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.perPlayerRow:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.perPlayerName {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.perPlayerName > span:first-child {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.perPlayerScore {
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.badgeQ {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.badgeState {
+  font-variant-numeric: tabular-nums;
+}
+
+.badgeGood {
+  border-color: color-mix(in srgb, var(--good) 40%, transparent);
+  background: var(--good-soft);
+  color: var(--good);
+}
+
+.badgeBad {
+  border-color: color-mix(in srgb, var(--bad) 40%, transparent);
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.badgeOpen {
+  color: var(--muted);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Verteilung je Antwortoption. */
+.options {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.optionsLabel {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.optionList {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.option {
+  display: grid;
+  gap: 6px;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.optionCorrect {
+  border-color: color-mix(in srgb, var(--good) 45%, transparent);
+  background: var(--good-soft);
+}
+
+.optionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.optionText {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.88rem;
+}
+
+.optionLetter {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.optionCorrect .optionLetter {
+  border-color: var(--good);
+  background: var(--good);
+  color: var(--surface);
+}
+
+.correctTag {
+  padding: 1px 7px;
+  border-radius: var(--pill);
+  background: var(--good);
+  color: var(--surface);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.optionCount {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.optionCorrect .optionCount {
+  color: var(--good);
+}
+
+.optionBar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--pill);
+  background: var(--line);
+}
+
+.optionBar > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--pill);
+}
+
+.optionBarGood {
+  background: var(--good);
+}
+
+.optionBarBad {
+  background: var(--bad);
+}
+
+/* Ruhezustände: laden, Fehler, leer. */
+.stateWrap {
+  display: grid;
+  place-items: center;
+  min-height: 55vh;
+  padding: var(--s-5) 0;
+}
+
+.stateCard {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-3);
+  width: 100%;
+  max-width: 560px;
+}
+
+.stateMark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-xs);
+  background: var(--primary);
+  color: var(--primary-ink);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.stateTitle {
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+.stateText {
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
+.stateHint {
+  padding: var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.loadTrack {
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--pill);
+  background: var(--line);
+}
+
+.loadFill {
+  display: block;
+  width: 35%;
+  height: 100%;
+  border-radius: var(--pill);
+  background: var(--primary);
+  animation: slide 1.2s ease-in-out infinite;
+}
+
+@keyframes slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+/* Unter 860 px wird aus jeder Tabellenzeile eine kleine Karte. */
+@media (max-width: 860px) {
+  .headAside {
+    align-items: flex-start;
+  }
+
+  .perPlayerRow {
+    grid-template-columns: 1fr;
+    gap: var(--s-2);
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+    width: 100%;
+  }
+
+  .table tr {
+    padding: var(--s-3) var(--s-4);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .table td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--s-3);
+    padding: 2px 0;
+    border: 0;
+    text-align: right;
+  }
+
+  .table td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .table .rank {
+    display: none;
+  }
+
+  .table .name {
+    font-size: 1rem;
+    text-align: left;
+  }
+
+  .table .name::before {
+    content: none;
+  }
+
+  .caption {
+    display: block;
+    width: 100%;
+    padding: var(--s-3) var(--s-4) 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loadFill {
+    animation: none;
+    width: 100%;
+  }
+}

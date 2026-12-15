@@ -461,24 +461,36 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
       "player_name": "Anna",
       "answered": 5,
       "correct": 4,
-      "score": 4
+      "score": 4,
+      "answers": [
+        { "ordinal": 1, "given_index": 2, "correct": true, "points": 1 },
+        { "ordinal": 2, "given_index": 0, "correct": false, "points": 0 }
+      ]
     }
   ],
   "questions": [
     {
       "ordinal": 1,
       "prompt": "Welcher Teil der Pflanze fängt Licht ein?",
+      "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
       "correct_index": 2,
       "explanation": "Das Blatt enthält Chloroplasten und liegt flach im Licht.",
       "answered": 3,
       "correct": 2,
-      "correct_rate": 0.667
+      "correct_rate": 0.667,
+      "given_counts": [0, 1, 2, 0]
     }
   ]
 }
 ```
 
 - `players` ist nach `score` absteigend, dann `player_name` sortiert.
+- `answers` je Person enthält nur die tatsächlich abgegebenen Antworten, aufsteigend
+  nach `ordinal`. Wer eine Frage übersprungen hat, taucht dort nicht auf. Damit sieht
+  die Lehrkraft je Person, welche Frage richtig und welche falsch war.
+- `options` und `given_counts` stehen nur hier: die Verteilung „wie oft welche Antwort
+  gewählt wurde" braucht die Optionen, und die gibt es sonst nirgends in der Auswertung.
+  `given_counts[i]` gehört zu `options[i]`, die Summe ist `answered`.
 - `correct_rate` ist `correct / answered` oder `null` bei `answered = 0` — damit
   „niemand hat geantwortet" nicht als „alle falsch" gelesen wird.
 - 404 für unbekannte Tokens, **ohne** Hinweis, ob die ID existiert; 410 abgelaufen.

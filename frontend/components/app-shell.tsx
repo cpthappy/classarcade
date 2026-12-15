@@ -67,6 +67,12 @@ export function AppShell({ children }: AppShellProps) {
     localStorage.setItem(SIDEBAR_KEY, next ? "collapsed" : "open");
   }
 
+  // Die Spieleransicht bringt ihre eigene, schmale Hülle mit. Keine Seitenleiste,
+  // kein Klassenrahmen: der Link ist das Token, mehr braucht die Klasse nicht.
+  if (pathname?.startsWith("/play")) {
+    return <>{children}</>;
+  }
+
   return (
     <div className={styles.shell}>
       <div className={styles.frame}>
