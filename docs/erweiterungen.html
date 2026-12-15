@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class Arcade Erweiterungen</title>
+<meta name="claude:search" content="Erweiterungen für Class Arcade nach dem MVP: Roadmap von Version 1.1.0 bis 2.0.0, Ideen wie Klausurtrainer, Live-Modus und Material-Upload, sowie Sprachstufen für Fremdsprachen und internationale Klassen. Leseseite im Stil der Team-Übersicht.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Welt wie die Team-Übersicht. Diese Seite ist eine Landkarte: Versionen als Weg,
+   Ideen als Felder. Kobalt für den Weg, Amber für „noch nicht gebaut". */
+:root {
+  --paper: #f4f6fa; --surface: #ffffff; --surface-2: #f7f9fc;
+  --ink: #101528; --muted: #5b6478; --line: #dde2ec; --line-strong: #c8d0e0;
+  --accent: #2a3fd0; --accent-soft: #e7eafd;
+  --amber: #b06f0c; --amber-soft: #fbf0dc;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --r: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0c1018; --surface: #151b27; --surface-2: #1a2130;
+    --ink: #e8ebf3; --muted: #98a1b4; --line: #273043; --line-strong: #354055;
+    --accent: #8f9dff; --accent-soft: #1c2442;
+    --amber: #e5b060; --amber-soft: #2b2314;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0c1018; --surface: #151b27; --surface-2: #1a2130;
+  --ink: #e8ebf3; --muted: #98a1b4; --line: #273043; --line-strong: #354055;
+  --accent: #8f9dff; --accent-soft: #1c2442;
+  --amber: #e5b060; --amber-soft: #2b2314;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.62; padding: 0 20px 80px; }
+.wrap { max-width: 900px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.14; letter-spacing: -0.02em; }
+h1 { font-size: clamp(2.2rem, 5.5vw, 3.2rem); font-weight: 800; }
+h2 { font-size: clamp(1.35rem, 3vw, 1.7rem); font-weight: 800; }
+h3 { font-size: 1rem; font-weight: 700; }
+p { margin: 0; }
+a { color: var(--accent); }
+code { font-size: 0.9em; background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+
+header { padding: 26px 0 32px; border-bottom: 1px solid var(--line); }
+.top { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.mark { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: #fff; display: grid; place-items: center; font-family: var(--font-display); font-weight: 800; font-size: 0.9rem; }
+.wordmark { font-family: var(--font-display); font-weight: 700; font-size: 1rem; }
+.badge { font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: var(--amber); background: var(--amber-soft); padding: 3px 9px; border-radius: 99px; }
+.sub { color: var(--muted); margin-top: 14px; max-width: 60ch; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 22px; font-size: 0.85rem; color: var(--muted); }
+.meta b { color: var(--ink); font-weight: 600; }
+
+section { padding-top: 40px; }
+.sec-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 16px; }
+.num { font-family: var(--font-display); font-size: 0.8rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; min-width: 24px; }
+.lead { color: var(--muted); margin-bottom: 18px; max-width: 62ch; }
+
+/* Weg */
+ol.path { list-style: none; margin: 0; padding: 0; position: relative; }
+ol.path::before { content: ""; position: absolute; left: 63px; top: 12px; bottom: 12px; width: 2px; background: var(--line); }
+ol.path li { position: relative; display: grid; grid-template-columns: 50px 1fr; gap: 22px; padding: 10px 0; }
+ol.path .v { font-family: var(--font-display); font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; font-size: 0.92rem; text-align: right; padding-top: 2px; }
+ol.path li::before { content: ""; position: absolute; left: 59px; top: 19px; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); }
+ol.path .body { padding-left: 14px; }
+ol.path .t { font-weight: 700; font-size: 0.98rem; }
+ol.path .d { color: var(--muted); font-size: 0.88rem; }
+
+/* Ideen */
+.ideas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.idea { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }
+.idea h3 { font-size: 1rem; }
+.idea p { font-size: 0.9rem; color: var(--muted); }
+.idea .tag { align-self: flex-start; font-size: 0.66rem; letter-spacing: 0.09em; text-transform: uppercase; font-weight: 700; color: var(--amber); background: var(--amber-soft); padding: 2px 8px; border-radius: 99px; }
+
+/* Sprachen */
+.lang { display: grid; gap: 12px; }
+.lang-item { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--r); padding: 16px 20px; }
+.lang-item h3 { margin-bottom: 4px; }
+.lang-item p { font-size: 0.92rem; color: var(--muted); }
+
+.note { margin-top: 18px; font-size: 0.9rem; color: var(--muted); border-left: 2px solid var(--line-strong); padding-left: 14px; max-width: 62ch; }
+
+footer { margin-top: 52px; padding-top: 20px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.82rem; color: var(--muted); }
+.back { text-decoration: none; color: var(--muted); }
+.back:hover { color: var(--accent); }
+
+@media (max-width: 760px) {
+  body { font-size: 16px; padding: 0 16px 56px; }
+  .ideas { grid-template-columns: 1fr; }
+  ol.path::before { left: 43px; }
+  ol.path li { grid-template-columns: 34px 1fr; gap: 16px; }
+  ol.path li::before { left: 39px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="top">
+    <span class="mark">CA</span>
+    <span class="wordmark">Class Arcade</span>
+    <span class="badge">Erweiterungen</span>
+  </div>
+  <h1>Was danach kommt</h1>
+  <p class="sub">Nichts davon gehört zum MVP. Hier steht, in welcher Reihenfolge es danach weitergeht und worauf die einzelnen Ideen aufbauen.</p>
+  <div class="meta">
+    <span><b>Grundlage</b> Basis-Konzept, MVP bis 1.0.0</span>
+    <span>Stand 15. Dezember 2026</span>
+  </div>
+</header>
+
+<section>
+  <div class="sec-head"><div class="num">01</div><h2>Der Weg nach dem MVP</h2></div>
+  <p class="lead">Die Reihenfolge folgt dem Aufwand: erst was auf bestehenden Feldern aufsetzt, dann was neue Eingaben braucht, zuletzt was die Architektur ändert.</p>
+  <ol class="path">
+    <li><span class="v">1.1.0</span><span class="body"><span class="t">Zuordnung als zweiter Spieltyp</span><br><span class="d">Neue <code>type</code>-Variante in derselben Hülle.</span></span></li>
+    <li><span class="v">1.2.0</span><span class="body"><span class="t">Differenzierung leicht und schwer</span><br><span class="d">Prompt und Rendering, keine Architektur.</span></span></li>
+    <li><span class="v">1.3.0</span><span class="body"><span class="t">Verlauf über Wochen</span><br><span class="d">Erweiterung der Auswertung: welche Themen saßen, welche nicht.</span></span></li>
+    <li><span class="v">1.4.0</span><span class="body"><span class="t">Hausaufgaben-Link</span><br><span class="d">Ablaufdatum am Spiel, spielbar ohne dass die Lehrkraft etwas startet.</span></span></li>
+    <li><span class="v">1.5.0</span><span class="body"><span class="t">Material hochladen</span><br><span class="d">Foto aus dem Schulbuch oder ein PDF als Grundlage statt eines Themas in Worten.</span></span></li>
+    <li><span class="v">1.6.0</span><span class="body"><span class="t">Fach-Vorlagen und Lehrplanbezug</span><br><span class="d">Prompt-Varianten je Fach, Thema plus Bundesland plus Klassenstufe.</span></span></li>
+    <li><span class="v">2.0.0</span><span class="body"><span class="t">Live-Modus wie Kahoot</span><br><span class="d">Die große Stelle: der Server muss Verbindungen halten und Zustand teilen. WebSockets statt einzelner Anfragen.</span></span></li>
+  </ol>
+</section>
+
+<section>
+  <div class="sec-head"><div class="num">02</div><h2>Ideen</h2></div>
+  <p class="lead">Gesammelt, nicht bewertet. Jede Idee sagt, worauf sie aufsetzt.</p>
+  <div class="ideas">
+    <div class="idea">
+      <span class="tag">eigener Spieltyp</span>
+      <h3>Escape Room</h3>
+      <p>Rätselgraph, Zustand und Balancing. Als Demo-Teaser stark, als MVP zu teuer.</p>
+    </div>
+    <div class="idea">
+      <span class="tag">Meilenstein</span>
+      <h3>Live-Modus wie Kahoot</h3>
+      <p>Die Lehrkraft steuert, die Klasse spielt gleichzeitig. Baut auf derselben Generierung auf — nur das Zusammenspiel kommt dazu.</p>
+    </div>
+    <div class="idea">
+      <span class="tag">Prompt und Rendering</span>
+      <h3>Differenzierung</h3>
+      <p>Leicht und schwer im selben Spiel, damit eine heterogene Klasse gemeinsam spielt.</p>
+    </div>
+    <div class="idea">
+      <span class="tag">Ablaufdatum</span>
+      <h3>Hausaufgaben-Link</h3>
+      <p>Spielbar bis zu einem Datum, ohne dass die Lehrkraft etwas starten muss.</p>
+    </div>
+    <div class="idea">
+      <span class="tag">Prompt-Varianten</span>
+      <h3>Fach-Vorlagen</h3>
+      <p>Biologie, Geschichte, Mathe: je eigene Frageformen und Bewertungslogik.</p>
+    </div>
+    <div class="idea">
+      <span class="tag">Auswertung</span>
+      <h3>Verlauf über mehrere Wochen</h3>
+      <p>Welche Themen saßen, welche nicht — aus dem Werkzeug wird ein Begleiter.</p>
+    </div>
+    <div class="idea">
+      <span class="tag">neuer Eingabekanal</span>
+      <h3>Material hochladen</h3>
+      <p>Foto aus dem Schulbuch oder ein PDF als Grundlage statt eines Themas in Worten.</p>
+    </div>
+    <div class="idea">
+      <span class="tag">Prompt-Varianten</span>
+      <h3>Lehrplanbezug</h3>
+      <p>Thema plus Bundesland plus Klassenstufe, damit die Inhalte zum Rahmenplan passen.</p>
+    </div>
+    <div class="idea">
+      <span class="tag">Schüler-Werkzeug</span>
+      <h3>Klausurtrainer</h3>
+      <p>Dieselbe Generierung, andere Richtung: Material hochladen, daraus wird ein interaktives Lernartefakt zum Üben — Quiz, Probeklausur, Erklärungen. Im Kern wie ein Claude Artifact, nur mit Aufgaben statt Text.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><div class="num">03</div><h2>Sprachen</h2></div>
+  <p class="lead">Drei Ausbaustufen auf dem Feld-Paar <code>content_language</code> / <code>ui_language</code>, das im Basis-Konzept schon festgelegt ist. Es geht nicht um neue Technik, sondern darum, wer was umstellen darf.</p>
+  <div class="lang">
+    <div class="lang-item">
+      <h3>Schülersprache in internationalen Klassen</h3>
+      <p>Jede:r Schüler:in stellt die Oberfläche auf die eigene Sprache, das Quiz bleibt in der Unterrichtssprache. Für Mathe mit Austauschschüler:innen oder in Willkommensklassen: die Aufgabe bleibt gleich, nur Bedienung und Erklärungen werden verständlich.</p>
+    </div>
+    <div class="lang-item">
+      <h3>Zielsprache erzwingen</h3>
+      <p>Im Spanischunterricht legt die Lehrkraft fest, dass das Quiz auf Spanisch ist. Die Oberfläche darf deutsch bleiben, damit man an der Sprache scheitert und nicht an der Bedienung.</p>
+    </div>
+    <div class="lang-item">
+      <h3>Übersetzungsfragen</h3>
+      <p>Vokabeln in beide Richtungen, Deutsch ↔ Zielsprache, als eigener Fragetyp. Der erste Kandidat für einen dritten <code>type</code> nach dem Quiz.</p>
+    </div>
+  </div>
+  <p class="note">Der Kern ist eine Berechtigungsfrage, keine technische: die Lehrkraft entscheidet über die Inhaltssprache, die Schülerin über die Oberfläche.</p>
+</section>
+
+<footer>
+  <span>Class Arcade · Erweiterungen</span>
+  <span>Alles hier ist ausdrücklich nicht MVP</span>
+  <a class="back" href="index.html">← Team-Übersicht</a>
+</footer>
+
+</div>
+</body>
+</html>

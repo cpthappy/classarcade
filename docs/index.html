@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Class Arcade Team-Übersicht</title>
-<meta name="claude:search" content="Sammelseite für das Class-Arcade-Team beim Fireworks Ultra-fast Buildathon. Sie zeigt die Idee in drei Sätzen, die getroffenen Entscheidungen zu Spiel-JSON, Login, Bildern und Ergebnissen, die Arbeitsteilung und Links zum Brainstorming-Dokument und zum klickbaren Prototyp.">
+<meta name="claude:search" content="Sammelseite für das Class-Arcade-Team beim Fireworks Ultra-fast Buildathon. Sie zeigt die Idee in drei Sätzen, die getroffenen Entscheidungen zu Spiel-JSON, Login, Bildern und Ergebnissen, die Arbeitsteilung und Links zum Brainstorming-Dokument, zum klickbaren Prototyp und zum Ausblick mit den Ideen nach dem MVP.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -94,7 +94,7 @@ section { padding-top: 44px; }
 .decision p b { font-weight: 700; }
 
 /* Links */
-.links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .linkcard {
   display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: inherit;
   background: var(--surface); border: 1.5px solid var(--line-strong); border-radius: var(--r);
@@ -153,7 +153,7 @@ footer { margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line);
     <span class="badge">Team-Übersicht</span>
   </div>
   <h1>Ein Thema rein,<br>ein Spiel raus.</h1>
-  <p class="sub">Alles, was ihr für den Buildathon wissen müsst, auf einer Seite. Die Details stehen im Brainstorming-Dokument, den Ablauf kann man im Prototyp durchklicken.</p>
+  <p class="sub">Alles, was ihr für den Buildathon wissen müsst, auf einer Seite. Die Details stehen im Brainstorming-Dokument, den Ablauf kann man im Prototyp durchklicken, und was nach dem MVP kommt, steht im Ausblick.</p>
   <div class="meta">
     <span><b>Fireworks Ultra-fast Buildathon</b></span>
     <span>Track Indie</span>
@@ -227,17 +227,23 @@ footer { margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line);
 <section>
   <div class="sec-head"><div class="num">04</div><h2>Zum Anschauen</h2></div>
   <div class="links">
-    <a class="linkcard" href="brainstorm.md">
-      <span class="lc-k">Dokument</span>
-      <span class="lc-t">Team-Vorschlag</span>
-      <span class="lc-d">Grenzen, Festgelegtes, Bereiche, Meilensteine, geplante Features, Ideen inklusive Sprachen und die offenen Fragen.</span>
-      <span class="lc-go">Öffnen →</span>
+    <a class="linkcard" href="konzept.html">
+      <span class="lc-k">Konzept</span>
+      <span class="lc-t">Basis-Konzept</span>
+      <span class="lc-d">Grenzen, festgelegte Technik und Produktentscheidungen, die vier Bereiche, die Meilensteine bis zum MVP und die offenen Fragen.</span>
+      <span class="lc-go">Lesen →</span>
     </a>
     <a class="linkcard" href="prototype.html">
       <span class="lc-k">Prototyp</span>
       <span class="lc-t">Der Ablauf, klickbar</span>
       <span class="lc-d">Thema eingeben, Generierung ansehen, Quiz spielen, teilen, Auswertung. Keine echten Modellaufrufe.</span>
       <span class="lc-go">Durchklicken →</span>
+    </a>
+    <a class="linkcard" href="erweiterungen.html">
+      <span class="lc-k">Erweiterungen</span>
+      <span class="lc-t">Was nach dem MVP kommt</span>
+      <span class="lc-d">Der Weg von 1.1.0 bis 2.0.0, alle Ideen mit ihrem Aufhänger und die Sprachstufen für Fremdsprachen.</span>
+      <span class="lc-go">Ansehen →</span>
     </a>
   </div>
 </section>
