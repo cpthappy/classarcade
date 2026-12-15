@@ -179,6 +179,7 @@ def test_app(tmp_path) -> Iterator[TestApp]:
         rate_limit_games_per_hour=1000,
         rate_limit_regenerate_per_hour=1000,
         rate_limit_answers_per_hour=10_000,
+        budget_games_per_day=10_000,
     )
     fake = FakeGenerator(factory)
 

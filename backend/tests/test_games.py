@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
-from uuid import uuid4
+import asyncio
+from uuid import UUID, uuid4
 
 from app.config import Settings
+from app.models import Game
+from app.services.sources import SourceError, SourceMaterial
 
 
 def _create(client, **overrides):
@@ -157,3 +160,83 @@ def test_zusatzfelder_werden_abgelehnt(test_app) -> None:
     body = response.json()["error"]
     assert body["code"] == "validation_error"
     assert body["details"]
+
+
+def _stored_game(test_app, game_id: str) -> Game | None:
+    async def read() -> Game | None:
+        async with test_app.factory() as session:
+            return await session.get(Game, UUID(game_id))
+
+    return asyncio.run(read())
+
+
+def test_spiel_mit_quelle_speichert_material(test_app, monkeypatch) -> None:
+    async def fake_extract(url: str) -> SourceMaterial:
+        return SourceMaterial("Photosynthese braucht Licht und Wasser.", "url")
+
+    monkeypatch.setattr("app.routers.games.extract_url", fake_extract)
+
+    response = _create(
+        test_app.client,
+        source={"type": "url", "url": "https://example.org/photosynthese"},
+    )
+
+    assert response.status_code == 201
+    game = _stored_game(test_app, response.json()["game_id"])
+    assert game is not None
+    assert game.source_kind == "url"
+    assert game.source_text == "Photosynthese braucht Licht und Wasser."
+
+
+def test_unlesbare_quelle_ist_422(test_app, monkeypatch) -> None:
+    async def fake_extract(url: str) -> SourceMaterial:
+        raise SourceError("Auf der Seite wurde kein Text gefunden.")
+
+    monkeypatch.setattr("app.routers.games.extract_url", fake_extract)
+
+    response = _create(
+        test_app.client,
+        source={"type": "url", "url": "https://example.org/leer"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "source_unreadable"
+
+
+def test_upload_textdatei(test_app) -> None:
+    response = test_app.client.post(
+        "/games/upload",
+        files={"file": ("notizen.txt", b"Photosynthese braucht Licht.", "text/plain")},
+        data={
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "question_count": "2",
+            "content_language": "de",
+            "ui_language": "de",
+        },
+    )
+
+    assert response.status_code == 201
+    game = _stored_game(test_app, response.json()["game_id"])
+    assert game is not None
+    assert game.source_kind == "text"
+    assert "Photosynthese" in (game.source_text or "")
+
+
+def test_upload_zu_gross_ist_413(test_app) -> None:
+    from app.services.sources import MAX_UPLOAD_BYTES
+
+    response = test_app.client.post(
+        "/games/upload",
+        files={"file": ("gross.txt", b"x" * (MAX_UPLOAD_BYTES + 1), "text/plain")},
+        data={
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "question_count": "1",
+            "content_language": "de",
+            "ui_language": "de",
+        },
+    )
+
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "source_too_large"

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Response, status
@@ -18,8 +19,9 @@ from app.errors import (
     http_error_handler,
     validation_error_handler,
 )
-from app.ratelimit import RateLimiter
+from app.ratelimit import DailyBudget, RateLimiter
 from app.routers import answers, games, results
+from app.services.cleanup import CleanupService
 from app.services.generation import GenerationService
 
 
@@ -28,7 +30,12 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.generator = GenerationService(get_session_factory(), settings)
     app.state.rate_limiter = RateLimiter()
+    app.state.daily_budget = DailyBudget()
+    cleanup = CleanupService(get_session_factory(), settings)
+    cleanup_task = asyncio.create_task(cleanup.run_forever())
     yield
+    cleanup_task.cancel()
+    await asyncio.gather(cleanup_task, return_exceptions=True)
     await app.state.generator.shutdown()
     await dispose_engine()
 

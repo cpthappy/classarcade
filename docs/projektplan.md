@@ -59,7 +59,9 @@ Dazu gehört ein **vorab generiertes Fallback-Spiel**, falls das Modell in der D
 - [x] `GET /games/{id}/play` ohne Lösungsfelder (Snapshot, `api.md` §4.2)
 - [x] `GET /games/{id}/events` als SSE: `snapshot` → `question` → `status` → `done` (§4.3)
 - [x] Einzelne Frage neu erzeugen
-- [ ] Eval-Suite mit drei festen Testthemen — gültiges JSON **und** fachliche Korrektheit
+- [x] Eval-Suite mit drei festen Testthemen — `make eval`; misst Zeit bis Frage 1,
+      Gesamtzeit, gültige Ausgaben ohne Retry und doppelte Fragen. Sichtprüfung
+      dokumentiert in `docs/eval-log.md`.
 
 **Zwischenstand:** Die Generierung ist im Backend vorhanden. Ohne `FIREWORKS_API_KEY`
 antwortet sie mit `upstream_unavailable`, und `/create` zeigt die Meldung des Backends

@@ -1,4 +1,4 @@
-.PHONY: help env up down logs backend-test frontend-check test lint infra-init infra-plan infra-apply provision deploy
+.PHONY: help env up down logs backend-test frontend-check test lint eval infra-init infra-plan infra-apply provision deploy
 
 help: ## Diese Hilfe
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -30,6 +30,9 @@ lint: ## Ruff
 	cd backend && python -m ruff check .
 
 test: lint backend-test frontend-check ## Alles, was CI auch macht
+
+eval: ## Generierungs-Eval gegen Fireworks (kostet Tokens)
+	cd backend && python -m eval.run
 
 infra-init: ## Terraform initialisieren
 	cd infra/terraform && terraform init
