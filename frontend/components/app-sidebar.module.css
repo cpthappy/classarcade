@@ -4,7 +4,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-5);
-  height: calc(100vh - var(--s-8));
   padding: var(--s-4);
   background: var(--surface);
   border: 1px solid var(--line);
@@ -95,7 +94,8 @@
 }
 
 .footer {
-  margin-top: auto;
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--line);
 }
 
 /* Unter 860 px wird aus der Seitenleiste eine Kopfleiste. */
@@ -115,8 +115,9 @@
 
   .footer {
     order: 2;
-    margin-top: 0;
     margin-left: auto;
+    padding-top: 0;
+    border-top: 0;
   }
 
   .nav {
