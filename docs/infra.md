@@ -147,6 +147,11 @@ bleibt lokal). Öffentlicher Gegenpart des Deploy-Keys liegt in
 **Rotation:** neues Schlüsselpaar, Public Key auf den Server, Secret aktualisieren,
 alten Eintrag entfernen. Der persönliche SSH-Key wird für den Deploy nicht gebraucht.
 
+**SSH-Freigabe:** GitHub-Runner kommen aus wechselnden Adressen (der `actions`-Bereich
+in `api.github.com/meta` hat über 8.000 CIDRs). Deshalb steht Staging-SSH auf
+`0.0.0.0/0` und `::/0` — abgesichert durch **nur Key-Auth** und **fail2ban**
+(5 Versuche/10 min). Für Produktion wieder auf feste Adressen einschränken.
+
 ---
 
 ## Was wo liegt
