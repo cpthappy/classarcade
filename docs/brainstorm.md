@@ -2,14 +2,16 @@
 
 Stand: 15.12.2026 · Georg, Sebastian, Marvin
 
-Eine Lehrkraft tippt ein Thema und eine Klassenstufe ein. Sekunden später steht ein spielbares
-Browser-Spiel, und die Klasse kommt per Link oder QR-Code hinein — ohne Account, ohne Setup.
+Für Lehrkräfte, die eine Stunde füllen wollen, ohne zwei Stunden vorzubereiten: Thema und
+Klassenstufe eingeben, Sekunden später steht ein spielbares Browser-Spiel, und die Klasse kommt
+per Link oder QR-Code hinein — ohne Account, ohne Setup. Jedes Fach, Klassen 5 bis 13;
+Grundschule noch offen.
 
 ---
 
 ## 1. Grenzen
 
-Was feststeht und nicht zur Diskussion steht. Alles darunter baut auf diesen Rahmen.
+Der Rahmen, in dem Class Arcade gebaut wird. Diese Punkte diskutieren wir nicht mehr.
 
 - **Nur Open-Weight-Modelle.** Regel des Buildathons, Track Indie.
 - **Drei Personen.** Jeder Bereich muss von einer Person in der Buildathon-Zeit zu schaffen sein.
@@ -45,7 +47,7 @@ Was feststeht und nicht zur Diskussion steht. Alles darunter baut auf diesen Rah
 
 ### Bereiche
 
-Vier Bereiche, die parallel laufen können. Die Zuordnung zu Personen ist noch offen.
+Vier Bereiche, damit alle drei gleichzeitig bauen können. Wer was übernimmt, ist noch offen.
 
 | Bereich | Aufgabe | Ergebnis |
 |---|---|---|
@@ -103,7 +105,7 @@ Der Sprung auf **2.0.0** ist Absicht. Live-Modus baut zwar auf derselben Generie
 der Server muss plötzlich Verbindungen halten und Zustand teilen. Das ist keine
 Feature-Erweiterung mehr, sondern ein anderer Betrieb.
 
-## 4. Geplante Features (MVP)
+## 4. Was im MVP gebaut wird
 
 | Feature | Was es tut | Meilenstein |
 |---|---|---|
@@ -116,7 +118,7 @@ Feature-Erweiterung mehr, sondern ein anderer Betrieb.
 
 **Optional, wenn Zeit bleibt:** Zuordnungsspiel als zweiter Spieltyp (1.1.0).
 
-## 5. Ideen
+## 5. Ideen für später
 
 - **Escape Room** — Rätselgraph, Zustand, Balancing. Als Demo-Teaser stark, als MVP zu teuer.
 - **Live-Modus wie Kahoot** — die Lehrkraft steuert, die Klasse spielt gleichzeitig. Eigener Meilenstein nach dem MVP, baut auf der bestehenden Generierung auf.
