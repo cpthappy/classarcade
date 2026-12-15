@@ -217,9 +217,11 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
 - Erweiterung = neues `type` plus neue Felder darunter, `schema_version` hochziehen.
   Bestehende Renderer prüfen `type` und bleiben unberührt. Konkrete Vorschläge für
   den zweiten Typ (Zuordnungsspiel, Lückentext) stehen in `spieltypen.md`.
-- **Fragetypen:** `questions[].type` ist `single_choice` (Default, `correct_index`)
-  oder `multi_select` (`correct_indices`, mindestens zwei). Die Typen werden reihum
-  auf die Fragen verteilt (`question_types` am Spiel).
+- **Fragetypen:** `questions[].type` ist `single_choice` (Default, `correct_index`),
+  `multi_select` (`correct_indices`, mindestens zwei), `ordering` (Elemente sortieren,
+  `options` in richtiger Reihenfolge, öffentlich gemischt) oder `anagram` (Lösungswort,
+  öffentlich `scrambled`). Die Typen werden reihum auf die Fragen verteilt
+  (`question_types` am Spiel).
 
 ---
 

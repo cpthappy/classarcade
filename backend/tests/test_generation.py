@@ -427,3 +427,25 @@ def test_kurzmodus_erzwingt_kurzes_zeitlimit(monkeypatch: pytest.MonkeyPatch) ->
 
     assert attempts == 2
     assert question.time_limit_seconds == 12
+
+
+def test_prompt_fordert_ordering_und_anagram_an() -> None:
+    ordering_context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=2,
+        question_types=("ordering",),
+    )
+    anagram_context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=2,
+        question_types=("anagram",),
+    )
+
+    assert "Fragetyp: ordering" in build_prompt(ordering_context, 1)
+    anagram_prompt = build_prompt(anagram_context, 1)
+    assert "Fragetyp: anagram" in anagram_prompt
+    assert "solution" in anagram_prompt

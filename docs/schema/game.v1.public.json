@@ -13,7 +13,9 @@
           "default": "single_choice",
           "enum": [
             "single_choice",
-            "multi_select"
+            "multi_select",
+            "ordering",
+            "anagram"
           ],
           "title": "Type",
           "type": "string"
@@ -28,6 +30,18 @@
           },
           "title": "Options",
           "type": "array"
+        },
+        "scrambled": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scrambled"
         },
         "time_limit_seconds": {
           "title": "Time Limit Seconds",
@@ -81,7 +95,6 @@
       "required": [
         "ordinal",
         "prompt",
-        "options",
         "time_limit_seconds"
       ],
       "title": "PublicQuestion",

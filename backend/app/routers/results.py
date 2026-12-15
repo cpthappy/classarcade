@@ -46,6 +46,16 @@ def _given_indices(answer: Answer) -> list[int]:
     return indices or []
 
 
+def _given_order_text(answer: Answer) -> tuple[list[int] | None, str | None]:
+    order = answer.given.get("order")
+    if isinstance(order, list):
+        return [value for value in order if isinstance(value, int)], None
+    text = answer.given.get("text")
+    if isinstance(text, str):
+        return None, text
+    return None, None
+
+
 @router.get("/results/{token}", response_model=ResultsView)
 async def results(token: str, session: AsyncSession = Depends(get_session)) -> Response:
     result = await session.execute(
@@ -88,11 +98,14 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
         player.correct += 1 if answer.correct else 0
         player.score += answer.points
         given_index, given_indices = _given_fields(answer)
+        given_order, given_text = _given_order_text(answer)
         player.answers.append(
             PlayerAnswer(
                 ordinal=int(answer.item_ref[1:]),
                 given_index=given_index,
                 given_indices=given_indices,
+                given_order=given_order,
+                given_text=given_text,
                 correct=answer.correct,
                 points=answer.points,
             )
@@ -105,11 +118,26 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
     question_rows = []
     for question in questions:
         given = per_question.get(question.ordinal, [])
-        counts = [0] * len(question.options)
-        for answer in given:
-            for index in _given_indices(answer):
-                if 0 <= index < len(counts):
-                    counts[index] += 1
+        options = list(question.options or [])
+        counts = [0] * len(options)
+        if question.type == "ordering":
+            # Zählt, wie oft die Option an der richtigen Position stand.
+            for answer in given:
+                order = answer.given.get("order")
+                if not isinstance(order, list):
+                    continue
+                for position, option_index in enumerate(order):
+                    if (
+                        isinstance(option_index, int)
+                        and 0 <= option_index < len(counts)
+                        and option_index == position
+                    ):
+                        counts[option_index] += 1
+        else:
+            for answer in given:
+                for index in _given_indices(answer):
+                    if 0 <= index < len(counts):
+                        counts[index] += 1
         answered = len(given)
         correct = sum(1 for answer in given if answer.correct)
         question_rows.append(
@@ -118,9 +146,13 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
                 type=question.type,
                 skill=question.skill,
                 prompt=question.prompt,
-                options=list(question.options),
+                options=options,
                 correct_index=question.correct_index,
                 correct_indices=question.correct_indices,
+                correct_order=list(range(len(options)))
+                if question.type == "ordering"
+                else None,
+                solution=question.solution if question.type == "anagram" else None,
                 explanation=question.explanation,
                 answered=answered,
                 correct=correct,

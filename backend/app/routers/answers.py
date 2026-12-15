@@ -21,14 +21,28 @@ from app.deps import (
 from app.errors import ApiError
 from app.models import Answer, Game, GameQuestion
 from app.ratelimit import DailyBudget, RateLimiter
-from schemas.api import AnswerFeedback, AnswerSubmit, GivenIndex, GivenIndices
-from schemas.game import QuizQuestion
+from schemas.api import (
+    AnswerFeedback,
+    AnswerSubmit,
+    GivenIndex,
+    GivenIndices,
+    GivenOrder,
+    GivenText,
+)
+from schemas.game import QuizQuestion, correct_public_order, ordering_public_indices
 
 router = APIRouter(tags=["answers"])
 
 
-def _feedback(question: QuizQuestion, given: dict, total_score: int) -> AnswerFeedback:
+def _feedback(
+    question: QuizQuestion,
+    given: dict,
+    total_score: int,
+    game_id: UUID,
+    ordinal: int,
+) -> AnswerFeedback:
     correct = question.is_correct_given(given)
+    count = len(question.options or [])
     return AnswerFeedback(
         correct=correct,
         correct_index=question.correct_index
@@ -37,37 +51,72 @@ def _feedback(question: QuizQuestion, given: dict, total_score: int) -> AnswerFe
         correct_indices=question.correct_indices
         if question.type == "multi_select"
         else None,
+        correct_order=correct_public_order(game_id, ordinal, count)
+        if question.type == "ordering"
+        else None,
+        solution=question.solution if question.type == "anagram" else None,
         explanation=question.explanation,
         points=1 if correct else 0,
         total_score=total_score,
     )
 
 
-def _validated_given(question: QuizQuestion, given: object) -> dict:
+def _validated_given(
+    question: QuizQuestion, given: object, game_id: UUID, ordinal: int
+) -> dict:
     """Prüft, ob die Antwortform zum Fragetyp passt, und normalisiert sie."""
+    options = question.options or []
     if question.type == "single_choice":
         if not isinstance(given, GivenIndex):
             raise ApiError(
                 422, "validation_error", "Diese Frage erwartet genau eine Antwort."
             )
-        if given.index >= len(question.options):
+        if given.index >= len(options):
             raise ApiError(
                 422, "validation_error", "Diese Antwortmöglichkeit gibt es nicht."
             )
         return {"index": given.index}
 
-    if not isinstance(given, GivenIndices):
+    if question.type == "multi_select":
+        if not isinstance(given, GivenIndices):
+            raise ApiError(
+                422, "validation_error", "Diese Frage erwartet mehrere Antworten."
+            )
+        indices = given.indices
+        if len(set(indices)) != len(indices):
+            raise ApiError(
+                422, "validation_error", "Antworten dürfen sich nicht wiederholen."
+            )
+        if any(index < 0 or index >= len(options) for index in indices):
+            raise ApiError(
+                422, "validation_error", "Diese Antwortmöglichkeit gibt es nicht."
+            )
+        return {"indices": sorted(indices)}
+
+    if question.type == "ordering":
+        if not isinstance(given, GivenOrder):
+            raise ApiError(
+                422, "validation_error", "Diese Frage erwartet eine Reihenfolge."
+            )
+        order = given.order
+        count = len(options)
+        if len(order) != count or sorted(order) != list(range(count)):
+            raise ApiError(
+                422,
+                "validation_error",
+                "Die Reihenfolge muss jedes Element genau einmal enthalten.",
+            )
+        shuffled = ordering_public_indices(game_id, ordinal, count)
+        return {"order": [shuffled[public_pos] for public_pos in order]}
+
+    if not isinstance(given, GivenText):
         raise ApiError(
-            422, "validation_error", "Diese Frage erwartet mehrere Antworten."
+            422, "validation_error", "Diese Frage erwartet ein Lösungswort."
         )
-    indices = given.indices
-    if len(set(indices)) != len(indices):
-        raise ApiError(422, "validation_error", "Antworten dürfen sich nicht wiederholen.")
-    if any(index < 0 or index >= len(question.options) for index in indices):
-        raise ApiError(
-            422, "validation_error", "Diese Antwortmöglichkeit gibt es nicht."
-        )
-    return {"indices": sorted(indices)}
+    text = " ".join(given.text.split()).casefold()
+    if not text:
+        raise ApiError(422, "validation_error", "Die Antwort ist leer.")
+    return {"text": text}
 
 
 async def _player_answers(
@@ -142,7 +191,7 @@ async def submit_answer(
         raise ApiError(409, "game_not_ready", "Diese Frage wird noch erzeugt.")
 
     question = QuizQuestion.model_validate(question_row.payload)
-    given = _validated_given(question, payload.given)
+    given = _validated_given(question, payload.given, game.id, ordinal)
 
     # Alle Antworten dieser Person (max. 10) — deckt Idempotenz und Punktestand ab.
     answers = await _player_answers(session, game.id, payload.player_id)
@@ -152,7 +201,7 @@ async def submit_answer(
     prior_total = sum(answer.points for answer in answers)
     if existing is not None:
         if existing.given == given:
-            return _feedback(question, given, prior_total)
+            return _feedback(question, given, prior_total, game.id, ordinal)
         raise ApiError(
             409,
             "answer_already_submitted",
@@ -193,7 +242,9 @@ async def submit_answer(
             (answer for answer in answers if answer.item_ref == payload.item_ref), None
         )
         if existing is not None and existing.given == given:
-            return _feedback(question, given, sum(answer.points for answer in answers))
+            return _feedback(
+                question, given, sum(answer.points for answer in answers), game.id, ordinal
+            )
         raise ApiError(
             409,
             "answer_already_submitted",
@@ -206,4 +257,6 @@ async def submit_answer(
         question,
         given,
         await _total_score(session, game.id, payload.player_id),
+        game.id,
+        ordinal,
     )

@@ -14,6 +14,8 @@ Wichtig für den Vertrag:
 
 from __future__ import annotations
 
+import random
+import re
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -33,7 +35,7 @@ LanguageCode = Annotated[
 ]
 
 GameType = Literal["quiz_race"]
-QuestionType = Literal["single_choice", "multi_select"]
+QuestionType = Literal["single_choice", "multi_select", "ordering", "anagram"]
 Skill = Literal["recall", "understand", "apply", "analyze"]
 
 
@@ -48,13 +50,20 @@ class _QuestionFields(_BaseModel):
 
     type: QuestionType = Field(
         default="single_choice",
-        description="single_choice: genau eine Antwort; multi_select: mehrere",
+        description=(
+            "single_choice: genau eine Antwort; multi_select: mehrere; "
+            "ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort"
+        ),
     )
     prompt: str = Field(min_length=1, max_length=500)
-    options: list[str] = Field(
+    options: list[str] | None = Field(
+        default=None,
         min_length=2,
         max_length=6,
-        description="Antwortmöglichkeiten; Anzahl legt der Renderer dynamisch aus",
+        description=(
+            "Antwortmöglichkeiten (single/multi) bzw. Elemente in richtiger "
+            "Reihenfolge (ordering); bei anagram nicht gesetzt"
+        ),
     )
     explanation: str = Field(
         min_length=1,
@@ -96,7 +105,9 @@ class _QuestionFields(_BaseModel):
 
     @field_validator("options")
     @classmethod
-    def options_are_distinct(cls, options: list[str]) -> list[str]:
+    def options_are_distinct(cls, options: list[str] | None) -> list[str] | None:
+        if options is None:
+            return None
         cleaned = [option.strip() for option in options]
         if any(not option for option in cleaned):
             raise ValueError("Optionen dürfen nicht leer sein")
@@ -111,8 +122,39 @@ class _QuestionFields(_BaseModel):
         return self
 
 
+def ordering_public_indices(game_id: UUID, ordinal: int, count: int) -> list[int]:
+    """Deterministische Reihenfolge der öffentlichen Optionen (nie die Lösungsreihenfolge)."""
+    rng = random.Random(f"order:{game_id}:{ordinal}")
+    identity = list(range(count))
+    order = list(identity)
+    if count > 1:
+        while order == identity:
+            rng.shuffle(order)
+    return order
+
+
+def correct_public_order(game_id: UUID, ordinal: int, count: int) -> list[int]:
+    """Korrekte Antwort als Indizes in die gemischte öffentliche Optionsliste."""
+    shuffled = ordering_public_indices(game_id, ordinal, count)
+    inverse = [0] * count
+    for public_pos, original_pos in enumerate(shuffled):
+        inverse[original_pos] = public_pos
+    return inverse
+
+
+def scramble_letters(game_id: UUID, ordinal: int, solution: str) -> str:
+    """Deterministisches Buchstabieren-Rätsel; nie identisch mit der Lösung."""
+    rng = random.Random(f"scramble:{game_id}:{ordinal}")
+    original = list(solution)
+    letters = list(original)
+    if len(letters) > 1:
+        while letters == original:
+            rng.shuffle(letters)
+    return "".join(letters)
+
+
 class _AnswerFields(_QuestionFields):
-    """Lösungsfelder — je nach ``type`` entweder ein Index oder eine Liste."""
+    """Lösungsfelder — je nach ``type`` Index, Indexliste, Reihenfolge oder Wort."""
 
     correct_index: int | None = Field(
         default=None,
@@ -123,30 +165,62 @@ class _AnswerFields(_QuestionFields):
         default=None,
         description="multi_select: mindestens zwei Indizes in options",
     )
+    solution: str | None = Field(
+        default=None,
+        min_length=2,
+        max_length=30,
+        description="anagram: Lösungswort (nur Buchstaben, 2–30 Zeichen)",
+    )
 
     @model_validator(mode="after")
     def answers_match_type(self) -> _AnswerFields:
+        options = self.options or []
+
+        if self.type in {"single_choice", "multi_select", "ordering"} and len(options) < 2:
+            raise ValueError(f"{self.type} braucht options")
+
         if self.type == "single_choice":
             if self.correct_index is None:
                 raise ValueError("single_choice braucht correct_index")
-            if self.correct_indices is not None:
-                raise ValueError("single_choice nutzt kein correct_indices")
-            if self.correct_index >= len(self.options):
+            if self.correct_indices is not None or self.solution is not None:
+                raise ValueError("single_choice nutzt kein correct_indices/solution")
+            if self.correct_index >= len(options):
                 raise ValueError(
                     f"correct_index {self.correct_index} liegt außerhalb von "
-                    f"{len(self.options)} Optionen"
+                    f"{len(options)} Optionen"
                 )
             return self
 
-        if self.correct_index is not None:
-            raise ValueError("multi_select nutzt kein correct_index")
-        indices = self.correct_indices or []
-        if len(indices) < 2:
-            raise ValueError("multi_select braucht mindestens zwei correct_indices")
-        if len(set(indices)) != len(indices):
-            raise ValueError("correct_indices müssen eindeutig sein")
-        if any(index < 0 or index >= len(self.options) for index in indices):
-            raise ValueError("correct_indices liegen außerhalb der Optionen")
+        if self.type == "multi_select":
+            if self.correct_index is not None or self.solution is not None:
+                raise ValueError("multi_select nutzt kein correct_index/solution")
+            indices = self.correct_indices or []
+            if len(indices) < 2:
+                raise ValueError("multi_select braucht mindestens zwei correct_indices")
+            if len(set(indices)) != len(indices):
+                raise ValueError("correct_indices müssen eindeutig sein")
+            if any(index < 0 or index >= len(options) for index in indices):
+                raise ValueError("correct_indices liegen außerhalb der Optionen")
+            return self
+
+        if self.type == "ordering":
+            if (
+                self.correct_index is not None
+                or self.correct_indices is not None
+                or self.solution is not None
+            ):
+                raise ValueError("ordering nutzt kein correct_index/solution")
+            if len(options) < 3:
+                raise ValueError("ordering braucht mindestens drei Elemente")
+            return self
+
+        # anagram
+        if options:
+            raise ValueError("anagram nutzt keine options")
+        if self.correct_index is not None or self.correct_indices is not None:
+            raise ValueError("anagram nutzt kein correct_index/correct_indices")
+        if not self.solution or not re.fullmatch(r"[^\W\d_]{2,30}", self.solution):
+            raise ValueError("anagram braucht ein Lösungswort (nur Buchstaben, 2–30)")
         return self
 
 
@@ -169,14 +243,40 @@ class QuizQuestion(_AnswerFields):
     def is_correct_given(self, given: dict) -> bool:
         if self.type == "single_choice":
             return given.get("index") == self.correct_index
-        return sorted(given.get("indices") or []) == sorted(self.correct_indices or [])
+        if self.type == "multi_select":
+            return sorted(given.get("indices") or []) == sorted(
+                self.correct_indices or []
+            )
+        if self.type == "ordering":
+            order = given.get("order")
+            return isinstance(order, list) and order == list(
+                range(len(self.options or []))
+            )
+        text = given.get("text")
+        return (
+            isinstance(text, str)
+            and self.solution is not None
+            and text.strip().casefold() == self.solution.strip().casefold()
+        )
 
-    def to_public(self) -> PublicQuestion:
+    def to_public(self, game_id: UUID | None = None) -> PublicQuestion:
+        options = list(self.options or [])
+        scrambled: str | None = None
+        if self.type == "ordering":
+            if game_id is None:
+                raise ValueError("ordering braucht game_id für die Mischung")
+            order = ordering_public_indices(game_id, self.ordinal, len(options))
+            options = [options[index] for index in order]
+        elif self.type == "anagram":
+            if game_id is None:
+                raise ValueError("anagram braucht game_id für die Mischung")
+            scrambled = scramble_letters(game_id, self.ordinal, self.solution or "")
         return PublicQuestion(
             ordinal=self.ordinal,
             type=self.type,
             prompt=self.prompt,
-            options=list(self.options),
+            options=options,
+            scrambled=scrambled,
             time_limit_seconds=self.time_limit_seconds,
             skill=self.skill,
             format=self.format,
@@ -191,7 +291,8 @@ class PublicQuestion(_BaseModel):
     ordinal: int = Field(ge=1)
     type: QuestionType = "single_choice"
     prompt: str
-    options: list[str]
+    options: list[str] = Field(default_factory=list)
+    scrambled: str | None = None
     time_limit_seconds: int
     skill: Skill = "understand"
     format: Literal["plain", "markdown"] = "markdown"
@@ -235,7 +336,7 @@ class QuizRaceGame(_BaseModel):
             content_language=self.content_language,
             ui_language=self.ui_language,
             grade_level=self.grade_level,
-            questions=[question.to_public() for question in self.questions],
+            questions=[question.to_public(self.game_id) for question in self.questions],
         )
 
 

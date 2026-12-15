@@ -271,15 +271,15 @@ def _hash_public(data: dict) -> str:
     ).hexdigest()
 
 
-def _fingerprint(question: QuizQuestion) -> str:
+def _fingerprint(question: QuizQuestion, game_id: UUID) -> str:
     """Erkennt auch eine neu erzeugte Frage unter derselben Ordinalzahl."""
-    return _hash_public(question.to_public().model_dump(mode="json"))
+    return _hash_public(question.to_public(game_id).model_dump(mode="json"))
 
 
-def _question_event(question: QuizQuestion) -> str:
+def _question_event(question: QuizQuestion, game_id: UUID) -> str:
     return _sse(
         "question",
-        question.to_public().model_dump_json(),
+        question.to_public(game_id).model_dump_json(),
         event_id=question.ordinal,
     )
 
@@ -312,7 +312,9 @@ async def _event_stream(
                 return
             questions = questions_from_rows(list(game.questions))
         yield _sse("snapshot", json.dumps(snapshot(game, questions)))
-        seen = {question.ordinal: _fingerprint(question) for question in questions}
+        seen = {
+            question.ordinal: _fingerprint(question, game_id) for question in questions
+        }
         last_status: str | None = game.status
         if game.status in FINAL_STATUSES:
             yield _sse("done", json.dumps({"status": game.status}))
@@ -413,11 +415,11 @@ async def _event_stream(
                         return
                     questions = questions_from_rows(list(game.questions))
                 for question in questions:
-                    fingerprint = _fingerprint(question)
+                    fingerprint = _fingerprint(question, game_id)
                     if seen.get(question.ordinal) == fingerprint:
                         continue
                     seen[question.ordinal] = fingerprint
-                    yield _question_event(question)
+                    yield _question_event(question, game_id)
                 if game.status != last_status:
                     last_status = game.status
                     yield _sse(

@@ -49,7 +49,7 @@ class GameCreate(_ApiModel):
     question_types: list[QuestionType] = Field(
         default_factory=lambda: ["single_choice"],
         min_length=1,
-        max_length=2,
+        max_length=4,
         description="Erlaubte Fragetypen; werden reihum auf die Fragen verteilt",
     )
 
@@ -114,7 +114,15 @@ class GivenIndices(_ApiModel):
     indices: list[Annotated[int, Field(ge=0)]] = Field(min_length=2, max_length=6)
 
 
-GivenAnswer = GivenIndex | GivenIndices
+class GivenOrder(_ApiModel):
+    order: list[Annotated[int, Field(ge=0)]] = Field(min_length=2, max_length=6)
+
+
+class GivenText(_ApiModel):
+    text: str = Field(min_length=1, max_length=60)
+
+
+GivenAnswer = GivenIndex | GivenIndices | GivenOrder | GivenText
 
 
 class AnswerSubmit(_ApiModel):
@@ -129,6 +137,8 @@ class AnswerFeedback(_ApiModel):
     correct: bool
     correct_index: int | None = None
     correct_indices: list[int] | None = None
+    correct_order: list[int] | None = None
+    solution: str | None = None
     explanation: str
     points: int
     total_score: int
@@ -166,6 +176,8 @@ class PlayerAnswer(_ApiModel):
     ordinal: int
     given_index: int | None = None
     given_indices: list[int] | None = None
+    given_order: list[int] | None = None
+    given_text: str | None = None
     correct: bool
     points: int
 
@@ -184,15 +196,18 @@ class ResultQuestion(_ApiModel):
     type: QuestionType = "single_choice"
     skill: Skill = "understand"
     prompt: str
-    options: list[str]
+    options: list[str] = Field(default_factory=list)
     correct_index: int | None = None
     correct_indices: list[int] | None = None
+    correct_order: list[int] | None = None
+    solution: str | None = None
     explanation: str
     answered: int
     correct: int
     correct_rate: float | None
     # Wie oft welche Antwortmöglichkeit gewählt wurde, Index wie in ``options``.
-    # Bei multi_select zählt jede gewählte Option einzeln.
+    # Bei multi_select zählt jede gewählte Option einzeln; bei ordering, wie oft
+    # die Option an der richtigen Position stand.
     given_counts: list[int] = Field(default_factory=list)
 
 

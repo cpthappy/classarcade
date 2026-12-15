@@ -96,7 +96,7 @@ def validate_compact(question: QuizQuestion) -> None:
     """Kurzmodus: erzwingt die Längengrenzen; Verstoß löst den Retry aus."""
     if len(question.prompt) > COMPACT_MAX_PROMPT:
         raise ValueError(f"Kurzmodus: prompt länger als {COMPACT_MAX_PROMPT} Zeichen")
-    for option in question.options:
+    for option in question.options or []:
         if len(option) > COMPACT_MAX_OPTION:
             raise ValueError(f"Kurzmodus: Option länger als {COMPACT_MAX_OPTION} Zeichen")
     if len(question.explanation) > COMPACT_MAX_EXPLANATION:
@@ -144,11 +144,24 @@ def build_prompt(
             "Erklärung: 2–3 Sätze. Erkläre, warum die richtige Antwort stimmt und warum "
             "die naheliegendste falsche Antwort nicht stimmt. Keine Fangfragen."
         )
-    if question_type_for(context, ordinal) == "multi_select":
+    question_type = question_type_for(context, ordinal)
+    if question_type == "multi_select":
         lines.append(
             "Fragetyp: multi_select. Vier Antwortmöglichkeiten, mindestens zwei sind "
             "richtig, eine kurze Begründung. Setze correct_indices als Liste, "
             "kein correct_index."
+        )
+    elif question_type == "ordering":
+        lines.append(
+            "Fragetyp: ordering. Die options sind 3–6 kurze Elemente in der "
+            "RICHTIGEN Reihenfolge (z. B. Zeitleiste, Rechenweg, Satzbau); der "
+            "Prompt fordert zum Sortieren auf. Kein correct_index, kein solution."
+        )
+    elif question_type == "anagram":
+        lines.append(
+            "Fragetyp: anagram. solution ist EIN Wort (nur Buchstaben, 2–20 Zeichen, "
+            "ohne Leerzeichen); der Prompt gibt einen Hinweis auf das Wort. "
+            "Keine options, kein correct_index."
         )
     else:
         lines.append(
@@ -392,7 +405,7 @@ class GenerationService:
                     game_id,
                     {
                         "type": "question",
-                        "question": question.to_public().model_dump(mode="json"),
+                        "question": question.to_public(game_id).model_dump(mode="json"),
                     },
                 )
         except GenerationError as exc:
