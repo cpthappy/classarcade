@@ -107,19 +107,27 @@ Feature-Erweiterung mehr, sondern ein anderer Betrieb.
 
 ## 4. Modellwahl — Vorschlag
 
-Stand 15.12.2026, noch nicht entschieden. Alle Modelle sind offen und laufen über
-Nexus Auto → Fireworks.
+Stand 15.12.2026, noch nicht entschieden. Alle Kandidaten haben offene Gewichte und
+laufen über Nexus Auto → Fireworks. Zwei stehen unter Community-Lizenz, nicht unter
+einer OSI-Lizenz — das ist der Unterschied zwischen „offen" und „Open Source".
 
 Was die Aufgabe verlangt: deutsche und spanische Inhalte, striktes JSON nach `game.v1`,
 und die erste Frage in unter 3 Sekunden.
 
 | Aufgabe | Vorschlag | Warum |
 |---|---|---|
-| Erste Frage (latenzkritisch) | **Step 3.7 Flash** oder **Qwen3 8B** | klein und schnell; für eine Frage reicht das |
-| Fragen 2–5 (Qualität) | **Qwen3.7 Plus**, alternativ **Kimi K3.1 Pro** | mehr Sprachqualität, läuft parallel — niemand wartet darauf |
+| Erste Frage (latenzkritisch) | **Step 3.7 Flash** oder **Qwen3 8B** | schnell; für eine Frage reicht das (Flash ist 198B MoE mit 11B aktiv, also nicht klein) |
+| Fragen 2–5 (Qualität) | **Kimi K3.1 Pro**, alternativ ein offenes Qwen der mittleren Größe | mehr Sprachqualität, läuft parallel — niemand wartet darauf |
 | Erklärungen | im selben Aufruf wie die Frage | spart einen zweiten Roundtrip |
 | Retry und Reparatur | dasselbe Modell mit Fehlerfeedback, danach **MiniMax M3** | der Fehler ist meist Format, nicht Wissen |
 | Fallback-Spiel | vorab mit dem Qualitätsmodell erzeugt | die Demo darf nicht am Modell hängen |
+
+**Lizenzen:** Step 3.7 Flash und Qwen3 8B sind Apache 2.0. Kimi K3.1 Pro und
+MiniMax M3 haben offene Gewichte, stehen aber unter Community-Lizenz; Kimi verlangt
+eine separate Vereinbarung erst ab 20 Mio. $ Umsatz für Third-Party-Inference und eine
+Namensnennung ab 100 Mio. monatlich aktiven Nutzern. Für ein Schulspiel irrelevant, im
+Satz „alles offen" aber falsch. **Qwen3.7 Plus ist proprietär** — Fireworks führt es als
+geschlossenes Alibaba-Modell ohne Gewichts-Export — und damit ausgeschlossen.
 
 **JSON erzwingen:** `response_format: {"type": "json_schema"}` mit dem exportierten
 `game.v1`-Schema, zusätzlich das Schema im Prompt. Achtung: mit `json_schema` schaltet
@@ -127,11 +135,16 @@ Fireworks die Reasoning-Ausgabe ab — für uns richtig, wir wollen nur das Spie
 
 **Woran wir es messen:** drei Testthemen (Photosynthese Klasse 7, Geschichte Klasse 9,
 Spanisch Klasse 8). Je Thema: Zeit bis Frage 1, Gesamtzeit, Anteil gültiger Ausgaben
-ohne Retry.
+ohne Retry — und die fachliche Korrektheit der Fragen. Bei einem 8B-Modell ist gültiges
+JSON die Untergrenze, nicht das Ziel.
+
+**Keine Dopplungen:** Fragen 2–5 laufen parallel und sehen Frage 1 nicht. Deshalb geht
+Frage 1 mit in den Prompt für 2–5. Reicht das im Eval nicht, kommt eine vorab erzeugte
+Themenliste dazu — die kostet aber einen zusätzlichen Roundtrip.
 
 **Vor M2 zu klären:** exakte Modell-IDs im Katalog prüfen — die Namen hier sind
-Familien, keine API-IDs. Und deutsche Qualität gegen englische testen, bevor wir uns
-festlegen.
+Familien, keine API-IDs. Die Lizenz jedes Kandidaten mitprüfen. Und deutsche Qualität
+gegen englische testen, bevor wir uns festlegen.
 
 ## 5. Was im MVP gebaut wird
 
