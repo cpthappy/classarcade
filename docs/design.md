@@ -173,6 +173,10 @@ Fehler sagen, was passiert ist und was jetzt zu tun ist.
 
 Gemeinsame Bausteine gehören beiden Streams. Änderungen daran gehen durch beide.
 
+Modi wie Klausurtrainer oder Hausaufgaben sind Voreinstellungen im Ablauf
+`/create`, keine eigenen Routen. Sie ändern Anzahl, Zeitlimit und Rückmeldung,
+nicht den Bildschirmaufbau.
+
 ---
 
 ## 7. Regeln

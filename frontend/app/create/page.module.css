@@ -1,0 +1,4 @@
+.page {
+  max-width: var(--reading);
+  margin: 0 auto;
+}
