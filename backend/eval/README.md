@@ -23,7 +23,7 @@ Code 2 ab.
 | Gesamt | Sekunden bis alle Fragen da sind (Ziel < 12 s) |
 | gültig | Fragen, die das Schema bestehen (Ziel: alle) |
 | ohne Retry | Fragen, die im ersten Versuch gültig waren |
-| doppelt | Anteil der Fragen, die in einem doppelten Paar stecken — ähnlicher Prompt (Jaccard ≥ 0,5) **oder** gleiche richtige Antwort (≥ 0,6). Anteil statt Paarzahl, damit Läufe mit unterschiedlicher Fragenzahl vergleichbar sind |
+| doppelt | Anteil der Fragen, die in einem doppelten Paar stecken — fast identischer Prompt (Jaccard ≥ 0,85) **oder** gleiche richtige Antwort (≥ 0,6). Anteil statt Paarzahl, damit Läufe mit unterschiedlicher Fragenzahl vergleichbar sind |
 
 Die drei Themen stehen in `run.py`: Photosynthese (7), Französische Revolution (9),
 La familia y la casa (8, Spanisch). Sie sind bewusst fest — nur so sind Läufe
