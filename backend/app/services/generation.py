@@ -3,6 +3,9 @@
 Ablauf: Frage 1 sofort, danach 2–n parallel. Jede Frage wird einzeln validiert,
 bei Fehlern genau einmal mit Fehlerfeedback wiederholt und danach als fehlend
 markiert — das Spiel bleibt spielbar, statt komplett zu scheitern.
+
+Die Funktionen :func:`generate_question` und :func:`call_model` sind bewusst
+modulweit: Die Eval-Suite ruft denselben Pfad auf wie der Service.
 """
 
 from __future__ import annotations
@@ -10,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from dataclasses import dataclass
 from uuid import UUID
 
 import httpx
@@ -32,17 +36,40 @@ SYSTEM_PROMPT = (
 class GenerationError(Exception):
     """Eine Frage konnte nicht gültig erzeugt werden."""
 
+    def __init__(self, message: str, *, attempts: int = 1) -> None:
+        super().__init__(message)
+        self.attempts = attempts
+
+
+@dataclass(frozen=True)
+class GameContext:
+    """Alles, was der Prompt vom Spiel braucht — ohne Datenbank."""
+
+    topic: str
+    grade_level: str
+    content_language: str
+    question_count: int
+
+
+def context_from_game(game: Game) -> GameContext:
+    return GameContext(
+        topic=game.topic,
+        grade_level=game.grade_level,
+        content_language=game.content_language,
+        question_count=game.question_count,
+    )
+
 
 def build_prompt(
-    game: Game,
+    context: GameContext,
     ordinal: int,
     reference_prompt: str | None = None,
 ) -> str:
     lines = [
-        f"Thema: {game.topic}",
-        f"Klassenstufe: {game.grade_level}",
-        f"Sprache der Frage: {game.content_language}",
-        f"Erzeuge Frage {ordinal} von {game.question_count}.",
+        f"Thema: {context.topic}",
+        f"Klassenstufe: {context.grade_level}",
+        f"Sprache der Frage: {context.content_language}",
+        f"Erzeuge Frage {ordinal} von {context.question_count}.",
         "Vier Antwortmöglichkeiten, genau eine richtig, eine kurze Begründung.",
         "Die Optionen müssen eindeutig sein und sich klar unterscheiden.",
     ]
@@ -53,6 +80,89 @@ def build_prompt(
         )
     lines.append("Antworte nur mit JSON nach dem Schema.")
     return "\n".join(lines)
+
+
+async def call_model(settings: Settings, messages: list[dict], ordinal: int) -> str:
+    """Ein Modellaufruf. Wirft ``GenerationError`` bei Transport- oder Formatfehlern."""
+    model = settings.model_first if ordinal == 1 else settings.model_questions
+    timeout = (
+        settings.model_timeout_first_seconds
+        if ordinal == 1
+        else settings.model_timeout_seconds
+    )
+    payload = {
+        "model": model,
+        "messages": messages,
+        "temperature": settings.model_temperature,
+        "max_tokens": settings.model_max_tokens,
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "quiz_question",
+                "schema": GeneratedQuestion.model_json_schema(),
+            },
+        },
+    }
+    headers = {"Authorization": f"Bearer {settings.fireworks_api_key}"}
+    try:
+        async with httpx.AsyncClient(
+            base_url=settings.fireworks_base_url,
+            timeout=timeout,
+        ) as client:
+            response = await client.post("/chat/completions", json=payload, headers=headers)
+    except httpx.HTTPError as exc:
+        raise GenerationError("Fireworks nicht erreichbar") from exc
+
+    if response.status_code >= 400:
+        raise GenerationError(f"Fireworks antwortet mit {response.status_code}")
+
+    try:
+        data = response.json()
+    except ValueError as exc:
+        # HTML-Fehlerseiten von Proxies sind kein JSON — sonst hängt der Status.
+        raise GenerationError("Antwort ist kein JSON") from exc
+    try:
+        return str(data["choices"][0]["message"]["content"])
+    except (KeyError, IndexError, TypeError) as exc:
+        raise GenerationError("Antwort ohne Inhalt") from exc
+
+
+async def generate_question(
+    settings: Settings,
+    context: GameContext,
+    ordinal: int,
+    reference_prompt: str | None = None,
+) -> tuple[QuizQuestion, int]:
+    """Erzeugt eine gültige Frage. Liefert (Frage, Anzahl Versuche).
+
+    Genau ein Retry mit Fehlerfeedback; danach ``GenerationError``.
+    """
+    prompt = build_prompt(context, ordinal, reference_prompt)
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": prompt},
+    ]
+    for attempt in (1, 2):
+        content = await call_model(settings, messages, ordinal)
+        try:
+            generated = GeneratedQuestion.model_validate(json.loads(content))
+            return QuizQuestion(ordinal=ordinal, **generated.model_dump()), attempt
+        except (json.JSONDecodeError, ValidationError) as exc:
+            if attempt == 2:
+                raise GenerationError(
+                    f"Frage {ordinal} blieb ungültig: {exc}", attempts=2
+                ) from exc
+            messages = [
+                *messages,
+                {"role": "assistant", "content": content},
+                {
+                    "role": "user",
+                    "content": (
+                        f"Die Ausgabe war ungültig: {exc}. Antworte erneut nur mit JSON."
+                    ),
+                },
+            ]
+    raise GenerationError(f"Frage {ordinal} konnte nicht erzeugt werden", attempts=2)
 
 
 class GenerationService:
@@ -129,9 +239,18 @@ class GenerationService:
                 if game is None:
                     return
                 reference = await self._reference_prompt(session, game_id)
+                context = context_from_game(game)
 
-            prompt = build_prompt(game, ordinal, reference)
-            question = await self._request_question(prompt, ordinal)
+            question, attempts = await generate_question(
+                self._settings, context, ordinal, reference
+            )
+            if attempts > 1:
+                logger.info(
+                    "Frage %s für Spiel %s brauchte %s Versuche",
+                    ordinal,
+                    game_id,
+                    attempts,
+                )
 
             async with self._session_factory() as session:
                 row = await session.get(GameQuestion, (game_id, ordinal))
@@ -151,75 +270,6 @@ class GenerationService:
         if row is None:
             return None
         return str(row.payload.get("prompt", "")) or None
-
-    async def _request_question(self, prompt: str, ordinal: int) -> QuizQuestion:
-        messages = [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": prompt},
-        ]
-        for attempt in (1, 2):
-            content = await self._call_model(messages, ordinal)
-            try:
-                generated = GeneratedQuestion.model_validate(json.loads(content))
-                return QuizQuestion(ordinal=ordinal, **generated.model_dump())
-            except (json.JSONDecodeError, ValidationError) as exc:
-                if attempt == 2:
-                    raise GenerationError(f"Frage {ordinal} blieb ungültig: {exc}") from exc
-                messages = [
-                    *messages,
-                    {"role": "assistant", "content": content},
-                    {
-                        "role": "user",
-                        "content": (
-                            f"Die Ausgabe war ungültig: {exc}. "
-                            "Antworte erneut nur mit JSON."
-                        ),
-                    },
-                ]
-        raise GenerationError(f"Frage {ordinal} konnte nicht erzeugt werden")
-
-    async def _call_model(self, messages: list[dict], ordinal: int) -> str:
-        model = self._settings.model_first if ordinal == 1 else self._settings.model_questions
-        timeout = (
-            self._settings.model_timeout_first_seconds
-            if ordinal == 1
-            else self._settings.model_timeout_seconds
-        )
-        payload = {
-            "model": model,
-            "messages": messages,
-            "temperature": self._settings.model_temperature,
-            "max_tokens": self._settings.model_max_tokens,
-            "response_format": {
-                "type": "json_schema",
-                "json_schema": {
-                    "name": "quiz_question",
-                    "schema": GeneratedQuestion.model_json_schema(),
-                },
-            },
-        }
-        headers = {"Authorization": f"Bearer {self._settings.fireworks_api_key}"}
-        try:
-            async with httpx.AsyncClient(
-                base_url=self._settings.fireworks_base_url,
-                timeout=timeout,
-            ) as client:
-                response = await client.post("/chat/completions", json=payload, headers=headers)
-        except httpx.HTTPError as exc:
-            raise GenerationError("Fireworks nicht erreichbar") from exc
-
-        if response.status_code >= 400:
-            raise GenerationError(f"Fireworks antwortet mit {response.status_code}")
-
-        try:
-            data = response.json()
-        except ValueError as exc:
-            # HTML-Fehlerseiten von Proxies sind kein JSON — sonst hängt der Status.
-            raise GenerationError("Antwort ist kein JSON") from exc
-        try:
-            return str(data["choices"][0]["message"]["content"])
-        except (KeyError, IndexError, TypeError) as exc:
-            raise GenerationError("Antwort ohne Inhalt") from exc
 
     async def _finalize(self, game_id: UUID) -> None:
         async with self._session_factory() as session:

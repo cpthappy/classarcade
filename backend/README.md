@@ -9,6 +9,7 @@ FastAPI + Postgres. Der HTTP-Vertrag steht in `docs/api.md`, das Spiel-JSON in
 | `schemas/api.py` | Request/Response-Modelle für `docs/api.md` |
 | `app/routers/` | `games`, `answers`, `results` — ohne `/api`-Präfix (Caddy entfernt es) |
 | `app/services/generation.py` | Frage-für-Frage-Generierung über Fireworks |
+| `eval/` | Eval-Suite gegen echte Modellaufrufe (`python -m eval.run`) |
 | `app/models.py` | SQLAlchemy-Tabellen |
 | `migrations/` | Alembic; erste Revision legt alle Tabellen an |
 

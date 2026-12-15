@@ -32,3 +32,6 @@ Thumbs.db
 .terraform/
 *.tfstate
 *.tfstate.*
+
+# Eval-Ergebnisse
+backend/eval/results/
