@@ -105,45 +105,64 @@ Der Sprung auf **2.0.0** ist Absicht. Live-Modus baut zwar auf derselben Generie
 der Server muss plötzlich Verbindungen halten und Zustand teilen. Das ist keine
 Feature-Erweiterung mehr, sondern ein anderer Betrieb.
 
-## 4. Modellwahl — Vorschlag
+## 4. Modellwahl: Vorschlag
 
 Stand 15.12.2026, noch nicht entschieden. Alle Kandidaten haben offene Gewichte und
-laufen über Nexus Auto → Fireworks. Zwei stehen unter Community-Lizenz, nicht unter
-einer OSI-Lizenz — das ist der Unterschied zwischen „offen" und „Open Source".
+laufen über Nexus Auto → Fireworks. Zwei stehen unter Community Lizenz, nicht unter
+einer OSI Lizenz, das ist der Unterschied zwischen „offen" und „Open Source".
 
 Was die Aufgabe verlangt: deutsche und spanische Inhalte, striktes JSON nach `game.v1`,
 und die erste Frage in unter 3 Sekunden.
 
 | Aufgabe | Vorschlag | Warum |
 |---|---|---|
-| Erste Frage (latenzkritisch) | **Step 3.7 Flash** oder **Qwen3 8B** | schnell; für eine Frage reicht das (Flash ist 198B MoE mit 11B aktiv, also nicht klein) |
-| Fragen 2–5 (Qualität) | **Kimi K3.1 Pro**, alternativ ein offenes Qwen der mittleren Größe | mehr Sprachqualität, läuft parallel — niemand wartet darauf |
+| Erste Frage (latenzkritisch) | **Step 3.7 Flash** oder **Qwen3 8B** | schnell genug; Flash ist 198B MoE mit 11B aktiv, die Latenz kommt aus den aktiven Experten, nicht aus der Modellgröße |
+| Fragen 2–5 (Qualität) | **Kimi K3.1 Pro**, alternativ ein offenes Qwen der mittleren Größe | mehr Sprachqualität, läuft parallel, niemand wartet darauf |
 | Erklärungen | im selben Aufruf wie die Frage | spart einen zweiten Roundtrip |
 | Retry und Reparatur | dasselbe Modell mit Fehlerfeedback, danach **MiniMax M3** | der Fehler ist meist Format, nicht Wissen |
-| Fallback-Spiel | vorab mit dem Qualitätsmodell erzeugt | die Demo darf nicht am Modell hängen |
+| Fallback Spiel | vorab mit dem Qualitätsmodell erzeugt | die Demo darf nicht am Modell hängen |
 
 **Lizenzen:** Step 3.7 Flash und Qwen3 8B sind Apache 2.0. Kimi K3.1 Pro und
-MiniMax M3 haben offene Gewichte, stehen aber unter Community-Lizenz; Kimi verlangt
-eine separate Vereinbarung erst ab 20 Mio. $ Umsatz für Third-Party-Inference und eine
-Namensnennung ab 100 Mio. monatlich aktiven Nutzern. Für ein Schulspiel irrelevant, im
-Satz „alles offen" aber falsch. **Qwen3.7 Plus ist proprietär** — Fireworks führt es als
-geschlossenes Alibaba-Modell ohne Gewichts-Export — und damit ausgeschlossen.
+MiniMax M3 haben offene Gewichte, stehen aber unter Community Lizenz. Die
+[Kimi K3.1-Pro Lizenz](https://huggingface.co/moonshotai/Kimi-K3.1-Pro/raw/main/LICENSE)
+verlangt eine separate Vereinbarung erst dann, wenn jemand selbst ein Model as a
+Service betreibt und damit 20 Mio. $ Umsatz über 12 aufeinanderfolgende Monate macht,
+und eine Namensnennung ab 100 Mio. monatlich aktiven Nutzern oder ab 20 Mio. $
+Monatsumsatz. Für ein Schulspiel irrelevant, im Satz „alles offen" aber falsch.
+**Qwen3.7 Plus ist proprietär**, Fireworks führt es als geschlossenes Alibaba Modell
+ohne Gewichts Export, und damit ausgeschlossen.
 
-**JSON erzwingen:** `response_format: {"type": "json_schema"}` mit dem exportierten
-`game.v1`-Schema, zusätzlich das Schema im Prompt. Achtung: mit `json_schema` schaltet
-Fireworks die Reasoning-Ausgabe ab — für uns richtig, wir wollen nur das Spiel.
+**JSON erzwingen:** Die Generierung erzeugt eine Frage pro Aufruf. Als `response_format`
+geht deshalb ein eigenes Generierungs Schema aus `backend/schemas/game.py` rein, also
+`QuizQuestion` ohne `ordinal`:
+
+```json
+{"type": "json_schema", "json_schema": {"name": "quiz_question", "schema": { ... }}}
+```
+
+Nicht das Spiel Schema `game.v1`: Titel, Sprachen, `game_id` und `ordinal` kommen aus
+dem Request und der Pipeline. Der Export für das Generierungs Schema fehlt noch und
+kommt in M2 dazu. Das Schema garantiert gültiges JSON mit den richtigen Feldern, nicht
+eine sinnvolle Frage: dass die Optionen eindeutig sind und `correct_index` in `options`
+liegt, prüfen erst die Pydantic Validatoren. Zusätzlich steht das Schema im Prompt.
+Achtung: mit `json_schema` schaltet Fireworks die Reasoning Ausgabe ab
+([Doku](https://docs.fireworks.ai/structured-responses/structured-response-formatting)),
+für uns richtig, wir wollen nur die Frage.
 
 **Woran wir es messen:** drei Testthemen (Photosynthese Klasse 7, Geschichte Klasse 9,
 Spanisch Klasse 8). Je Thema: Zeit bis Frage 1, Gesamtzeit, Anteil gültiger Ausgaben
-ohne Retry — und die fachliche Korrektheit der Fragen. Bei einem 8B-Modell ist gültiges
-JSON die Untergrenze, nicht das Ziel.
+ohne Retry, und die fachliche Korrektheit der Fragen. Bei einem 8B Modell ist gültiges
+JSON die Untergrenze, nicht das Ziel. Damit der Vergleich zwischen Modellen
+reproduzierbar bleibt, laufen alle Aufrufe mit denselben Parametern. Vorschlagswerte,
+beim Bauen dürfen die noch kippen: `temperature 0.7`, `max_tokens 800` pro Frage,
+Timeout 20 s für Frage 1 und 60 s für die Fragen 2 bis 5, Retry Budget 1.
 
 **Keine Dopplungen:** Fragen 2–5 laufen parallel und sehen Frage 1 nicht. Deshalb geht
 Frage 1 mit in den Prompt für 2–5. Reicht das im Eval nicht, kommt eine vorab erzeugte
-Themenliste dazu — die kostet aber einen zusätzlichen Roundtrip.
+Themenliste dazu, die kostet aber einen zusätzlichen Roundtrip.
 
-**Vor M2 zu klären:** exakte Modell-IDs im Katalog prüfen — die Namen hier sind
-Familien, keine API-IDs. Die Lizenz jedes Kandidaten mitprüfen. Und deutsche Qualität
+**Vor M2 zu klären:** exakte Modell IDs im Katalog prüfen, die Namen hier sind
+Familien, keine API IDs. Die Lizenz jedes Kandidaten mitprüfen. Und deutsche Qualität
 gegen englische testen, bevor wir uns festlegen.
 
 ## 5. Was im MVP gebaut wird
@@ -186,4 +205,4 @@ festgelegt ist. Es geht nicht um neue Technik, sondern darum, wer was umstellen 
 2. **Arbeitsteilung:** Wer übernimmt Generierung, Spiel-Frontend und Teilen & Lehrkraft?
 3. **Demo-Video:**
 4. **Öffentliches Repo:** Das Regelwerk verlangt ein öffentliches GitHub-Repo zur Bewertung.
-5. **Modellwahl:** Vorschlag steht in Abschnitt 4 — bestätigen oder ändern, bevor M2 anfängt.
+5. **Modellwahl:** Vorschlag steht in Abschnitt 4, bestätigen oder ändern, bevor M2 anfängt.
