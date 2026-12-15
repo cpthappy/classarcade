@@ -1,0 +1,52 @@
+.quiz {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.prompt {
+  font-size: 1.2rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.options {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.feedbackSlot {
+  display: grid;
+  gap: var(--s-3);
+  min-height: 0;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.scoreRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s-2);
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.score {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.continue {
+  width: 100%;
+}
+
+.error {
+  padding: 11px 13px;
+  border-left: 3px solid var(--bad);
+  border-radius: var(--r-sm);
+  background: var(--bad-soft);
+  font-size: 0.86rem;
+}
