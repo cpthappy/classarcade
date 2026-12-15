@@ -13,6 +13,7 @@ from app.services.generation import (
     GameContext,
     GenerationError,
     build_prompt,
+    call_model,
     generate_question,
 )
 from schemas.game import GeneratedQuestion
@@ -83,3 +84,56 @@ def test_zwei_ungueltige_antworten_werfen_fehler(monkeypatch: pytest.MonkeyPatch
 
     with pytest.raises(GenerationError):
         asyncio.run(generate_question(Settings(fireworks_api_key="test"), CONTEXT, 1))
+
+
+class _FakeResponse:
+    def __init__(self, status_code: int, payload=None, invalid_json: bool = False) -> None:
+        self.status_code = status_code
+        self._payload = payload
+        self._invalid_json = invalid_json
+
+    def json(self):
+        if self._invalid_json:
+            raise ValueError("kein JSON")
+        return self._payload
+
+
+class _FakeClient:
+    def __init__(self, response: _FakeResponse) -> None:
+        self._response = response
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        return False
+
+    async def post(self, *args, **kwargs):
+        return self._response
+
+
+def _patch_client(monkeypatch: pytest.MonkeyPatch, response: _FakeResponse) -> None:
+    monkeypatch.setattr(
+        generation.httpx, "AsyncClient", lambda **kwargs: _FakeClient(response)
+    )
+
+
+def test_call_model_meldet_http_fehler(monkeypatch: pytest.MonkeyPatch) -> None:
+    _patch_client(monkeypatch, _FakeResponse(403))
+
+    with pytest.raises(GenerationError, match="403"):
+        asyncio.run(call_model(Settings(fireworks_api_key="test"), [], 1))
+
+
+def test_call_model_meldet_kaputtes_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    _patch_client(monkeypatch, _FakeResponse(200, invalid_json=True))
+
+    with pytest.raises(GenerationError, match="kein JSON"):
+        asyncio.run(call_model(Settings(fireworks_api_key="test"), [], 1))
+
+
+def test_call_model_meldet_fehlenden_inhalt(monkeypatch: pytest.MonkeyPatch) -> None:
+    _patch_client(monkeypatch, _FakeResponse(200, {"choices": []}))
+
+    with pytest.raises(GenerationError, match="ohne Inhalt"):
+        asyncio.run(call_model(Settings(fireworks_api_key="test"), [], 1))

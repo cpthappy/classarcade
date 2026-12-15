@@ -60,8 +60,8 @@ Dazu gehört ein **vorab generiertes Fallback-Spiel**, falls das Modell in der D
 - [x] `GET /games/{id}/events` als SSE: `snapshot` → `question` → `status` → `done` (§4.3)
 - [x] Einzelne Frage neu erzeugen
 - [x] Eval-Suite mit drei festen Testthemen — `make eval`; misst Zeit bis Frage 1,
-      Gesamtzeit, gültige Ausgaben ohne Retry und doppelte Fragen. Fachliche Korrektheit
-      wird zur manuellen Prüfung mit ausgegeben.
+      Gesamtzeit, gültige Ausgaben ohne Retry und doppelte Fragen. Sichtprüfung
+      dokumentiert in `docs/eval-log.md`.
 
 **Abnahme:** drei Themen, je erste Frage < 3 s und komplett < 12 s, kein kaputtes JSON in der Ausgabe, keine fachlich falsche Frage.
 

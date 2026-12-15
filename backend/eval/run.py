@@ -70,6 +70,8 @@ class TopicResult:
     valid: int
     first_attempt_valid: int
     duplicate_pairs: int
+    duplicate_questions: int
+    duplicate_share: float
     max_similarity: float
     first_question_seconds: float | None
     total_seconds: float
@@ -77,7 +79,8 @@ class TopicResult:
 
 
 def _words(text: str) -> set[str]:
-    return set(re.findall(r"[a-zäöüß0-9]+", text.lower()))
+    # Unicode-Wortzeichen: Spanisch „también“ bleibt ein Wort, nicht „tambi“ + „n“.
+    return set(re.findall(r"[^\W_]+", text.lower()))
 
 
 def _similarity(first: str, second: str) -> float:
@@ -87,7 +90,7 @@ def _similarity(first: str, second: str) -> float:
     return len(a & b) / len(a | b)
 
 
-def _duplicates(questions: list[QuestionResult]) -> tuple[int, float]:
+def _duplicates(questions: list[QuestionResult]) -> tuple[int, int, float]:
     """Zählt Paare, die dieselbe Frage stellen — am Prompt oder an der richtigen Antwort.
 
     Wortgleichheit allein reicht nicht: „Welches Dokument … 1789?“ und
@@ -97,8 +100,9 @@ def _duplicates(questions: list[QuestionResult]) -> tuple[int, float]:
     valid = [question for question in questions if question.valid]
     pairs = 0
     maximum = 0.0
+    flagged: set[int] = set()
     for index, first in enumerate(valid):
-        for second in valid[index + 1 :]:
+        for offset, second in enumerate(valid[index + 1 :], start=index + 1):
             prompt_similarity = _similarity(first.prompt or "", second.prompt or "")
             first_answer = (first.options or [""])[first.correct_index or 0]
             second_answer = (second.options or [""])[second.correct_index or 0]
@@ -106,7 +110,8 @@ def _duplicates(questions: list[QuestionResult]) -> tuple[int, float]:
             maximum = max(maximum, prompt_similarity, answer_similarity)
             if prompt_similarity >= 0.5 or answer_similarity >= 0.6:
                 pairs += 1
-    return pairs, round(maximum, 2)
+                flagged.update({index, offset})
+    return pairs, len(flagged), round(maximum, 2)
 
 
 async def _one(
@@ -127,7 +132,9 @@ async def _one(
             explanation=question.explanation,
         )
     except GenerationError as exc:
-        return QuestionResult(ordinal=ordinal, attempts=2, valid=False, error=str(exc))
+        return QuestionResult(
+            ordinal=ordinal, attempts=exc.attempts, valid=False, error=str(exc)
+        )
 
 
 async def run_topic(settings: Settings, base: GameContext, count: int) -> TopicResult:
@@ -142,18 +149,21 @@ async def run_topic(settings: Settings, base: GameContext, count: int) -> TopicR
     )
     total = time.perf_counter() - started
     questions = [first, *rest]
-    duplicate_pairs, max_similarity = _duplicates(questions)
+    duplicate_pairs, duplicate_questions, max_similarity = _duplicates(questions)
+    valid_count = sum(1 for question in questions if question.valid)
 
     return TopicResult(
         topic=context.topic,
         grade_level=context.grade_level,
         content_language=context.content_language,
         requested=count,
-        valid=sum(1 for question in questions if question.valid),
+        valid=valid_count,
         first_attempt_valid=sum(
             1 for question in questions if question.valid and question.attempts == 1
         ),
         duplicate_pairs=duplicate_pairs,
+        duplicate_questions=duplicate_questions,
+        duplicate_share=(duplicate_questions / valid_count) if valid_count else 0.0,
         max_similarity=max_similarity,
         first_question_seconds=first_seconds if first.valid else None,
         total_seconds=total,
@@ -177,8 +187,8 @@ def _print_summary(results: list[TopicResult]) -> None:
         valid = f"{result.valid}/{result.requested}"
         retry = f"{result.first_attempt_valid}/{result.requested}"
         print(
-            f"{result.topic[:30]:32} {first:>9} {result.total_seconds:>8.2f} s "
-            f"{valid:>8} {retry:>9} {result.duplicate_pairs:>8}"
+            f"{result.topic[:30]:32} {first:>9} {result.total_seconds:>8.2f}s "
+            f"{valid:>8} {retry:>9} {result.duplicate_share:>8.0%}"
         )
     print()
 
@@ -218,6 +228,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Eval-Suite für die Spielgenerierung")
     parser.add_argument("--questions", type=int, default=3, help="Fragen pro Thema (Default 3)")
     args = parser.parse_args(argv)
+    if args.questions < 1:
+        parser.error("--questions muss mindestens 1 sein")
 
     settings = get_settings()
     if not settings.fireworks_api_key:

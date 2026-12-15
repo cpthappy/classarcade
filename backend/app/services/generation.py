@@ -36,6 +36,10 @@ SYSTEM_PROMPT = (
 class GenerationError(Exception):
     """Eine Frage konnte nicht gültig erzeugt werden."""
 
+    def __init__(self, message: str, *, attempts: int = 1) -> None:
+        super().__init__(message)
+        self.attempts = attempts
+
 
 @dataclass(frozen=True)
 class GameContext:
@@ -145,7 +149,9 @@ async def generate_question(
             return QuizQuestion(ordinal=ordinal, **generated.model_dump()), attempt
         except (json.JSONDecodeError, ValidationError) as exc:
             if attempt == 2:
-                raise GenerationError(f"Frage {ordinal} blieb ungültig: {exc}") from exc
+                raise GenerationError(
+                    f"Frage {ordinal} blieb ungültig: {exc}", attempts=2
+                ) from exc
             messages = [
                 *messages,
                 {"role": "assistant", "content": content},
@@ -156,7 +162,7 @@ async def generate_question(
                     ),
                 },
             ]
-    raise GenerationError(f"Frage {ordinal} konnte nicht erzeugt werden")
+    raise GenerationError(f"Frage {ordinal} konnte nicht erzeugt werden", attempts=2)
 
 
 class GenerationService:

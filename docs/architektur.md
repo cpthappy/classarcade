@@ -113,9 +113,10 @@ POST /games  {topic, grade_level, question_count, content_language, ui_language}
   wenn sie gegen das Spiel-JSON-Schema besteht. Kaputt → ein Retry mit der Fehlermeldung
   im Prompt → kaputt → Frage fehlt, `status` sagt es, Frontend zeigt einen
   „Frage neu erzeugen"-Button. Kein Spiel bricht.
-- **Eval-Mini-Suite:** drei feste Testthemen, die dieselben Endpunkte aufrufen und die
-  Ergebnisse gegen das Schema prüfen. Läuft lokal vor jedem Push und zeigt, ob ein
-  Modellwechsel die Qualität senkt.
+- **Eval-Mini-Suite:** drei feste Testthemen, die **dieselben Servicefunktionen** wie
+  die App aufrufen (`generate_question`, `call_model`) und die Ausgaben gegen das
+  Schema prüfen. Läuft manuell mit echtem Key (kostet Tokens), nicht in der CI, und
+  zeigt, ob ein Modellwechsel die Qualität senkt.
 
 ### 2.4 Postgres (JSONB)
 
@@ -236,7 +237,8 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
   (play- / joinclassarcade.com). Ein `make deploy` reicht — das Demo-Video braucht
   eine öffentliche URL, also muss Deployieren langweilig sein.
 - **Secrets** (Fireworks-API-Key) nur als Umgebungsvariablen aus `.env`, nie im Repo.
-- **CI (minimal):** Lint + Pydantic-Schema-Tests + die Drei-Themen-Eval-Suite.
+- **CI (minimal):** Lint + Pydantic-Schema-Tests. Die Drei-Themen-Eval-Suite läuft
+  manuell mit echtem Key (kostet Tokens), nicht in der CI.
   Kein e2e-Framework im MVP.
 
 ---
