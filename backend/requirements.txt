@@ -12,3 +12,4 @@ python-docx>=1.1,<2
 trafilatura>=1.9,<3
 youtube-transcript-api>=0.6,<2
 python-multipart>=0.0.9,<1
+defusedxml>=0.7,<1

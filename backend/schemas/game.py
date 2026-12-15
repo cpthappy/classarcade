@@ -19,6 +19,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from schemas.svg import MAX_SVG_CHARS, sanitize_svg
+
 # Bei strukturellen Änderungen am Schema hochzählen; Renderer prüfen die Version.
 SCHEMA_VERSION = 1
 
@@ -58,6 +60,30 @@ class _QuestionFields(_BaseModel):
         description="Ein Satz Begründung; erscheint erst nach der Antwort",
     )
     time_limit_seconds: int = Field(default=20, ge=5, le=120)
+    format: Literal["plain", "markdown"] = Field(
+        default="markdown",
+        description="markdown: **fett**, Listen und Formeln in $...$ / $$...$$",
+    )
+    diagram_svg: str | None = Field(
+        default=None,
+        max_length=MAX_SVG_CHARS,
+        description="Optionales, serverseitig bereinigtes SVG-Diagramm",
+    )
+    alt_text: str | None = Field(
+        default=None,
+        max_length=300,
+        description="Alternativtext; Pflicht, sobald diagram_svg gesetzt ist",
+    )
+
+    @field_validator("diagram_svg")
+    @classmethod
+    def diagram_is_safe_svg(cls, value: str | None) -> str | None:
+        if not value:
+            return None
+        try:
+            return sanitize_svg(value)
+        except ValueError as exc:
+            raise ValueError(f"diagram_svg ist ungültig: {exc}") from exc
 
     @field_validator("options")
     @classmethod
@@ -76,6 +102,12 @@ class _QuestionFields(_BaseModel):
                 f"correct_index {self.correct_index} liegt außerhalb von "
                 f"{len(self.options)} Optionen"
             )
+        return self
+
+    @model_validator(mode="after")
+    def diagram_has_alt_text(self) -> _QuestionFields:
+        if self.diagram_svg and not self.alt_text:
+            raise ValueError("diagram_svg braucht einen alt_text")
         return self
 
 
@@ -101,6 +133,9 @@ class QuizQuestion(_QuestionFields):
             prompt=self.prompt,
             options=list(self.options),
             time_limit_seconds=self.time_limit_seconds,
+            format=self.format,
+            diagram_svg=self.diagram_svg,
+            alt_text=self.alt_text,
         )
 
 
@@ -111,6 +146,9 @@ class PublicQuestion(_BaseModel):
     prompt: str
     options: list[str]
     time_limit_seconds: int
+    format: Literal["plain", "markdown"] = "markdown"
+    diagram_svg: str | None = None
+    alt_text: str | None = None
 
 
 class QuizRaceGame(_BaseModel):

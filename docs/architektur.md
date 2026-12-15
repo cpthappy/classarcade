@@ -198,6 +198,11 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
   bekommt „richtig/falsch" zurück. Damit ist Schummeln per Browser-Konsole unmöglich.
 - **`explanation` ist MVP-Pflicht**, nicht Stretch: ein Satz, der die richtige Antwort
   begründet. Er kostet im Prompt nichts und trägt die Selbstlerner-Erweiterung später.
+- **Reiche Inhalte:** Markdown und LaTeX (`$...$`, `$$...$$`) sind erlaubt, damit
+  Mathe- und Sprachfragen nicht als Fließtext verkommen. Optional kommt ein
+  `diagram_svg` mit `alt_text`; das SVG wird im Backend gegen eine Allowlist geprüft
+  (keine Skripte, keine externen Referenzen) und erst dann ausgeliefert. Bilder als
+  Raster sind bewusst nicht Teil von v1 — der Nexus-Plan bietet kein Bildmodell.
 - Erweiterung = neues `type` plus neue Felder darunter, `schema_version` hochziehen.
   Bestehende Renderer prüfen `type` und bleiben unberührt. Konkrete Vorschläge für
   den zweiten Typ (Zuordnungsspiel, Lückentext) stehen in `spieltypen.md`.

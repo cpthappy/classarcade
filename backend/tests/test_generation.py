@@ -48,6 +48,14 @@ def test_prompt_enthaelt_thema_sprache_und_bezug() -> None:
     assert "Frage 1?" in prompt
 
 
+def test_prompt_enthaelt_markdown_und_diagramm_hinweis() -> None:
+    prompt = build_prompt(CONTEXT, 1)
+
+    assert "Markdown" in prompt
+    assert "$...$" in prompt
+    assert "diagram_svg" in prompt
+
+
 def test_prompt_enthaelt_quelle() -> None:
     context = GameContext(
         topic="Photosynthese",

@@ -37,6 +37,44 @@
       "minimum": 5,
       "title": "Time Limit Seconds",
       "type": "integer"
+    },
+    "format": {
+      "default": "markdown",
+      "description": "markdown: **fett**, Listen und Formeln in $...$ / $$...$$",
+      "enum": [
+        "plain",
+        "markdown"
+      ],
+      "title": "Format",
+      "type": "string"
+    },
+    "diagram_svg": {
+      "anyOf": [
+        {
+          "maxLength": 20000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Optionales, serverseitig bereinigtes SVG-Diagramm",
+      "title": "Diagram Svg"
+    },
+    "alt_text": {
+      "anyOf": [
+        {
+          "maxLength": 300,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Alternativtext; Pflicht, sobald diagram_svg gesetzt ist",
+      "title": "Alt Text"
     }
   },
   "required": [
