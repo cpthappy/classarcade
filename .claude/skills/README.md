@@ -1,7 +1,7 @@
 # Skills für dieses Repo
 
-Drei eigene Skills für die Arbeit am Vertrag und an der Demo. Dazu die vorhandenen
-Skills, die hier wirklich etwas bringen.
+Fünf eigene Skills für die Arbeit am Vertrag, an der Generierung und an der Demo.
+Dazu die vorhandenen Skills, die hier wirklich etwas bringen.
 
 ## Eigene Skills
 
@@ -9,7 +9,13 @@ Skills, die hier wirklich etwas bringen.
 |---|---|
 | [`spiel-schema`](spiel-schema/SKILL.md) | ein Feld im Spiel-JSON ändert sich, ein neuer Spieltyp entsteht |
 | [`api-endpunkt`](api-endpunkt/SKILL.md) | neue Route, neuer Fehlercode, Änderung am HTTP-Vertrag |
+| [`modell-aufruf`](modell-aufruf/SKILL.md) | Generierung in M2: Prompt, `json_schema`, Retry, 502/503 |
+| [`spiel-frontend`](spiel-frontend/SKILL.md) | Spieler-Ansicht in M3: Renderer, `/play`, Punkte, Mobilansicht |
 | [`demo-check`](demo-check/SKILL.md) | vor der Vorführung, beim Deploy-Check, wenn die Demo wackelt |
+
+Die fünf decken den Weg von M0 bis M4 ab: Vertrag → Endpunkt → Generierung → Spiel →
+Vorführung. Was bewusst fehlt: Deploy (gehört zu Infra, siehe `docs/infra.md`) und
+Datenbank-Migrationen (Entscheidung noch offen in `api.md` §9).
 
 ## Vorhandene Skills, die hier passen
 
