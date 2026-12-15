@@ -59,7 +59,7 @@ Vier Bereiche, damit alle drei gleichzeitig bauen können. Wer was übernimmt, i
 **Warum getrennte Container:** Die Aufteilung funktioniert nur, wenn jeder Bereich für sich
 laufen kann. Deshalb ein Container pro Service — Next.js, FastAPI, Postgres — und ein
 festgelegter API-Vertrag dazwischen. Frontend und Backend entwickeln parallel, ohne dass einer
-auf den anderen wartet; das Beispielspiel aus 0.1.0 macht das möglich.
+auf den anderen wartet; das Beispielspiel aus M0 macht das möglich.
 
 ## 3. Meilensteine
 
@@ -71,27 +71,23 @@ auf den anderen wartet; das Beispielspiel aus 0.1.0 macht das möglich.
 aber ohne alles, was nicht zum Kern gehört. Bei uns: Thema rein, gültiges Spiel raus; die Klasse
 kommt per Link rein; die Lehrkraft sieht danach, was saß. Nicht im MVP: Multiplayer, Bilder,
 Login, zweiter Spieltyp, Verlauf über Wochen, Material-Upload. Der Prototyp zeigt nur den Ablauf,
-das MVP tut es wirklich — deshalb steht 1.0.0 dafür.
+das MVP tut es wirklich — deshalb ist M4 die Abnahme.
 
-Die zweite Stelle steigt mit jedem Meilenstein, die dritte bei Korrekturen innerhalb eines
-Meilensteins. Auf 1.0.0 springen wir erst, wenn die Demo steht.
+Für den Buildathon zählen **Meilensteine, keine Versionsnummern**: M0 bis M4, wie in
+`projektplan.md` festgelegt. Versionsnummern (1.1.0, 2.0.0) gibt es erst für das, was danach
+kommt.
 
-| Version | Ziel | Ergebnis | Bereiche |
+| Meilenstein | Ziel | Ergebnis | Bereiche |
 |---|---|---|---|
-| **0.0.0** | Grundgerüst | `docker compose up` startet Next.js, FastAPI und Postgres; Staging antwortet unter einer URL | Infra |
-| **0.1.0** | Der Vertrag | Spiel-JSON steht als Schema mit Validierung, ein Beispielspiel ist fest eingebaut | Generierung, Spiel-Frontend |
-| **0.2.0** | Erzeugung | Thema, Klassenstufe und Sprache rein, gültiges Spiel raus — `POST /games` | Generierung |
-| **0.3.0** | Spielen | Quiz-Renderer, Spielfluss, Punkte, Ende — ein Spiel ist komplett durchspielbar | Spiel-Frontend |
-| **0.4.0** | Teilen | Spiel gespeichert, Link und QR, Beitritt ohne Account — ein zweites Gerät kommt rein | Teilen & Lehrkraft, Spiel-Frontend |
-| **0.5.0** | Auswertung | Ergebnisse pseudonym für 7 Tage, Übersicht mit Schwierigkeit pro Frage | Teilen & Lehrkraft |
-| **0.6.0** | Tempo | Erzeugung Frage für Frage, erste Frage unter 3 Sekunden, Retry und Fallback | Generierung, Spiel-Frontend |
-| **0.7.0** | Demo | Staging stabil, ein vorbereitetes Spiel als Notfall, Ablauf einmal komplett geprobt | alle |
-| **1.0.0** | MVP | Das, was im Video zu sehen ist — abgenommen vom Team | — |
+| **M0** | Verträge | Spiel-JSON v1, API-Vertrag v1, Architektur und Spieltypen — erledigt | Generierung, Spiel-Frontend |
+| **M1** | Skelett | Next.js, FastAPI, Compose, CI und `AGENTS.md` — liegt als PR #2 vor | Infra |
+| **M2** | Generierung | `POST /games`, erste Frage per SSE, Retry, Eval-Suite | Generierung |
+| **M3** | Spielen | Renderer-Registry, `/play`, Antworten, Scoring | Spiel-Frontend |
+| **M4** | Teilen, Auswerten, Demo | QR und Links, Auswertung, Fallback-Spiel, Demo-Video | Teilen & Lehrkraft, alle |
 
-**Warum 0.1.0 vor 0.2.0:** Das Schema ist der Punkt, an dem Frontend und Generierung
-unabhängig voneinander arbeiten können. Mit eingebautem Beispielspiel kann das Frontend bauen,
-während das Backend noch nichts Echtes liefert. Das ist der einzige Meilenstein, der bewusst
-vor der ersten echten Funktion kommt.
+**Warum M0 vor allem anderen:** Schema und API-Vertrag sind der Punkt, an dem Frontend und
+Generierung unabhängig voneinander arbeiten können. Mit eingebautem Beispielspiel kann das
+Frontend bauen, während das Backend noch nichts Echtes liefert.
 
 ### Nach dem MVP
 
@@ -113,14 +109,14 @@ Feature-Erweiterung mehr, sondern ein anderer Betrieb.
 
 | Feature | Was es tut | Meilenstein |
 |---|---|---|
-| Thema → Spiel | Lehrkraft gibt Thema, Klassenstufe und Sprache ein, das Modell erzeugt Inhalt und Spiellogik | 0.2.0 |
-| Vorschau | Die Lehrkraft spielt das Spiel selbst durch und erzeugt einzelne Fragen neu | 0.3.0 |
-| Teilen | Ein Klick erzeugt Link und QR-Code | 0.4.0 |
-| Beitritt | Schüler:in öffnet den Link, gibt einen Namen ein, spielt | 0.4.0 |
-| Auswertung | Die Lehrkraft sieht Teilnahme, Punkte und welche Frage zu schwer war | 0.5.0 |
-| Spieltyp Quiz-Rennen | Multiple Choice mit Punkten und Fortschritt | 0.3.0 |
+| Thema → Spiel | Lehrkraft gibt Thema, Klassenstufe und Sprache ein, das Modell erzeugt Inhalt und Spiellogik | M2 |
+| Vorschau | Die Lehrkraft spielt das Spiel selbst durch und erzeugt einzelne Fragen neu | M3 |
+| Teilen | Ein Klick erzeugt Link und QR-Code | M4 |
+| Beitritt | Schüler:in öffnet den Link, gibt einen Namen ein, spielt | M4 |
+| Auswertung | Die Lehrkraft sieht Teilnahme, Punkte und welche Frage zu schwer war | M4 |
+| Spieltyp Quiz-Rennen | Multiple Choice mit Punkten und Fortschritt | M3 |
 
-**Optional, wenn Zeit bleibt:** Zuordnungsspiel als zweiter Spieltyp (1.1.0).
+**Optional, wenn Zeit bleibt:** Zuordnungsspiel als zweiter Spieltyp (nach M4).
 
 ## 5. Ideen für später
 
