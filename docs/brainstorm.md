@@ -66,7 +66,7 @@ sonst platzt die Demo. Die dritte ist die Erweiterung, die aus dem Tool ein Prod
 | **Docker Compose** | Reproduzierbar, ein Befehl für alle | entschieden |
 | **Kleiner VPS als Staging** | Ohne öffentliche URL funktionieren Link und QR in der Demo nicht | entschieden |
 | **Einzelspieler zuerst** | Echtzeit-Multiplayer ist ein eigenes Projekt | entschieden |
-| API-Vertrag früh festziehen | Voraussetzung für parallele Arbeit in drei Streams | **offen** |
+| **Ein gemeinsames Spiel-JSON** | Hülle mit `type`-Feld, typspezifische Felder darunter — ein Renderer-Einstieg | entschieden |
 
 ## 8. Arbeitsteilung
 
@@ -90,17 +90,35 @@ sonst bauen zwei Streams aneinander vorbei.
 6. **1:15** — Zweites Beispiel in anderer Klassenstufe, zeigt: es ist ein Generator, kein Einzelspiel
 7. **1:30** — Ein Satz zur Technik: offene Modelle, pro Aufgabe das passende
 
-## 10. Offene Fragen
+## 10. Entscheidungen und offene Fragen
 
-- [ ] **Ein Schema oder mehrere?** Ein gemeinsames Spiel-JSON mit `type`-Feld, oder pro Spieltyp ein eigenes?
-- [ ] **Bilder:** ganz weglassen, Emoji/SVG, oder ein Bildmodell über Fireworks?
-- [ ] **Login für Lehrkräfte:** Account, Magic Link, oder im MVP gar keiner (Spiel-Link ist das Token)?
-- [ ] **Ergebnisse:** anonym speichern, wie lange, wer darf sie sehen?
-- [ ] **Latenz-Ziel:** Wie lange darf „Thema rein → Spiel raus" dauern? Streaming der Fragen?
+**Entschieden am 15.12.2026**
+
+- **Spiel-JSON:** ein gemeinsames Schema mit `type`-Feld. Gemeinsame Hülle, typspezifische Felder darunter — ein Renderer-Einstieg, später erweiterbar.
+- **Login:** keins im MVP. Der Spiel-Link ist das Token; die Auswertung hängt an einem zweiten, geheimen Link.
+- **Bilder:** keine. Typografie, Farbe und CSS tragen das Spiel — der schnellste und verlässlichste Weg.
+- **Ergebnisse:** pseudonym, hängen am Spiel, verfallen nach 7 Tagen.
+
+**Noch offen**
+
+- [ ] **Latenz-Ziel:** Wie lange darf „Thema rein → Spiel raus" dauern? Werden Fragen gestreamt?
 - [ ] **Sprache:** Deutsch zuerst, Englisch als zweite Sprache — oder sprachneutral?
 - [ ] **Name/Domains:** Class Arcade, playclassarcade.com, joinclassarcade.com — registriert?
 
-## 11. Risiken
+## 11. Ideen-Parkplatz
+
+Gesammelt, nicht bewertet. Alles hier ist ausdrücklich *nicht* MVP.
+
+- **Live-Modus wie Kahoot** — die Lehrkraft steuert, die Klasse spielt gleichzeitig. Der größte Hebel, aber ein eigenes Projekt.
+- **Differenzierung** — leicht und schwer im selben Spiel, damit eine heterogene Klasse gemeinsam spielt.
+- **Hausaufgaben-Link** — spielbar bis zu einem Datum, ohne dass die Lehrkraft etwas starten muss.
+- **Fach-Vorlagen** — Biologie, Geschichte, Mathe: je eigene Frageformen und Bewertungslogik.
+- **Sprache wählen** — Deutsch zuerst, dann Englisch; für bilinguale Schulen später.
+- **Verlauf über mehrere Wochen** — welche Themen saßen, welche nicht. Macht aus dem Tool ein Werkzeug.
+- **Material hochladen** — Foto aus dem Schulbuch oder ein PDF als Grundlage statt eines Themas in Worten.
+- **Lehrplanbezug** — Thema plus Bundesland plus Klassenstufe, damit die Inhalte passen.
+
+## 12. Risiken
 
 | Risiko | Gegenmaßnahme |
 |---|---|
@@ -110,8 +128,9 @@ sonst bauen zwei Streams aneinander vorbei.
 | Open-Weight-Qualität schwankt | Modellwahl pro Aufgabe, drei Testthemen als kleine Eval-Suite |
 | Drei Streams bauen aneinander vorbei | Spiel-JSON-Schema und API-Vertrag vor dem ersten Feature festziehen |
 
-## 12. Nächste Schritte
+## 13. Nächste Schritte
 
+- [x] Klickbarer Prototyp des Flows (Artifact: „Class Arcade Prototyp")
 - [ ] Dieses Dokument im Team bestätigen (Georg, Sebastian)
 - [ ] Zielbild daraus ableiten — ein Absatz, den alle zitieren können
 - [ ] `AGENTS.md` anlegen: Stack, Konventionen, Definition of Done
