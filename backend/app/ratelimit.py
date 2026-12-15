@@ -49,7 +49,8 @@ class DailyBudget:
         self._used = 0
 
     def allow(self, limit: int) -> tuple[bool, int]:
-        today = date.today()
+        # Gleiche Zeitzone wie der Retry-After: UTC, nicht die lokale des Containers.
+        today = datetime.now(UTC).date()
         if self._day != today:
             self._day, self._used = today, 0
         if self._used >= limit:

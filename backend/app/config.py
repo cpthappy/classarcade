@@ -47,11 +47,6 @@ class Settings(BaseSettings):
     # Verfalls-Job (#15): wie oft abgelaufene Spiele/Antworten gelöscht werden.
     cleanup_interval_seconds: float = 21600.0
 
-    # Verfalls-Job (#15): wie oft abgelaufene Spiele/Antworten gelöscht werden.
-    cleanup_interval_seconds: float = 21600.0
-
-    rate_limit_answers_per_hour: int = 200
-
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
