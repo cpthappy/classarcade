@@ -1,5 +1,8 @@
 """Backend-Benchmark (ohne Modellaufrufe): API-Latenz und SSE-Fanout.
 
+Standard: SQLite in einer temporären Datei. Mit ``BENCH_DATABASE_URL`` läuft
+derselbe Benchmark gegen Postgres (z. B. eine Wegwerf-Datenbank).
+
 Aufruf aus ``backend/``:
 
     python -m bench.run
@@ -15,7 +18,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from fastapi.testclient import TestClient
+import httpx
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -49,65 +52,61 @@ def _payload(ordinal: int) -> dict:
     }
 
 
-def _seed(factory, *, questions: int = 10, players: int = 40, answers_per_player: int = 5):
+async def _seed(factory, *, questions: int = 10, players: int = 40, answers: int = 5):
     game_id = uuid4()
     token = f"token-{game_id}"
     now = datetime.now(UTC)
-
-    async def run() -> None:
-        async with factory() as session:
-            session.add(
-                Game(
-                    id=game_id,
-                    result_token=token,
-                    status="ready",
-                    type="quiz_race",
-                    title="Photosynthese",
-                    topic="Photosynthese",
-                    grade_level="Klasse 7",
-                    content_language="de",
-                    ui_language="de",
-                    question_count=questions,
-                    question_types=["single_choice"],
-                    difficulty="medium",
-                    created_at=now,
-                    expires_at=now + timedelta(days=7),
-                )
+    async with factory() as session:
+        session.add(
+            Game(
+                id=game_id,
+                result_token=token,
+                status="ready",
+                type="quiz_race",
+                title="Photosynthese",
+                topic="Photosynthese",
+                grade_level="Klasse 7",
+                content_language="de",
+                ui_language="de",
+                question_count=questions,
+                question_types=["single_choice"],
+                difficulty="medium",
+                created_at=now,
+                expires_at=now + timedelta(days=7),
             )
-            for ordinal in range(1, questions + 1):
+        )
+        for ordinal in range(1, questions + 1):
+            session.add(
+                GameQuestion(game_id=game_id, ordinal=ordinal, payload=_payload(ordinal))
+            )
+        # Postgres prüft FKs sofort; ohne Flush landen die Answers sonst vor dem Spiel.
+        await session.flush()
+        for _ in range(players):
+            player_id = uuid4()
+            for ordinal in range(1, answers + 1):
                 session.add(
-                    GameQuestion(
-                        game_id=game_id, ordinal=ordinal, payload=_payload(ordinal)
+                    Answer(
+                        game_id=game_id,
+                        player_id=player_id,
+                        player_name="Anna",
+                        item_ref=f"q{ordinal}",
+                        given={"index": 1},
+                        correct=True,
+                        points=1,
                     )
                 )
-            for _ in range(players):
-                player_id = uuid4()
-                for ordinal in range(1, answers_per_player + 1):
-                    session.add(
-                        Answer(
-                            game_id=game_id,
-                            player_id=player_id,
-                            player_name="Anna",
-                            item_ref=f"q{ordinal}",
-                            given={"index": 1},
-                            correct=True,
-                            points=1,
-                        )
-                    )
-            await session.commit()
-
-    asyncio.run(run())
+        await session.commit()
     return game_id, token
 
 
-def _time(label: str, calls: int, fn, select_count: dict) -> tuple[str, float, float, int]:
-    fn()  # warmup
+async def _time(label: str, calls: int, fn, select_count: dict):
+    await fn()  # warmup
     samples: list[float] = []
     selects = 0
     for _ in range(calls):
         select_count["n"] = 0
         started = time.perf_counter()
-        fn()
+        await fn()
         samples.append((time.perf_counter() - started) * 1000)
         selects = select_count["n"]
     return label, statistics.median(samples), max(samples), selects
@@ -147,9 +146,7 @@ async def _sse_fanout(clients: int = 30, questions: int = 5) -> tuple[int, float
                     expires_at=now + timedelta(days=1),
                 )
             )
-            session.add(
-                GameQuestion(game_id=game_id, ordinal=1, payload=_payload(1))
-            )
+            session.add(GameQuestion(game_id=game_id, ordinal=1, payload=_payload(1)))
             await session.commit()
 
         bus = EventBus()
@@ -165,9 +162,7 @@ async def _sse_fanout(clients: int = 30, questions: int = 5) -> tuple[int, float
         async with factory() as session:
             for ordinal in range(2, questions + 1):
                 payload = _payload(ordinal)
-                session.add(
-                    GameQuestion(game_id=game_id, ordinal=ordinal, payload=payload)
-                )
+                session.add(GameQuestion(game_id=game_id, ordinal=ordinal, payload=payload))
                 bus.publish(
                     game_id,
                     {
@@ -195,84 +190,81 @@ async def _sse_fanout(clients: int = 30, questions: int = 5) -> tuple[int, float
         return selects, elapsed
 
 
-def main() -> None:
-    with tempfile.TemporaryDirectory() as directory:
-        db_url = f"sqlite+aiosqlite:///{directory}/bench.db"
-        engine = create_async_engine(db_url)
-        factory = async_sessionmaker(engine, expire_on_commit=False)
+async def _run(db_url: str) -> list[tuple[str, float, float, int]]:
+    engine = create_async_engine(db_url)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    game_id, token = await _seed(factory)
 
-        async def setup() -> None:
-            async with engine.begin() as connection:
-                await connection.run_sync(Base.metadata.create_all)
+    settings = Settings(
+        database_url=db_url,
+        fireworks_api_key="bench",
+        rate_limit_games_per_hour=100_000,
+        rate_limit_regenerate_per_hour=100_000,
+        rate_limit_answers_per_hour=1_000_000,
+        budget_games_per_day=1_000_000,
+    )
 
-        asyncio.run(setup())
-        game_id, token = _seed(factory)
-        settings = Settings(
-            database_url=db_url,
-            fireworks_api_key="bench",
-            rate_limit_games_per_hour=100_000,
-            rate_limit_regenerate_per_hour=100_000,
-            rate_limit_answers_per_hour=1_000_000,
-            budget_games_per_day=1_000_000,
-        )
+    async def override_session():
+        async with factory() as session:
+            yield session
 
-        async def override_session():
-            async with factory() as session:
-                yield session
+    app.dependency_overrides[get_session] = override_session
+    app.dependency_overrides[get_session_factory_dep] = lambda: factory
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_generator] = NoopGenerator
+    app.dependency_overrides[get_rate_limiter] = RateLimiter
+    app.dependency_overrides[get_daily_budget] = DailyBudget
 
-        app.dependency_overrides[get_session] = override_session
-        app.dependency_overrides[get_session_factory_dep] = lambda: factory
-        app.dependency_overrides[get_settings] = lambda: settings
-        app.dependency_overrides[get_generator] = NoopGenerator
-        app.dependency_overrides[get_rate_limiter] = RateLimiter
-        app.dependency_overrides[get_daily_budget] = DailyBudget
+    os.environ["DATABASE_URL"] = db_url
+    get_settings.cache_clear()
 
-        # Lifespan (Cleanup-Task) soll nicht gegen Postgres laufen.
-        os.environ["DATABASE_URL"] = db_url
-        get_settings.cache_clear()
+    select_count = {"n": 0}
 
-        with TestClient(app) as client:
-            select_count = {"n": 0}
+    @event.listens_for(engine.sync_engine, "before_cursor_execute")
+    def count(conn, cursor, statement, params, context, executemany) -> None:
+        if statement.lstrip().upper().startswith("SELECT"):
+            select_count["n"] += 1
 
-            @event.listens_for(engine.sync_engine, "before_cursor_execute")
-            def count(conn, cursor, statement, params, context, executemany) -> None:
-                if statement.lstrip().upper().startswith("SELECT"):
-                    select_count["n"] += 1
+    auth = {"Authorization": f"Bearer {token}"}
+    answer_body = {
+        "game_id": str(game_id),
+        "player_id": str(uuid4()),
+        "player_name": "Ben",
+        "item_ref": "q1",
+        "given": {"index": 1},
+    }
 
-            auth = {"Authorization": f"Bearer {token}"}
-            answer_body = {
-                "game_id": str(game_id),
-                "player_id": str(uuid4()),
-                "player_name": "Ben",
-                "item_ref": "q1",
-                "given": {"index": 1},
-            }
+    transport = httpx.ASGITransport(app=app)
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=transport, base_url="http://bench") as client:
             rows = [
-                _time(
+                await _time(
                     "GET /play (10 Fragen)",
                     200,
                     lambda: client.get(f"/games/{game_id}/play"),
                     select_count,
                 ),
-                _time(
+                await _time(
                     "GET /games/{id} voll (10 Fragen)",
                     200,
                     lambda: client.get(f"/games/{game_id}", headers=auth),
                     select_count,
                 ),
-                _time(
+                await _time(
                     "GET /results (40 Spieler)",
                     100,
                     lambda: client.get(f"/results/{token}"),
                     select_count,
                 ),
-                _time(
+                await _time(
                     "POST /answers (neu)",
                     200,
                     lambda: client.post("/answers", json=answer_body),
                     select_count,
                 ),
-                _time(
+                await _time(
                     "POST /games (ohne Generierung)",
                     50,
                     lambda: client.post(
@@ -288,15 +280,28 @@ def main() -> None:
                     select_count,
                 ),
             ]
-            print(f"{'Benchmark':36} {'Median':>10} {'Max':>10} {'SELECTs':>8}")
-            print("-" * 70)
-            for label, median, maximum, selects in rows:
-                print(
-                    f"{label:36} {median:8.1f} ms {maximum:8.1f} ms {selects:>8}"
-                )
 
-        app.dependency_overrides.clear()
-        asyncio.run(engine.dispose())
+    app.dependency_overrides.clear()
+    await engine.dispose()
+    return rows
+
+
+def main() -> None:
+    tmp_dir: tempfile.TemporaryDirectory | None = None
+    db_url = os.environ.get("BENCH_DATABASE_URL")
+    if not db_url:
+        tmp_dir = tempfile.TemporaryDirectory()
+        db_url = f"sqlite+aiosqlite:///{tmp_dir.name}/bench.db"
+
+    rows = asyncio.run(_run(db_url))
+    print(f"Benchmark gegen: {'Postgres' if db_url.startswith('postgres') else 'SQLite'}")
+    print(f"{'Benchmark':36} {'Median':>10} {'Max':>10} {'SELECTs':>8}")
+    print("-" * 70)
+    for label, median, maximum, selects in rows:
+        print(f"{label:36} {median:8.1f} ms {maximum:8.1f} ms {selects:>8}")
+
+    if tmp_dir is not None:
+        tmp_dir.cleanup()
 
     selects, elapsed = asyncio.run(_sse_fanout())
     print(

@@ -6,17 +6,30 @@ hier geht es um API, Datenbank und SSE.
 
 ## Gemessen
 
-| Benchmark | Median | Max | SELECTs |
+Auf dem Host läuft **Postgres 16** (Compose-Service `db`, Backend über
+`postgresql+asyncpg://…`). SQLite gibt es nur in Tests und als Benchmark-Default.
+Der Benchmark läuft wahlweise gegen beides:
+
+```sh
+python -m bench.run                                                        # SQLite
+BENCH_DATABASE_URL=postgresql+asyncpg://user@host:5432/bench python -m bench.run
+```
+
+| Benchmark | Median (SQLite) | Median (Postgres 16) | SELECTs |
 |---|---|---|---|
-| `GET /play` (10 Fragen) | 2,1 ms | 3,1 ms | **1** |
-| `GET /games/{id}` voll (10 Fragen) | 2,7 ms | 9,1 ms | **1** |
-| `GET /results` (40 Spieler × 5 Antworten) | 6,0 ms | 44,7 ms | **2** |
-| `POST /answers` (neu) | 2,5 ms | 3,3 ms | **2** |
-| `POST /games` (ohne Generierung) | 3,2 ms | 5,6 ms | 0 |
+| `GET /play` (10 Fragen) | 1,3 ms | **1,4 ms** | **1** |
+| `GET /games/{id}` voll (10 Fragen) | 1,7 ms | **1,8 ms** | **1** |
+| `GET /results` (40 Spieler × 5 Antworten) | 4,9 ms | **4,4 ms** | **2** |
+| `POST /answers` (neu) | 1,8 ms | **1,8 ms** | **2** |
+| `POST /games` (ohne Generierung) | 2,1 ms | **1,9 ms** | 0 |
 | **SSE-Fanout 30 Clients, 5 Fragen** | **31 SELECTs, ~6 ms Zustellung** | — | — |
 
-SQLite-Zeiten unterschätzen Postgres-Roundtrips — die Query-Zahlen sind der
-übertragbare Gewinn.
+(ASGI in-process, gleiche Maschine; Postgres-Netzwerk ist Loopback. Die
+SELECT-Zahlen sind der übertragbare Gewinn, nicht die Millisekunden.)
+
+Hinweis: Der Postgres-Lauf hat einen reinen Seed-Fehler im Benchmark offengelegt
+(Answers vor dem Spiel eingefügt — SQLite prüft FKs nicht, Postgres sofort).
+Die App-Flows committen in der richtigen Reihenfolge; der Seed flusht jetzt.
 
 ## Runde 1 — SSE und Speicher
 
