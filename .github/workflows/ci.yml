@@ -68,6 +68,8 @@ jobs:
   compose:
     name: Compose — Konfiguration
     runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ci-only-not-a-secret
     steps:
       - uses: actions/checkout@v4
       - name: Compose validieren

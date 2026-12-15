@@ -7,7 +7,11 @@ const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8000";
 
 async function apiStatus(): Promise<{ ok: boolean; text: string }> {
   try {
-    const response = await fetch(`${backendUrl}/health/live`, { cache: "no-store" });
+    const response = await fetch(`${backendUrl}/health/live`, {
+      cache: "no-store",
+      // Ein hängendes Backend darf die Startseite nicht mitnehmen.
+      signal: AbortSignal.timeout(2500),
+    });
     if (!response.ok) {
       return { ok: false, text: `API antwortet mit HTTP ${response.status}` };
     }

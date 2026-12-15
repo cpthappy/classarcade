@@ -14,7 +14,7 @@ sonst funktionieren Link und QR-Code in der Demo nicht.
 ```sh
 git clone https://github.com/cpthappy/classarcade.git
 cd classarcade
-cp .env.example .env
+make env               # legt .env mit zufälligem DB-Passwort an
 # .env bearbeiten: FIREWORKS_API_KEY setzen
 docker compose --profile staging up -d --build
 ```

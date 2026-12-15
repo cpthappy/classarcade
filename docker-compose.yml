@@ -2,13 +2,18 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: classarcade
-      POSTGRES_PASSWORD: classarcade
-      POSTGRES_DB: classarcade
+      POSTGRES_USER: ${POSTGRES_USER:-classarcade}
+      # Pflichtwert aus .env — kein Standardpasswort im Repo.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-classarcade}
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U classarcade -d classarcade"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-classarcade} -d ${POSTGRES_DB:-classarcade}",
+        ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -17,7 +22,7 @@ services:
   backend:
     build: ./backend
     environment:
-      DATABASE_URL: postgresql+asyncpg://classarcade:classarcade@db:5432/classarcade
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-classarcade}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt in .env}@db:5432/${POSTGRES_DB:-classarcade}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       FIREWORKS_API_KEY: ${FIREWORKS_API_KEY:-}
       FIREWORKS_BASE_URL: ${FIREWORKS_BASE_URL:-https://api.fireworks.ai/inference/v1}
@@ -25,7 +30,8 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "8000:8000"
+      # Nur Loopback: von außen kommt alles über Caddy, nie direkt auf Uvicorn.
+      - "127.0.0.1:8000:8000"
     healthcheck:
       test:
         [
@@ -45,7 +51,8 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "3000:3000"
+      # Nur Loopback: TLS endet in Caddy, nicht in Next.js.
+      - "127.0.0.1:3000:3000"
     restart: unless-stopped
 
   # Nur fürs Staging: docker compose --profile staging up -d

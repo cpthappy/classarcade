@@ -12,9 +12,11 @@ ein spielbares Browser-Spiel, die Klasse kommt per Link oder QR-Code hinein.
 ## Lokal starten
 
 ```sh
-cp .env.example .env   # FIREWORKS_API_KEY eintragen, sobald M2 ihn braucht
+make env               # .env mit zufälligem DB-Passwort anlegen
 make up                # db + backend + frontend
 ```
+
+`FIREWORKS_API_KEY` in `.env` eintragen, sobald M2 ihn braucht.
 
 Danach: Frontend auf <http://localhost:3000>, API auf <http://localhost:8000>.
 Health: `/health/live` (Prozess) und `/health/ready` (Datenbank).
