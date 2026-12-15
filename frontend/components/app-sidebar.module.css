@@ -127,48 +127,61 @@
   padding: 6px;
 }
 
-/* Unter 860 px wird aus der Leiste eine Kopfleiste, Einklappen entfaellt. */
+/* Unter 860 px wird aus der Leiste eine Schublade. */
 @media (max-width: 860px) {
   .sidebar,
   .collapsed {
-    position: static;
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    width: min(300px, 86vw);
     flex-basis: auto;
-    width: 100%;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
     gap: var(--s-3);
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
+    padding: var(--s-4);
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+    border-radius: 0;
+    overflow-y: auto;
+    transform: translateX(-102%);
+    transition: transform 180ms ease;
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
   }
 
   .nav {
-    width: 100%;
-    flex-direction: row;
+    width: auto;
+    flex-direction: column;
     flex-wrap: nowrap;
-    gap: 2px;
-    overflow-x: auto;
-    padding-top: var(--s-2);
-    border-top: 1px solid var(--line);
+    gap: 4px;
+    padding-top: 0;
+    border-top: 0;
   }
 
-  .groupLabel,
-  .itemDescription,
-  .badge {
-    display: none;
+  .collapsed .groupLabel {
+    display: block;
   }
 
   .collapsed .itemText {
     display: grid;
   }
 
-  .item {
-    flex: none;
-    gap: var(--s-2);
-    padding: 0 var(--s-3);
+  .collapsed .badge {
+    display: inline;
+  }
+
+  .collapsed .nav {
+    width: auto;
   }
 
   .collapsed .item {
-    padding: 0 var(--s-3);
+    justify-content: flex-start;
+    padding: 8px var(--s-3);
   }
 }

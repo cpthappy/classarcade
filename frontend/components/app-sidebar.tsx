@@ -24,15 +24,18 @@ const MODE_ICONS: Record<ModeId, typeof IconQuiz> = {
 
 type AppSidebarProps = {
   collapsed: boolean;
+  mobileOpen: boolean;
 };
 
-export function AppSidebar({ collapsed }: AppSidebarProps) {
+export function AppSidebar({ collapsed, mobileOpen }: AppSidebarProps) {
   const pathname = usePathname();
 
   return (
     <aside
       id="app-sidebar"
-      className={`${styles.sidebar} ${collapsed ? styles.collapsed : ""}`}
+      className={`${styles.sidebar} ${collapsed ? styles.collapsed : ""} ${
+        mobileOpen ? styles.open : ""
+      }`}
     >
       <nav className={styles.nav} aria-label="Hauptnavigation">
         <span className={styles.groupLabel}>Bereich</span>

@@ -37,7 +37,6 @@
 
 .body {
   position: relative;
-  z-index: 1;
   display: flex;
   align-items: stretch;
   min-height: calc(100vh - 96px);
@@ -71,6 +70,16 @@
     opacity: 1;
     transform: none;
   }
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  padding: 0;
+  border: 0;
+  background: color-mix(in srgb, #000 45%, transparent);
+  cursor: pointer;
 }
 
 @media (max-width: 860px) {

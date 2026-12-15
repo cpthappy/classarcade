@@ -6,20 +6,20 @@ import { ThemeToggle } from "./theme-toggle";
 import styles from "./app-topbar.module.css";
 
 type AppTopbarProps = {
-  collapsed: boolean;
+  expanded: boolean;
   onToggle: () => void;
 };
 
-export function AppTopbar({ collapsed, onToggle }: AppTopbarProps) {
+export function AppTopbar({ expanded, onToggle }: AppTopbarProps) {
   return (
     <header className={styles.bar}>
       <button
         type="button"
         className={styles.menu}
         onClick={onToggle}
-        aria-expanded={!collapsed}
+        aria-expanded={expanded}
         aria-controls="app-sidebar"
-        aria-label={collapsed ? "Leiste ausklappen" : "Leiste einklappen"}
+        aria-label={expanded ? "Navigation schließen" : "Navigation öffnen"}
       >
         <IconMenu />
       </button>

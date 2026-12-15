@@ -121,7 +121,7 @@ beide Ansichten.
 - **Hauptaktion:** `--primary`, Text `--primary-ink`, Radius `--r-sm`. Eine pro Bildschirm.
 - **Nebenaktion:** transparent, 1 px `--line`.
 - **Chip:** Pille, `--surface`, 1 px `--line`. Gewählt: `--primary-soft`, Rahmen `--primary`, Text `--primary`.
-- **Klassenstufe:** Segment Control als Radiogruppe in einer Reihe, Trefferfläche 44 px. Gewählt: Fläche `--primary`, Text `--primary-ink`. Auf schmalen Breiten waagerecht scrollbar, nicht zufällig umbrechend.
+- **Klassenstufe:** Kacheln als Radiogruppe, neun in einer Reihe, auf dem Handy drei mal drei. Trefferfläche mindestens 44 px. Gewählt: Fläche `--primary`, Text `--primary-ink`.
 - **Symbol:** eigene Linienzeichnung, 20 px, `currentColor`. Kein Iconpaket.
 - **Materialien:** gestrichelte Fläche in `--surface-2`, Dateien auswählen, Liste der Namen, ehrlicher Hinweis auf den fehlenden Upload.
 - **Teilen:** Linkfeld mit Kopierknopf, QR Platzhalter mit Beschriftung.
@@ -154,8 +154,8 @@ beide Ansichten.
 Die Lehrkraftansicht ist ein zusammenhängender Rahmen. Oben die Kopfleiste mit
 Menü, Marke und Darstellung, darunter links die Leiste mit Bereich und Bibliothek,
 getrennt nur durch Linien. Die Leiste lässt sich auf Symbole einklappen und hält die
-Wahl in `localStorage`. Rechts die Arbeitsfläche. Unter `860px` wird aus der Leiste
-eine Kopfleiste.
+Wahl in `localStorage`. Rechts die Arbeitsfläche. Unter `860px` öffnet der
+Menüknopf die Leiste als Schublade über dem Inhalt.
 
 Trefferflächen mindestens 44 px. Kein waagerechtes Scrollen. Lehrkraft zuerst am
 Desktop, Spieleransicht zuerst am Handy.
