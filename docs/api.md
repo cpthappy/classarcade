@@ -265,6 +265,11 @@ SSE-Event kommt — ein Format, zwei Transportwege.
   `game.v1.public.json`. Es gibt kein Zwischenformat.
 - `questions` darf während `generating` Lücken haben; die Ordinalzahlen sagen,
   welche Fragen fehlen. Das Frontend zeigt dafür Platzhalter.
+- **Reiche Inhalte:** `prompt`, `options` und `explanation` dürfen Markdown enthalten;
+  Formeln stehen in `$...$` (inline) oder `$$...$$` (Block) und werden im Renderer
+  mit KaTeX/MathJax gesetzt. Optional liefert `diagram_svg` ein **serverseitig
+  bereinigtes** SVG (Allowlist, keine Skripte oder externen Referenzen) mit
+  Pflicht-`alt_text`. `format` ist `markdown` (Default) oder `plain`.
 - 404 `game_not_found`, 410 `game_expired`.
 
 ---

@@ -46,6 +46,12 @@ TOPICS = [
         content_language="es",
         question_count=0,
     ),
+    GameContext(
+        topic="Lineare Gleichungen",
+        grade_level="Klasse 8",
+        content_language="de",
+        question_count=0,
+    ),
 ]
 
 
@@ -59,6 +65,8 @@ class QuestionResult:
     correct_index: int | None = None
     explanation: str | None = None
     error: str | None = None
+    has_math: bool = False
+    has_diagram: bool = False
 
 
 @dataclass
@@ -72,6 +80,8 @@ class TopicResult:
     duplicate_pairs: int
     duplicate_questions: int
     duplicate_share: float
+    math_questions: int
+    diagram_questions: int
     max_similarity: float
     first_question_seconds: float | None
     total_seconds: float
@@ -125,6 +135,7 @@ async def _one(
 ) -> QuestionResult:
     try:
         question, attempts = await generate_question(settings, context, ordinal, reference)
+        text = " ".join([question.prompt, *question.options, question.explanation])
         return QuestionResult(
             ordinal=ordinal,
             attempts=attempts,
@@ -133,6 +144,8 @@ async def _one(
             options=question.options,
             correct_index=question.correct_index,
             explanation=question.explanation,
+            has_math="$" in text,
+            has_diagram=bool(question.diagram_svg),
         )
     except GenerationError as exc:
         return QuestionResult(
@@ -167,6 +180,8 @@ async def run_topic(settings: Settings, base: GameContext, count: int) -> TopicR
         duplicate_pairs=duplicate_pairs,
         duplicate_questions=duplicate_questions,
         duplicate_share=(duplicate_questions / valid_count) if valid_count else 0.0,
+        math_questions=sum(1 for question in questions if question.has_math),
+        diagram_questions=sum(1 for question in questions if question.has_diagram),
         max_similarity=max_similarity,
         first_question_seconds=first_seconds if first.valid else None,
         total_seconds=total,
@@ -204,6 +219,10 @@ def _print_questions(results: list[TopicResult]) -> None:
                 print(f"  {question.ordinal}. UNGÜLTIG: {question.error}")
                 continue
             marker = " (Retry)" if question.attempts > 1 else ""
+            if question.has_math:
+                marker += " [Mathe]"
+            if question.has_diagram:
+                marker += " [Diagramm]"
             print(f"  {question.ordinal}. {question.prompt}{marker}")
             for index, option in enumerate(question.options or []):
                 correct = " *" if index == question.correct_index else ""

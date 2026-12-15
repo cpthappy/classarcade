@@ -29,7 +29,9 @@ logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = (
     "Du erstellst Quizfragen für eine Schulklasse. Antworte ausschließlich mit JSON "
-    "nach dem vorgegebenen Schema, ohne Text davor oder danach."
+    "nach dem vorgegebenen Schema, ohne Text davor oder danach. "
+    "Nutze Markdown für Hervorhebungen und Aufzählungen; Formeln stehen in $...$ "
+    "(inline) oder $$...$$ (Block)."
 )
 
 
@@ -77,6 +79,10 @@ def build_prompt(
         f"Erzeuge Frage {ordinal} von {context.question_count}.",
         "Vier Antwortmöglichkeiten, genau eine richtig, eine kurze Begründung.",
         "Die Optionen müssen eindeutig sein und sich klar unterscheiden.",
+        "Format: Markdown. Formeln in $...$ (inline) oder $$...$$ (Block).",
+        "Wenn ein einfaches Diagramm die Frage klarer macht, setze diagram_svg "
+        "(reines SVG ohne Skripte und ohne externe Bilder) und einen alt_text. "
+        "Sonst diagram_svg weglassen.",
     ]
     if context.source_text:
         lines.extend(

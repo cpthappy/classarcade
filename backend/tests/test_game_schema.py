@@ -87,6 +87,44 @@ def test_zusatzfelder_werden_abgelehnt() -> None:
         QuizRaceGame.model_validate(data)
 
 
+def test_diagramm_braucht_alt_text() -> None:
+    data = payload()
+    data["questions"][0]["diagram_svg"] = (
+        '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>'
+    )
+
+    with pytest.raises(ValidationError, match="alt_text"):
+        QuizRaceGame.model_validate(data)
+
+
+def test_diagramm_wird_bereinigt_und_ausgeliefert() -> None:
+    data = payload()
+    data["questions"][0]["diagram_svg"] = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+        '<rect width="10" height="10" onload="alert(1)"/></svg>'
+    )
+    data["questions"][0]["alt_text"] = "Ein Quadrat"
+
+    game = QuizRaceGame.model_validate(data)
+    public = game.to_public().model_dump(mode="json")
+
+    assert game.questions[0].format == "markdown"
+    assert "onload" not in (game.questions[0].diagram_svg or "")
+    assert public["questions"][0]["diagram_svg"]
+    assert public["questions"][0]["alt_text"] == "Ein Quadrat"
+
+
+def test_unsicheres_diagramm_wird_abgelehnt() -> None:
+    data = payload()
+    data["questions"][0]["diagram_svg"] = (
+        '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+    )
+    data["questions"][0]["alt_text"] = "Böses Diagramm"
+
+    with pytest.raises(ValidationError, match="diagram_svg"):
+        QuizRaceGame.model_validate(data)
+
+
 def test_spieler_sicht_enthaelt_keine_loesungen() -> None:
     game = QuizRaceGame.model_validate(payload())
     public = game.to_public()
