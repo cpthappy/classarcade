@@ -4,12 +4,6 @@
       "additionalProperties": false,
       "description": "Eine Frage im Quiz-Rennen.",
       "properties": {
-        "ordinal": {
-          "description": "Position im Spiel, beginnend bei 1",
-          "minimum": 1,
-          "title": "Ordinal",
-          "type": "integer"
-        },
         "prompt": {
           "maxLength": 500,
           "minLength": 1,
@@ -45,14 +39,20 @@
           "minimum": 5,
           "title": "Time Limit Seconds",
           "type": "integer"
+        },
+        "ordinal": {
+          "description": "Position im Spiel, beginnend bei 1",
+          "minimum": 1,
+          "title": "Ordinal",
+          "type": "integer"
         }
       },
       "required": [
-        "ordinal",
         "prompt",
         "options",
         "correct_index",
-        "explanation"
+        "explanation",
+        "ordinal"
       ],
       "title": "QuizQuestion",
       "type": "object"

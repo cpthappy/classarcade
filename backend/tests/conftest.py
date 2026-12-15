@@ -1,0 +1,195 @@
+"""Test-Setup: SQLite statt Postgres, Fake-Generator statt Fireworks."""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from datetime import UTC
+from typing import Any
+from uuid import UUID, uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from app.config import Settings, get_settings
+from app.db import get_session, get_session_factory_dep
+from app.deps import get_generator
+from app.main import app
+from app.models import Base, Game, GameQuestion
+
+QUESTION_PAYLOAD: dict[str, Any] = {
+    "prompt": "Welcher Teil der Pflanze fängt Licht ein?",
+    "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
+    "correct_index": 2,
+    "explanation": "Das Blatt enthält Chloroplasten.",
+    "time_limit_seconds": 20,
+}
+
+
+def question_payload(ordinal: int, correct_index: int = 2) -> dict[str, Any]:
+    return {
+        **QUESTION_PAYLOAD,
+        "ordinal": ordinal,
+        "prompt": f"Frage {ordinal}: Welcher Teil der Pflanze fängt Licht ein?",
+        "correct_index": correct_index,
+        "explanation": f"Erklärung zu Frage {ordinal}.",
+    }
+
+
+class FakeGenerator:
+    """Füllt Fragen sofort, ohne Modellaufruf. Zeichnet Aufrufe auf."""
+
+    def __init__(self, factory: async_sessionmaker[AsyncSession]) -> None:
+        self._factory = factory
+        self.started: list[UUID] = []
+        self.regenerated: list[tuple[UUID, int]] = []
+        self.fail_ordinals: set[int] = set()
+
+    def start(self, game_id: UUID) -> None:
+        self.started.append(game_id)
+        asyncio.create_task(self._fill(game_id))
+
+    def regenerate(self, game_id: UUID, ordinal: int) -> bool:
+        self.regenerated.append((game_id, ordinal))
+        asyncio.create_task(self._fill_one(game_id, ordinal))
+        return True
+
+    async def _fill(self, game_id: UUID) -> None:
+        async with self._factory() as session:
+            game = await session.get(Game, game_id)
+            if game is None:
+                return
+            for ordinal in range(1, game.question_count + 1):
+                if ordinal in self.fail_ordinals:
+                    continue
+                session.add(
+                    GameQuestion(
+                        game_id=game_id,
+                        ordinal=ordinal,
+                        payload=question_payload(ordinal),
+                    )
+                )
+            if len(self.fail_ordinals) == 0:
+                game.status = "ready"
+            elif len(self.fail_ordinals) < game.question_count:
+                game.status = "partial"
+            else:
+                game.status = "failed"
+            await session.commit()
+
+    async def _fill_one(self, game_id: UUID, ordinal: int) -> None:
+        async with self._factory() as session:
+            row = await session.get(GameQuestion, (game_id, ordinal))
+            payload = question_payload(ordinal)
+            if row is None:
+                session.add(GameQuestion(game_id=game_id, ordinal=ordinal, payload=payload))
+            else:
+                row.payload = payload
+            game = await session.get(Game, game_id)
+            if game is not None:
+                game.status = "ready"
+            await session.commit()
+
+
+@dataclass
+class TestApp:
+    client: TestClient
+    factory: async_sessionmaker[AsyncSession]
+    fake: FakeGenerator
+    settings: Settings
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    def wait_status(self, game_id: UUID, expected: str = "ready", timeout: float = 3.0) -> dict:
+        deadline = time.monotonic() + timeout
+        body: dict = {}
+        while time.monotonic() < deadline:
+            response = self.client.get(f"/games/{game_id}/play")
+            body = response.json()
+            if body.get("status") == expected:
+                return body
+            time.sleep(0.02)
+        raise AssertionError(f"Status blieb {body.get('status')}, erwartet {expected}")
+
+    def create_game_row(
+        self,
+        *,
+        status: str = "ready",
+        expires_days: float = 7,
+        count: int = 2,
+        with_questions: bool = True,
+    ) -> tuple[UUID, str]:
+        from datetime import datetime, timedelta
+
+        game_id = uuid4()
+        token = f"token-{game_id}"
+        now = datetime.now(UTC)
+
+        async def insert() -> None:
+            async with self.factory() as session:
+                session.add(
+                    Game(
+                        id=game_id,
+                        result_token=token,
+                        status=status,
+                        type="quiz_race",
+                        title="Photosynthese",
+                        topic="Photosynthese",
+                        grade_level="Klasse 7",
+                        content_language="de",
+                        ui_language="de",
+                        question_count=count,
+                        created_at=now,
+                        expires_at=now + timedelta(days=expires_days),
+                    )
+                )
+                if with_questions:
+                    for ordinal in range(1, count + 1):
+                        session.add(
+                            GameQuestion(
+                                game_id=game_id,
+                                ordinal=ordinal,
+                                payload=question_payload(ordinal),
+                            )
+                        )
+                await session.commit()
+
+        asyncio.run(insert())
+        return game_id, token
+
+
+@pytest.fixture()
+def test_app(tmp_path) -> Iterator[TestApp]:
+    db_url = f"sqlite+aiosqlite:///{tmp_path}/test.db"
+    engine = create_async_engine(db_url)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def setup() -> None:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+    asyncio.run(setup())
+
+    settings = Settings(
+        database_url=db_url,
+        fireworks_api_key="test-key",
+        cors_origins="http://localhost:3000",
+    )
+    fake = FakeGenerator(factory)
+
+    async def override_session() -> Iterator[AsyncSession]:
+        async with factory() as session:
+            yield session
+
+    app.dependency_overrides[get_session] = override_session
+    app.dependency_overrides[get_session_factory_dep] = lambda: factory
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_generator] = lambda: fake
+
+    with TestClient(app) as client:
+        yield TestApp(client=client, factory=factory, fake=fake, settings=settings)
+
+    app.dependency_overrides.clear()
+    asyncio.run(engine.dispose())

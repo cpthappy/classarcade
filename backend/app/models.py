@@ -1,0 +1,85 @@
+"""SQLAlchemy-Modelle. Form siehe ``docs/architektur.md`` §2.4 und ``docs/api.md`` §8."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from uuid import UUID, uuid4
+
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    Uuid,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.types import JSON
+
+# JSONB in Postgres, JSON in SQLite (Tests). Eine Spalte, zwei Dialekte.
+JSONType = JSON().with_variant(JSONB(), "postgresql")
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Game(Base):
+    __tablename__ = "games"
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    result_token: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    type: Mapped[str] = mapped_column(String(20), nullable=False, default="quiz_race")
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    topic: Mapped[str] = mapped_column(String(200), nullable=False)
+    grade_level: Mapped[str] = mapped_column(String(50), nullable=False)
+    content_language: Mapped[str] = mapped_column(String(10), nullable=False)
+    ui_language: Mapped[str] = mapped_column(String(10), nullable=False)
+    question_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    questions: Mapped[list[GameQuestion]] = relationship(
+        back_populates="game",
+        cascade="all, delete-orphan",
+        order_by="GameQuestion.ordinal",
+    )
+
+
+class GameQuestion(Base):
+    __tablename__ = "games_questions"
+
+    game_id: Mapped[UUID] = mapped_column(
+        ForeignKey("games.id", ondelete="CASCADE"), primary_key=True
+    )
+    ordinal: Mapped[int] = mapped_column(Integer, primary_key=True)
+    payload: Mapped[dict] = mapped_column(JSONType, nullable=False)
+
+    game: Mapped[Game] = relationship(back_populates="questions")
+
+
+class Answer(Base):
+    __tablename__ = "answers"
+    __table_args__ = (
+        UniqueConstraint("game_id", "player_id", "item_ref", name="uq_answers_item"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    game_id: Mapped[UUID] = mapped_column(
+        ForeignKey("games.id", ondelete="CASCADE"), nullable=False
+    )
+    player_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    player_name: Mapped[str] = mapped_column(String(40), nullable=False)
+    item_ref: Mapped[str] = mapped_column(String(20), nullable=False)
+    given: Mapped[dict] = mapped_column(JSONType, nullable=False)
+    correct: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    points: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

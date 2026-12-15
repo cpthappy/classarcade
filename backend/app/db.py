@@ -45,6 +45,11 @@ async def get_session() -> AsyncIterator[AsyncSession]:
         yield session
 
 
+def get_session_factory_dep() -> async_sessionmaker[AsyncSession]:
+    """Für Streams, die ihre Sessions selbst öffnen (SSE)."""
+    return get_session_factory()
+
+
 async def check_db() -> bool:
     """Für /health/ready: eine billige Abfrage, keine Tabellenannahme."""
     try:

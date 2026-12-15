@@ -39,10 +39,9 @@ class _BaseModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
-class QuizQuestion(_BaseModel):
-    """Eine Frage im Quiz-Rennen."""
+class _QuestionFields(_BaseModel):
+    """Felder, die eine Frage unabhängig von ihrer Position beschreiben."""
 
-    ordinal: int = Field(ge=1, description="Position im Spiel, beginnend bei 1")
     prompt: str = Field(min_length=1, max_length=500)
     options: list[str] = Field(
         min_length=2,
@@ -71,13 +70,27 @@ class QuizQuestion(_BaseModel):
         return cleaned
 
     @model_validator(mode="after")
-    def correct_index_in_range(self) -> QuizQuestion:
+    def correct_index_in_range(self) -> _QuestionFields:
         if self.correct_index >= len(self.options):
             raise ValueError(
                 f"correct_index {self.correct_index} liegt außerhalb von "
                 f"{len(self.options)} Optionen"
             )
         return self
+
+
+class GeneratedQuestion(_QuestionFields):
+    """Was das Modell pro Aufruf liefert — ohne ``ordinal``, das setzt der Aufrufer.
+
+    Das ist das Schema für ``response_format`` in der Generierung. Es ist bewusst
+    nicht das Spiel-Schema: Titel, Sprachen und Position gehören zur Hülle.
+    """
+
+
+class QuizQuestion(_QuestionFields):
+    """Eine Frage im Quiz-Rennen."""
+
+    ordinal: int = Field(ge=1, description="Position im Spiel, beginnend bei 1")
 
     def is_correct(self, given_index: int) -> bool:
         return given_index == self.correct_index
