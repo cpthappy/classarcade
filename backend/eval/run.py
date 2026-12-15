@@ -108,7 +108,10 @@ def _duplicates(questions: list[QuestionResult]) -> tuple[int, int, float]:
             second_answer = (second.options or [""])[second.correct_index or 0]
             answer_similarity = _similarity(first_answer, second_answer)
             maximum = max(maximum, prompt_similarity, answer_similarity)
-            if prompt_similarity >= 0.5 or answer_similarity >= 0.6:
+            # Gleiche richtige Antwort ist das verlässliche Signal (unsere echten
+            # Duplikate lagen dort bei 1,0). Promptähnlichkeit nur bei fast
+            # identischem Wortlaut, sonst schlagen Synonymfragen fälschlich an.
+            if prompt_similarity >= 0.85 or answer_similarity >= 0.6:
                 pairs += 1
                 flagged.update({index, offset})
     return pairs, len(flagged), round(maximum, 2)
