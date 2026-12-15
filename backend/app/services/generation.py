@@ -53,6 +53,17 @@ class GameContext:
     question_count: int
     source_text: str | None = None
     question_types: tuple[str, ...] = ("single_choice",)
+    difficulty: str = "medium"
+
+
+DIFFICULTY_HINTS = {
+    "easy": "einfach: Grundlagen abfragen, klare Distraktoren",
+    "medium": "mittel: Verstehen und Anwenden, plausible Distraktoren",
+    "hard": (
+        "schwer: Transfer und Analyse, nah beieinanderliegende Distraktoren, "
+        "keine Fangfragen"
+    ),
+}
 
 
 def context_from_game(game: Game) -> GameContext:
@@ -63,6 +74,7 @@ def context_from_game(game: Game) -> GameContext:
         question_count=game.question_count,
         source_text=game.source_text,
         question_types=tuple(game.question_types or ["single_choice"]),
+        difficulty=game.difficulty or "medium",
     )
 
 
@@ -84,6 +96,7 @@ def build_prompt(
         f"Klassenstufe: {context.grade_level}",
         f"Sprache der Frage: {context.content_language}",
         f"Erzeuge Frage {ordinal} von {context.question_count}.",
+        f"Schwierigkeit: {DIFFICULTY_HINTS.get(context.difficulty, DIFFICULTY_HINTS['medium'])}",
         "Die Optionen müssen eindeutig sein und sich klar unterscheiden.",
         "Format: Markdown. Formeln in $...$ (inline) oder $$...$$ (Block).",
         "Wenn ein einfaches Diagramm die Frage klarer macht, setze diagram_svg "

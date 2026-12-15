@@ -56,6 +56,21 @@ def test_prompt_enthaelt_markdown_und_diagramm_hinweis() -> None:
     assert "diagram_svg" in prompt
 
 
+def test_prompt_enthaelt_schwierigkeit() -> None:
+    context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=3,
+        difficulty="hard",
+    )
+
+    prompt = build_prompt(context, 1)
+
+    assert "schwer" in prompt
+    assert "Transfer" in prompt
+
+
 def test_prompt_fordert_multi_select_an() -> None:
     context = GameContext(
         topic="Photosynthese",

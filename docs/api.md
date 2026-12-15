@@ -167,6 +167,7 @@ kommt über `/events` oder den Snapshot.
   "question_count": 5,
   "content_language": "de",
   "ui_language": "de",
+  "difficulty": "medium",
   "question_types": ["single_choice", "multi_select"],
   "source": { "type": "url", "url": "https://example.org/photosynthese" }
 }
@@ -179,6 +180,7 @@ kommt über `/events` oder den Snapshot.
 | `question_count` | ja | 1–10, MVP-Default im Frontend: 5 |
 | `content_language` | ja | Sprache der Fragen |
 | `ui_language` | ja | Sprache der Oberfläche |
+| `difficulty` | nein | `easy`, `medium` (Default) oder `hard`; steuert den Prompt (Grundlagen vs. Transfer) |
 | `question_types` | nein | `single_choice` und/oder `multi_select`; wird reihum auf die Fragen verteilt. Default: `["single_choice"]` |
 | `source` | nein | `type`: `url` oder `youtube`; `url` http(s). Das Material wird bei der Erstellung extrahiert und im Spiel gespeichert. |
 
@@ -216,7 +218,7 @@ Spiel aus einer Datei, `multipart/form-data`:
 | Feld | Pflicht | Regel |
 |---|---|---|
 | `file` | ja | PDF, DOCX, TXT oder MD, maximal 5 MB |
-| `topic`, `grade_level`, `question_count`, `content_language`, `ui_language` | ja | wie §4.1 |
+| `topic`, `grade_level`, `question_count`, `content_language`, `ui_language` | ja | wie §4.1 (inkl. optional `difficulty`, `question_types`) |
 
 Antwort wie §4.1 (201 + `result_token`). Fehler: 413 `source_too_large`,
 422 `source_unreadable`.
@@ -468,6 +470,7 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
     "grade_level": "Klasse 7",
     "content_language": "de",
     "ui_language": "de",
+    "difficulty": "medium",
     "status": "ready",
     "created_at": "2026-12-15T11:50:00Z",
     "expires_at": "2026-12-22T11:50:00Z"
@@ -561,7 +564,7 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
 | Ort | Änderung |
 |---|---|
 | `answers` | zusätzliche Spalte `player_id uuid not null`, Unique-Index `(game_id, player_id, item_ref)` |
-| `games` | neu: `source_text`/`source_kind` (#33) und `question_types` (JSONB, Default `["single_choice"]`); Migrationen `0002`/`0003` |
+| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47) und `difficulty` (#52); Migrationen `0002`–`0004` |
 | `games_questions` | unverändert |
 | `backend/schemas/api.py` | **neu in M2**: Request/Response-Modelle für alle Endpunkte oben |
 | `backend/app/routers/` | **neu in M2**: `games.py`, `answers.py`, `results.py` — ohne `/api`-Präfix in `main.py` einbinden |
