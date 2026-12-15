@@ -1,0 +1,5 @@
+---
+profile: basic
+exclude_paths:
+  - inventory.ini
+  - inventory.ini.example

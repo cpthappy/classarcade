@@ -24,3 +24,11 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
+
+# TypeScript
+*.tsbuildinfo
+
+# Terraform (Provider-Cache und State gehören nie ins Repo)
+.terraform/
+*.tfstate
+*.tfstate.*

@@ -80,7 +80,7 @@ kommt.
 | Meilenstein | Ziel | Ergebnis | Bereiche |
 |---|---|---|---|
 | **M0** | Verträge | Spiel-JSON v1, API-Vertrag v1, Architektur und Spieltypen — erledigt | Generierung, Spiel-Frontend |
-| **M1** | Skelett | Next.js, FastAPI, Compose, CI und `AGENTS.md` — liegt als PR #2 vor | Infra |
+| **M1** | Skelett | Next.js, FastAPI, Compose, CI und `AGENTS.md` — erledigt | Infra |
 | **M2** | Generierung | `POST /games`, erste Frage per SSE, Retry, Eval-Suite | Generierung |
 | **M3** | Spielen | Renderer-Registry, `/play`, Antworten, Scoring | Spiel-Frontend |
 | **M4** | Teilen, Auswerten, Demo | QR und Links, Auswertung, Fallback-Spiel, Demo-Video | Teilen & Lehrkraft, alle |

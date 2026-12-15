@@ -1,0 +1,32 @@
+# Staging: TLS kommt von Caddy, beide Domains zeigen auf dieselbe Next.js-App.
+# playclassarcade.com  — Lehrkräfte: Generator, Vorschau, Auswertung
+# joinclassarcade.com  — Klasse: /play/{id}
+#
+# /api/* geht an FastAPI (Präfix wird entfernt), alles andere an Next.js.
+# Damit braucht der Browser keine CORS-Ausnahme und das Backend bleibt intern.
+
+(classarcade_site) {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	handle_path /api/* {
+		reverse_proxy backend:8000
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+}
+
+playclassarcade.com {
+	import classarcade_site
+}
+
+joinclassarcade.com {
+	import classarcade_site
+}

@@ -1,0 +1,5 @@
+---
+# synchronize (rsync) fürs Ausrollen ohne Git-Zugang auf dem Server.
+collections:
+  - name: ansible.posix
+    version: ">=1.5.0"

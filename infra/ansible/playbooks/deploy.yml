@@ -1,0 +1,103 @@
+---
+# Rollt den aktuellen Arbeitsstand aus dem Repo auf den Server.
+# Quelle ist der lokale Baum (rsync), nicht Git — funktioniert damit auch,
+# solange das Repo privat ist und der Server keine Deploy-Keys hat.
+
+- name: Class Arcade auf Staging ausrollen
+  hosts: staging
+  become: true
+  gather_facts: false
+
+  vars:
+    # playbook_dir ist infra/ansible/playbooks — drei Ebenen hoch liegt das Repo.
+    source_dir: "{{ playbook_dir | dirname | dirname | dirname }}"
+    fireworks_api_key: "{{ lookup('env', 'FIREWORKS_API_KEY') }}"
+
+  pre_tasks:
+    - name: API-Key prüfen
+      ansible.builtin.assert:
+        that:
+          - fireworks_api_key | length > 0
+        fail_msg: "FIREWORKS_API_KEY ist nicht gesetzt. Vor dem Deploy exportieren."
+        quiet: true
+
+  tasks:
+    - name: App-Verzeichnis anlegen
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Repo auf den Server synchronisieren
+      ansible.posix.synchronize:
+        src: "{{ source_dir }}/"
+        dest: "{{ app_dir }}/"
+        delete: true
+        rsync_opts:
+          - "--exclude=.git"
+          - "--exclude=.env"
+          - "--exclude=node_modules"
+          - "--exclude=.next"
+          - "--exclude=.venv"
+          - "--exclude=__pycache__"
+          - "--exclude=.terraform"
+          - "--exclude=*.tfstate*"
+          - "--exclude=infra/ansible/inventory.ini"
+          - "--exclude=.postgres_password"
+          - "--exclude=.DS_Store"
+
+    - name: Datenbank-Passwort erzeugen (nur beim ersten Deploy)
+      ansible.builtin.command:
+        cmd: openssl rand -hex 24
+        creates: "{{ app_dir }}/.postgres_password"
+      register: generated_db_password
+      no_log: true
+
+    - name: Datenbank-Passwort lesen
+      ansible.builtin.slurp:
+        src: "{{ app_dir }}/.postgres_password"
+      register: db_password_file
+      no_log: true
+
+    - name: Datenbank-Passwort für das Template setzen
+      ansible.builtin.set_fact:
+        postgres_password: "{{ db_password_file.content | b64decode | trim }}"
+      no_log: true
+
+    - name: .env schreiben
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../roles/app/templates/env.j2"
+        dest: "{{ app_dir }}/.env"
+        mode: "0600"
+      no_log: true
+
+    - name: Images bauen und starten
+      ansible.builtin.command:
+        cmd: docker compose --profile staging up -d --build --remove-orphans
+        chdir: "{{ app_dir }}"
+      register: compose_up
+      changed_when: true
+
+    - name: Auf HTTPS warten
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 443
+        delay: 5
+        timeout: 180
+
+    - name: Frontend über Caddy prüfen
+      ansible.builtin.uri:
+        url: "https://127.0.0.1/"
+        headers:
+          Host: "{{ play_domain }}"
+        validate_certs: false
+        status_code: 200
+      register: health
+      until: health.status == 200
+      retries: 12
+      delay: 5
+
+    - name: Alte Images aufräumen
+      ansible.builtin.command:
+        cmd: docker image prune -f
+      changed_when: false
