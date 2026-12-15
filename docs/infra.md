@@ -49,6 +49,22 @@ terraform output next_steps
 **DNS zuerst**, dann provisionieren — Caddy holt die TLS-Zertifikate erst,
 wenn die Domains auf den Server zeigen.
 
+### DNS-Records
+
+Beim Registrar für **beide** Domains:
+
+| Typ | Name | Wert |
+|---|---|---|
+| A | `@` | IPv4 aus `terraform output ipv4_address` |
+| AAAA | `@` | IPv6 aus `terraform output ipv6_address` (optional) |
+
+TTL klein halten (300 s), damit der erste Deploy nicht auf Propagation wartet.
+Prüfen mit `dig +short playclassarcade.com` — es muss die Server-IP kommen.
+
+**Cloudflare:** den Proxy (orange Wolke) fürs Staging **aus** lassen. Caddy braucht
+direkten Zugriff für die ACME-Challenge; mit Proxy muss auf „Full (strict)"
+umgestellt werden, sonst entstehen Zertifikatsfehler.
+
 Empfohlen in `terraform.tfvars`:
 
 ```hcl

@@ -10,10 +10,14 @@ auf dem Server läuft und wie man im Notfall drankommt.
 
 | Service | Port | Zweck |
 |---|---|---|
-| `caddy` | 80, 443 | TLS für play- und joinclassarcade.com |
+| `caddy` | 80, 443 | TLS für play- und joinclassarcade.com; `/api/*` → backend, sonst → frontend |
 | `frontend` | 3000 (intern) | Next.js, beide Domains |
 | `backend` | 8000 (intern) | FastAPI |
 | `db` | 5432 (intern) | Postgres 16, Volume `db-data` |
+
+Caddy holt die Zertifikate selbst (ACME/Let's Encrypt) und legt sie im Volume
+`caddy-data` ab. Voraussetzung: DNS zeigt auf den Server, Port 80 und 443 sind offen.
+HTTP wird automatisch auf HTTPS umgeleitet.
 
 Der Code liegt unter `/srv/classarcade`, die `.env` daneben mit `0600`.
 Deployt wird per `make deploy` (rsync + `docker compose up`).
