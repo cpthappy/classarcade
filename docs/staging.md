@@ -1,49 +1,45 @@
 # Staging
 
-Ein kleiner VPS, Docker Compose, Caddy für TLS. Ziel: eine öffentliche URL,
+Ein kleiner Hetzner-Server, Docker Compose, Caddy für TLS. Ziel: eine öffentliche URL,
 sonst funktionieren Link und QR-Code in der Demo nicht.
 
-## Voraussetzungen
+**Aufbau und Befehle stehen in `infra.md`** — dieses Dokument beschreibt nur, was
+auf dem Server läuft und wie man im Notfall drankommt.
 
-- VPS mit Docker + Docker Compose Plugin
-- DNS: `playclassarcade.com` und `joinclassarcade.com` als A-Record auf den VPS
-- Ports 80 und 443 offen (Caddy holt die Zertifikate selbst)
+## Was läuft
 
-## Einmalig einrichten
+| Service | Port | Zweck |
+|---|---|---|
+| `caddy` | 80, 443 | TLS für play- und joinclassarcade.com; `/api/*` → backend, sonst → frontend |
+| `frontend` | 3000 (intern) | Next.js, beide Domains |
+| `backend` | 8000 (intern) | FastAPI |
+| `db` | 5432 (intern) | Postgres 16, Volume `db-data` |
 
-```sh
-git clone https://github.com/cpthappy/classarcade.git
-cd classarcade
-make env               # legt .env mit zufälligem DB-Passwort an
-# .env bearbeiten: FIREWORKS_API_KEY setzen
-docker compose --profile staging up -d --build
-```
+Caddy holt die Zertifikate selbst (ACME/Let's Encrypt) und legt sie im Volume
+`caddy-data` ab. Voraussetzung: DNS zeigt auf den Server, Port 80 und 443 sind offen.
+HTTP wird automatisch auf HTTPS umgeleitet.
 
-Prüfen:
+Das Profil `staging` **nicht lokal** starten: Caddy würde echte Zertifikate für die
+Domains anfordern. Lokal reicht `make up` (ohne Caddy).
 
-```sh
-curl -s https://playclassarcade.com/ | head
-curl -s https://playclassarcade.com/api/health/live   # sobald M2 den Proxy hat
-```
+Der Code liegt unter `/srv/classarcade`, die `.env` daneben mit `0600`.
+Deployt wird per `make deploy` (rsync + `docker compose up`).
 
-Bis dahin läuft der Health-Check direkt am Backend-Container:
-
-```sh
-docker compose exec backend python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8000/health/ready').status)"
-```
-
-## Aktualisieren
+## Notfall
 
 ```sh
-make deploy
+ssh root@<ip> -t 'cd /srv/classarcade && docker compose ps'
+ssh root@<ip> -t 'cd /srv/classarcade && docker compose logs -f backend frontend caddy'
 ```
 
-Das macht `git pull --ff-only` und `docker compose --profile staging up -d --build`.
-Wenn ein Deploy schiefgeht: `docker compose logs -f backend frontend`.
+Deploy rückgängig machen: alten Commit lokal auschecken und erneut `make deploy`.
+Bilder werden auf dem Server gebaut, es gibt keine Registry.
 
 ## Regeln
 
-- **Secrets nur in `.env` auf dem Server**, nie im Repo, nie im Chat.
+- **Secrets nur in der `.env` auf dem Server**, nie im Repo, nie im Chat.
+  Das DB-Passwort erzeugt Ansible beim ersten Deploy einmalig und legt es in
+  `/srv/classarcade/.postgres_password` ab (und in der `.env`).
 - **Datenbank-Volume nicht löschen**, solange Spiele laufen — `docker compose down -v`
   wirft alles weg.
-- **Vor der Demo** einen Deploy-Tag vorher durchspielen, inklusive Handy im Mobilfunknetz.
+- **Vor der Demo** einen Tag vorher deployen und mit dem Handy im Mobilfunknetz testen.

@@ -1,0 +1,8 @@
+# Wird von `terraform apply` erzeugt (infra/ansible/inventory.ini, gitignored).
+# Diese Datei zeigt nur das Format für den Fall, dass Terraform nicht genutzt wird.
+
+[staging]
+203.0.113.10 ansible_user=root
+
+[staging:vars]
+ansible_python_interpreter=/usr/bin/python3

@@ -42,8 +42,8 @@ Dazu gehört ein **vorab generiertes Fallback-Spiel**, falls das Modell in der D
 
 - [x] Repo-Grundgerüst: Next.js + FastAPI + Compose
 - [x] Health-Endpoints (`/health/live`, `/health/ready`), DB-Verbindung, `.env.example`
-- [ ] Staging-Deploy über play- / joinclassarcade.com — Caddyfile und `docs/staging.md`
-      liegen bereit, der eigentliche Deploy braucht VPS-Zugang
+- [ ] Staging-Deploy über play- / joinclassarcade.com — Infrastruktur als Code
+      (Terraform + Ansible) liegt bereit, der Apply braucht `HCLOUD_TOKEN` und DNS
 - [x] `AGENTS.md`: Stack, Konventionen, Definition of Done
 - [x] CI: Lint + Schema-Tests + Compose-Check
 

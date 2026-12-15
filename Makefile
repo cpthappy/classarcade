@@ -1,4 +1,4 @@
-.PHONY: help env up down logs backend-test frontend-check test lint deploy
+.PHONY: help env up down logs backend-test frontend-check test lint infra-init infra-plan infra-apply provision deploy
 
 help: ## Diese Hilfe
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -31,5 +31,17 @@ lint: ## Ruff
 
 test: lint backend-test frontend-check ## Alles, was CI auch macht
 
-deploy: ## Staging aktualisieren (siehe docs/staging.md)
-	git pull --ff-only && docker compose --profile staging up -d --build
+infra-init: ## Terraform initialisieren
+	cd infra/terraform && terraform init
+
+infra-plan: ## Terraform-Plan für Staging
+	cd infra/terraform && terraform plan
+
+infra-apply: ## Staging-Server anlegen (HCLOUD_TOKEN nötig)
+	cd infra/terraform && terraform apply
+
+provision: ## Server mit Ansible vorbereiten (Docker, Verzeichnisse)
+	cd infra/ansible && ansible-playbook playbooks/bootstrap.yml
+
+deploy: ## Staging ausrollen (FIREWORKS_API_KEY nötig)
+	cd infra/ansible && ansible-playbook playbooks/deploy.yml
