@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Class Arcade Team-Übersicht</title>
-<meta name="claude:search" content="Sammelseite für das Class-Arcade-Team beim Fireworks Ultra-fast Buildathon. Sie zeigt die Idee in drei Sätzen, die getroffenen Entscheidungen zu Spiel-JSON, Login, Bildern und Ergebnissen, die Arbeitsteilung und Links zum Brainstorming-Dokument und zum klickbaren Prototyp.">
+<meta name="claude:search" content="Sammelseite für das Class-Arcade-Team beim Fireworks Ultra-fast Buildathon. Sie zeigt die Idee in drei Sätzen, die getroffenen Entscheidungen zu Spiel-JSON, Login, Bildern und Ergebnissen, die Arbeitsteilung und Links zum Brainstorming-Dokument, zum klickbaren Prototyp und zum Ausblick mit den Ideen nach dem MVP.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -94,7 +94,7 @@ section { padding-top: 44px; }
 .decision p b { font-weight: 700; }
 
 /* Links */
-.links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.links { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
 .linkcard {
   display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: inherit;
   background: var(--surface); border: 1.5px solid var(--line-strong); border-radius: var(--r);
@@ -110,11 +110,18 @@ section { padding-top: 44px; }
 
 /* Team */
 .streams { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); overflow: hidden; }
-.stream { display: grid; grid-template-columns: 42px 1fr 1fr; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
+.stream { display: grid; grid-template-columns: 180px 1fr; gap: 14px; padding: 13px 18px; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
 .stream:last-child { border-bottom: 0; }
-.stream .s-id { font-family: var(--font-display); font-weight: 800; color: var(--accent); }
 .stream .s-name { font-weight: 600; }
 .stream .s-out { color: var(--muted); }
+
+/* Meilensteine */
+.ms { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); overflow: hidden; }
+.ms-row { display: grid; grid-template-columns: 74px 1fr; gap: 2px 14px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.ms-row:last-child { border-bottom: 0; }
+.ms-v { font-family: var(--font-display); font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+.ms-t { font-weight: 600; font-size: 0.95rem; }
+.ms-d { grid-column: 2; color: var(--muted); font-size: 0.86rem; }
 
 /* Schritte */
 ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -128,8 +135,10 @@ footer { margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line);
 @media (max-width: 760px) {
   body { font-size: 16px; padding: 0 16px 56px; }
   .decisions, .links { grid-template-columns: 1fr; }
-  .stream { grid-template-columns: 32px 1fr; }
-  .stream .s-out { grid-column: 2; }
+  .stream { grid-template-columns: 1fr; gap: 3px; }
+  .stream .s-out { grid-column: 1; }
+  .ms-row { grid-template-columns: 1fr; }
+  .ms-d { grid-column: 1; }
   header { padding-top: 40px; }
 }
 </style>
@@ -144,7 +153,7 @@ footer { margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line);
     <span class="badge">Team-Übersicht</span>
   </div>
   <h1>Ein Thema rein,<br>ein Spiel raus.</h1>
-  <p class="sub">Alles, was ihr für den Buildathon wissen müsst, auf einer Seite. Die Details stehen im Brainstorming-Dokument, den Ablauf kann man im Prototyp durchklicken.</p>
+  <p class="sub">Alles, was ihr für den Buildathon wissen müsst, auf einer Seite. Die Details stehen im Brainstorming-Dokument, den Ablauf kann man im Prototyp durchklicken, und was nach dem MVP kommt, steht im Ausblick.</p>
   <div class="meta">
     <span><b>Fireworks Ultra-fast Buildathon</b></span>
     <span>Track Indie</span>
@@ -189,13 +198,40 @@ footer { margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line);
 </section>
 
 <section>
-  <div class="sec-head"><div class="num">02</div><h2>Zum Anschauen</h2></div>
+  <div class="sec-head"><div class="num">02</div><h2>Meilensteine</h2></div>
+  <div class="ms">
+    <div class="ms-row"><span class="ms-v">0.0.0</span><span class="ms-t">Grundgerüst</span><span class="ms-d">Compose startet Next.js, FastAPI und Postgres; Staging antwortet unter einer URL.</span></div>
+    <div class="ms-row"><span class="ms-v">0.1.0</span><span class="ms-t">Der Vertrag</span><span class="ms-d">Spiel-JSON als Schema, Beispielspiel eingebaut — Frontend und Generierung können parallel bauen.</span></div>
+    <div class="ms-row"><span class="ms-v">0.2.0</span><span class="ms-t">Erzeugung</span><span class="ms-d">Thema, Klassenstufe und Sprache rein, gültiges Spiel raus.</span></div>
+    <div class="ms-row"><span class="ms-v">0.3.0</span><span class="ms-t">Spielen</span><span class="ms-d">Quiz-Renderer, Spielfluss, Punkte — ein Spiel ist durchspielbar.</span></div>
+    <div class="ms-row"><span class="ms-v">0.4.0</span><span class="ms-t">Teilen</span><span class="ms-d">Link und QR, Beitritt ohne Account — ein zweites Gerät kommt rein.</span></div>
+    <div class="ms-row"><span class="ms-v">0.5.0</span><span class="ms-t">Auswertung</span><span class="ms-d">Ergebnisse pseudonym für 7 Tage, Schwierigkeit pro Frage.</span></div>
+    <div class="ms-row"><span class="ms-v">0.6.0</span><span class="ms-t">Tempo</span><span class="ms-d">Erzeugung Frage für Frage, erste Frage unter 3 Sekunden.</span></div>
+    <div class="ms-row"><span class="ms-v">0.7.0</span><span class="ms-t">Demo</span><span class="ms-d">Staging stabil, Ablauf geprobt, ein vorbereitetes Spiel als Notfall.</span></div>
+    <div class="ms-row"><span class="ms-v">1.0.0</span><span class="ms-t">MVP</span><span class="ms-d">Das, was im Video zu sehen ist — abgenommen vom Team.</span></div>
+  </div>
+  <p class="sub" style="margin-top:14px;">Danach: 1.1.0 Zuordnung · 1.2.0 Differenzierung · 1.3.0 Verlauf · 1.4.0 Hausaufgaben-Link · 1.5.0 Material-Upload · 1.6.0 Fach-Vorlagen · 2.0.0 Live-Modus</p>
+</section>
+
+<section>
+  <div class="sec-head"><div class="num">03</div><h2>Bereiche</h2></div>
+  <div class="streams">
+    <div class="stream"><span class="s-name">Generierung</span><span class="s-out">Prompting, Spiel-JSON, Modellwahl, Validierung, Robustheit</span></div>
+    <div class="stream"><span class="s-name">Spiel-Frontend</span><span class="s-out">Renderer für das Spiel-JSON, Spielfluss, Punkte, Mobilansicht</span></div>
+    <div class="stream"><span class="s-name">Teilen &amp; Lehrkraft</span><span class="s-out">Speichern, Link, QR, Join-Flow, Auswertung</span></div>
+    <div class="stream"><span class="s-name">Infra</span><span class="s-out">Repo, Compose, Staging, Secrets, Logs</span></div>
+  </div>
+  <p class="sub" style="margin-top:14px;">Ein Container pro Service und ein festgelegter API-Vertrag — deshalb können alle drei gleichzeitig bauen. Die Zuordnung zu Personen ist noch offen.</p>
+</section>
+
+<section>
+  <div class="sec-head"><div class="num">04</div><h2>Zum Anschauen</h2></div>
   <div class="links">
-    <a class="linkcard" href="brainstorm.md">
-      <span class="lc-k">Dokument</span>
-      <span class="lc-t">Projektbrainstorming</span>
-      <span class="lc-d">Idee, Zielgruppen, MVP-Flow, Spieltypen, Arbeitsteilung, Demo-Story, offene Fragen, Risiken und der Ideen-Parkplatz.</span>
-      <span class="lc-go">Öffnen →</span>
+    <a class="linkcard" href="konzept.html">
+      <span class="lc-k">Konzept</span>
+      <span class="lc-t">Basis-Konzept</span>
+      <span class="lc-d">Grenzen, festgelegte Technik und Produktentscheidungen, die vier Bereiche, die Meilensteine bis zum MVP und die offenen Fragen.</span>
+      <span class="lc-go">Lesen →</span>
     </a>
     <a class="linkcard" href="prototype.html">
       <span class="lc-k">Prototyp</span>
@@ -215,36 +251,39 @@ footer { margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line);
       <span class="lc-d">Meilensteine M0–M4, Abnahmekriterien, Spieltypen-Roadmap und offene Entscheidungen.</span>
       <span class="lc-go">Öffnen →</span>
     </a>
+    <a class="linkcard" href="erweiterungen.html">
+      <span class="lc-k">Erweiterungen</span>
+      <span class="lc-t">Was nach dem MVP kommt</span>
+      <span class="lc-d">Der Weg von 1.1.0 bis 2.0.0, alle Ideen mit ihrem Aufhänger und die Sprachstufen für Fremdsprachen.</span>
+      <span class="lc-go">Ansehen →</span>
+    </a>
+    <a class="linkcard" href="prototyp-erweiterungen.html">
+      <span class="lc-k">Prototyp · Erweiterungen</span>
+      <span class="lc-t">Wie es sich anfühlt</span>
+      <span class="lc-d">Live-Modus, Klausurtrainer, Hausaufgaben-Link, Differenzierung, Sprachen und Verlauf — sechs Szenen zum Durchklicken.</span>
+      <span class="lc-go">Durchklicken →</span>
+    </a>
   </div>
 </section>
 
 <section>
-  <div class="sec-head"><div class="num">03</div><h2>Wer baut was</h2></div>
-  <div class="streams">
-    <div class="stream"><span class="s-id">A</span><span class="s-name">Generierung</span><span class="s-out">Prompting, Spiel-JSON, Modellwahl, Validierung</span></div>
-    <div class="stream"><span class="s-id">B</span><span class="s-name">Spiel-Frontend</span><span class="s-out">Renderer für das Spiel-JSON, Spielfluss, Punkte</span></div>
-    <div class="stream"><span class="s-id">C</span><span class="s-name">Teilen &amp; Lehrkraft</span><span class="s-out">Link, QR, Join-Flow, Ergebnisübersicht</span></div>
-    <div class="stream"><span class="s-id">D</span><span class="s-name">Infra</span><span class="s-out">Repo, Compose, Staging, Secrets</span></div>
-  </div>
-</section>
-
-<section>
-  <div class="sec-head"><div class="num">04</div><h2>Nächste Schritte</h2></div>
+  <div class="sec-head"><div class="num">05</div><h2>Nächste Schritte</h2></div>
   <ol class="steps">
     <li class="done"><span class="box">✓</span><span>Brainstorming-Dokument und klickbarer Prototyp</span></li>
-    <li class="done"><span class="box">✓</span><span>Entscheidungen zu Schema, Login, Bildern, Ergebnissen</span></li>
+    <li class="done"><span class="box">✓</span><span>Entscheidungen zu Schema, Login, Bildern, Ergebnissen, Sprache</span></li>
     <li class="done"><span class="box">✓</span><span>Architektur, Spiel-JSON-Schema und Spieltypen-Entwurf — entblockt Stream A und B</span></li>
     <li><span class="box"></span><span>Zielbild im Team bestätigen</span></li>
+    <li><span class="box"></span><span>Arbeitsteilung festlegen</span></li>
     <li><span class="box"></span><span><code>AGENTS.md</code>: Stack, Konventionen, Definition of Done</span></li>
-    <li><span class="box"></span><span>Repo-Grundgerüst: Next.js, FastAPI, Compose</span></li>
+    <li><span class="box"></span><span>Repo-Grundgerüst: Next.js, FastAPI, Compose (0.0.0)</span></li>
     <li><span class="box"></span><span>MVP nach Projektplan (M1–M4), danach zweiter Spieltyp</span></li>
   </ol>
 </section>
 
 <footer>
   <span>Class Arcade · Team-Übersicht</span>
-  <span>Quelle: Team-Chat 04.–15.12.2026</span>
-  <span>Repo: cpthappy/classarcade</span>
+  <span>Abgabe 21. Dezember 2026, 08:59 MEZ</span>
+  <span>Repo: cpthappy/classarcade, Branch brainstorm</span>
 </footer>
 
 </div>

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class Arcade Basis-Konzept</title>
+<meta name="claude:search" content="Basis-Konzept für Class Arcade, einen Lernspiel-Generator für Lehrkräfte beim Fireworks Ultra-fast Buildathon. Die Seite hält Grenzen, festgelegte Technik und Produktentscheidungen, die vier Bereiche, die Meilensteine bis zum MVP und die offenen Fragen fest. Gestaltet als ruhige Leseseite mit kobaltblauem Akzent.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Welt wie die Team-Übersicht: Papier und Tinte, Kobalt als Akzent.
+   Layout: eine Lesespalte, Tabellen und Karten brechen bei 760px auf eine Spalte. */
+:root {
+  --paper: #f4f6fa; --surface: #ffffff; --surface-2: #f7f9fc;
+  --ink: #101528; --muted: #5b6478; --line: #dde2ec; --line-strong: #c8d0e0;
+  --accent: #2a3fd0; --accent-soft: #e7eafd;
+  --amber: #b06f0c; --amber-soft: #fbf0dc;
+  --good: #1c7a50; --good-soft: #e2f4ea;
+  --hard: rgba(16, 21, 40, 0.16);
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --r: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0c1018; --surface: #151b27; --surface-2: #1a2130;
+    --ink: #e8ebf3; --muted: #98a1b4; --line: #273043; --line-strong: #354055;
+    --accent: #8f9dff; --accent-soft: #1c2442;
+    --amber: #e5b060; --amber-soft: #2b2314;
+    --good: #6fd3a2; --good-soft: #12291f;
+    --hard: rgba(0, 0, 0, 0.55); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0c1018; --surface: #151b27; --surface-2: #1a2130;
+  --ink: #e8ebf3; --muted: #98a1b4; --line: #273043; --line-strong: #354055;
+  --accent: #8f9dff; --accent-soft: #1c2442;
+  --amber: #e5b060; --amber-soft: #2b2314;
+  --good: #6fd3a2; --good-soft: #12291f;
+  --hard: rgba(0, 0, 0, 0.55); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.62; padding: 0 20px 80px; }
+.wrap { max-width: 900px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.14; letter-spacing: -0.02em; }
+h1 { font-size: clamp(2.2rem, 5.5vw, 3.2rem); font-weight: 800; }
+h2 { font-size: clamp(1.35rem, 3vw, 1.7rem); font-weight: 800; }
+h3 { font-size: 1rem; font-weight: 700; }
+p { margin: 0; }
+a { color: var(--accent); }
+code { font-size: 0.9em; background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+
+.back { display: inline-flex; align-items: center; gap: 7px; margin-top: 26px; font-size: 0.86rem; text-decoration: none; color: var(--muted); }
+.back:hover { color: var(--accent); }
+
+header { padding: 26px 0 32px; border-bottom: 1px solid var(--line); }
+.top { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.mark { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: #fff; display: grid; place-items: center; font-family: var(--font-display); font-weight: 800; font-size: 0.9rem; }
+.wordmark { font-family: var(--font-display); font-weight: 700; font-size: 1rem; }
+.badge { font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: var(--amber); background: var(--amber-soft); padding: 3px 9px; border-radius: 99px; }
+.sub { color: var(--muted); margin-top: 14px; max-width: 60ch; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 22px; font-size: 0.85rem; color: var(--muted); }
+.meta b { color: var(--ink); font-weight: 600; }
+
+section { padding-top: 40px; }
+.sec-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 16px; }
+.num { font-family: var(--font-display); font-size: 0.8rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; min-width: 24px; }
+.lead { color: var(--muted); margin-bottom: 16px; max-width: 62ch; }
+
+ul.plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+ul.plain li { padding-left: 24px; position: relative; }
+ul.plain li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 10px; height: 10px; border: 1.5px solid var(--accent); border-radius: 3px; }
+ul.plain li b { font-weight: 700; }
+
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+table { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
+th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 700; background: var(--surface-2); }
+tbody tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+
+.ms { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); overflow: hidden; }
+.ms-row { display: grid; grid-template-columns: 74px 1fr; gap: 2px 14px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.ms-row:last-child { border-bottom: 0; }
+.ms-v { font-family: var(--font-display); font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+.ms-t { font-weight: 600; font-size: 0.95rem; }
+.ms-d { grid-column: 2; color: var(--muted); font-size: 0.86rem; }
+
+ol.q { margin: 0; padding-left: 22px; display: grid; gap: 8px; font-size: 0.95rem; }
+ol.q b { font-weight: 700; }
+
+.note { margin-top: 16px; font-size: 0.9rem; color: var(--muted); border-left: 2px solid var(--line-strong); padding-left: 14px; max-width: 62ch; }
+
+footer { margin-top: 52px; padding-top: 20px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.82rem; color: var(--muted); }
+
+@media (max-width: 760px) {
+  body { font-size: 16px; padding: 0 16px 56px; }
+  .ms-row { grid-template-columns: 1fr; }
+  .ms-d { grid-column: 1; }
+  td:first-child { white-space: normal; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="top">
+    <span class="mark">CA</span>
+    <span class="wordmark">Class Arcade</span>
+    <span class="badge">Basis-Konzept</span>
+  </div>
+  <h1>Was wir bauen</h1>
+  <p class="sub">Der Rahmen, die Entscheidungen und der Weg bis zum MVP. Was danach kommt, steht in den Erweiterungen.</p>
+  <div class="meta">
+    <span><b>Fireworks Ultra-fast Buildathon</b></span>
+    <span>Track Indie</span>
+    <span>Georg, Sebastian, Marvin</span>
+    <span>Stand 15. Dezember 2026</span>
+  </div>
+</header>
+
+<section>
+  <div class="sec-head"><div class="num">01</div><h2>Die Idee</h2></div>
+  <p class="lead">Für Lehrkräfte, die eine Stunde füllen wollen, ohne zwei Stunden vorzubereiten: Thema und Klassenstufe eingeben, Sekunden später steht ein spielbares Browser-Spiel, und die Klasse kommt per Link oder QR-Code hinein — ohne Account, ohne Setup. Jedes Fach, Klassen 5 bis 13; Grundschule noch offen.</p>
+</section>
+
+<section>
+  <div class="sec-head"><div class="num">02</div><h2>Grenzen</h2></div>
+  <p class="lead">Der Rahmen, in dem Class Arcade gebaut wird. Diese Punkte diskutieren wir nicht mehr.</p>
+  <ul class="plain">
+    <li><b>Nur Open-Weight-Modelle.</b> Regel des Buildathons, Track Indie.</li>
+    <li><b>Drei Personen.</b> Jeder Bereich muss von einer Person in der Buildathon-Zeit zu schaffen sein.</li>
+    <li><b>Schüler:innen brauchen keinen Account.</b> Der Beitritt sind drei Schritte und soll sich nach unter 30 Sekunden anfühlen — ein Zielwert, keine Sperre. Ein Spiel bleibt offen, solange jemand etwas tut; erst nach 5 Minuten ohne Aktivität schließt es sich.</li>
+    <li><b>Einzelspieler im MVP.</b> Echtzeit-Multiplayer ist ein eigener Meilenstein danach und baut auf derselben Generierung auf.</li>
+    <li><b>Keine Bilder im MVP.</b> Das Spiel lebt von Typografie, Farbe und CSS.</li>
+    <li><b>Eine Demo am Ende.</b> Alles, was nicht im Demo-Video vorkommt, ist optional.</li>
+    <li><b>Abgabe: Montag, 21. Dezember 2026, 08:59 MEZ.</b> Projektübersicht, Repo und Demo-Video müssen bis dahin eingereicht sein.</li>
+    <li><b>Nexus-Nachweis.</b> Jeder reicht einen Screenshot des Nexus-Dashboards ein: genutzte Modelle, Verbrauch im Bauzeitraum, geschätzte Ersparnis.</li>
+  </ul>
+</section>
+
+<section>
+  <div class="sec-head"><div class="num">03</div><h2>Festgelegt</h2></div>
+  <h3 style="margin-bottom:10px;">Technik</h3>
+  <div class="tbl">
+    <table>
+      <tbody>
+        <tr><td>Frontend</td><td>Next.js, nur UI — die Logik liegt im Backend</td></tr>
+        <tr><td>Backend</td><td>FastAPI (Python)</td></tr>
+        <tr><td>Datenbank</td><td>Postgres, Spiele als JSONB</td></tr>
+        <tr><td>Betrieb</td><td>Docker Compose, ein Container pro Service, kleiner VPS als Staging</td></tr>
+        <tr><td>Modelle</td><td>Nexus Auto → Fireworks, Modellwahl pro Aufgabe</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="margin:26px 0 10px;">Produkt</h3>
+  <div class="tbl">
+    <table>
+      <tbody>
+        <tr><td>Spiel-JSON</td><td>Ein gemeinsames Schema mit <code>type</code>-Feld. Gemeinsame Hülle, typspezifische Felder darunter.</td></tr>
+        <tr><td>Login</td><td>Keins im MVP. Der Spiel-Link ist das Token, die Auswertung hängt an einem zweiten, geheimen Link.</td></tr>
+        <tr><td>Ergebnisse</td><td>Pseudonym, am Spiel hängend, verfallen nach 7 Tagen.</td></tr>
+        <tr><td>Sprache</td><td>Von Anfang an wählbar: <code>content_language</code> (Spiel) getrennt von <code>ui_language</code> (Oberfläche).</td></tr>
+        <tr><td>Latenz</td><td>Erste Frage unter 3 Sekunden, komplettes Spiel unter 12. Fragen werden einzeln erzeugt: Frage 1 sofort, 2–5 parallel.</td></tr>
+        <tr><td>Domains</td><td>playclassarcade.com und joinclassarcade.com, bei Georg registriert.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><div class="num">04</div><h2>Bereiche</h2></div>
+  <p class="lead">Vier Bereiche, damit alle drei gleichzeitig bauen können. Wer was übernimmt, ist noch offen.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Bereich</th><th>Aufgabe</th><th>Ergebnis</th></tr></thead>
+      <tbody>
+        <tr><td>Generierung</td><td>Prompting, Spiel-JSON, Modellwahl, Validierung, Robustheit</td><td><code>POST /games</code> liefert ein gültiges Spiel</td></tr>
+        <tr><td>Spiel-Frontend</td><td>Renderer für das Spiel-JSON, Spielfluss, Punkte, Mobilansicht</td><td>Ein Spiel ist komplett spielbar</td></tr>
+        <tr><td>Teilen &amp; Lehrkraft</td><td>Speichern, Link, QR, Join-Flow, Auswertung</td><td>Ein zweites Gerät kommt rein, die Lehrkraft sieht Ergebnisse</td></tr>
+        <tr><td>Infra</td><td>Repo, Compose, Staging, Secrets, Logs</td><td>Alle können deployen und messen</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">Ein Container pro Service und ein festgelegter API-Vertrag dazwischen — deshalb können Frontend und Backend parallel entwickeln, ohne dass einer auf den anderen wartet. Das Beispielspiel aus 0.1.0 macht das möglich.</p>
+</section>
+
+<section>
+  <div class="sec-head"><div class="num">05</div><h2>Meilensteine</h2></div>
+  <p class="lead">Die zweite Stelle steigt mit jedem Meilenstein, die dritte bei Korrekturen innerhalb eines Meilensteins. Auf 1.0.0 springen wir erst, wenn die Demo steht.</p>
+  <div class="ms">
+    <div class="ms-row"><span class="ms-v">0.0.0</span><span class="ms-t">Grundgerüst</span><span class="ms-d">Compose startet Next.js, FastAPI und Postgres; Staging antwortet unter einer URL.</span></div>
+    <div class="ms-row"><span class="ms-v">0.1.0</span><span class="ms-t">Der Vertrag</span><span class="ms-d">Spiel-JSON als Schema, Beispielspiel eingebaut — Frontend und Generierung können parallel bauen.</span></div>
+    <div class="ms-row"><span class="ms-v">0.2.0</span><span class="ms-t">Erzeugung</span><span class="ms-d">Thema, Klassenstufe und Sprache rein, gültiges Spiel raus.</span></div>
+    <div class="ms-row"><span class="ms-v">0.3.0</span><span class="ms-t">Spielen</span><span class="ms-d">Quiz-Renderer, Spielfluss, Punkte — ein Spiel ist durchspielbar.</span></div>
+    <div class="ms-row"><span class="ms-v">0.4.0</span><span class="ms-t">Teilen</span><span class="ms-d">Link und QR, Beitritt ohne Account — ein zweites Gerät kommt rein.</span></div>
+    <div class="ms-row"><span class="ms-v">0.5.0</span><span class="ms-t">Auswertung</span><span class="ms-d">Ergebnisse pseudonym für 7 Tage, Schwierigkeit pro Frage.</span></div>
+    <div class="ms-row"><span class="ms-v">0.6.0</span><span class="ms-t">Tempo</span><span class="ms-d">Erzeugung Frage für Frage, erste Frage unter 3 Sekunden.</span></div>
+    <div class="ms-row"><span class="ms-v">0.7.0</span><span class="ms-t">Demo</span><span class="ms-d">Staging stabil, Ablauf geprobt, ein vorbereitetes Spiel als Notfall.</span></div>
+    <div class="ms-row"><span class="ms-v">1.0.0</span><span class="ms-t">MVP</span><span class="ms-d">Das, was im Video zu sehen ist — abgenommen vom Team.</span></div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><div class="num">06</div><h2>Was im MVP gebaut wird</h2></div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Feature</th><th>Was es tut</th><th>Meilenstein</th></tr></thead>
+      <tbody>
+        <tr><td>Thema → Spiel</td><td>Lehrkraft gibt Thema, Klassenstufe und Sprache ein, das Modell erzeugt Inhalt und Spiellogik</td><td>0.2.0</td></tr>
+        <tr><td>Vorschau</td><td>Die Lehrkraft spielt das Spiel selbst durch und erzeugt einzelne Fragen neu</td><td>0.3.0</td></tr>
+        <tr><td>Teilen</td><td>Ein Klick erzeugt Link und QR-Code</td><td>0.4.0</td></tr>
+        <tr><td>Beitritt</td><td>Schüler:in öffnet den Link, gibt einen Namen ein, spielt</td><td>0.4.0</td></tr>
+        <tr><td>Auswertung</td><td>Die Lehrkraft sieht Teilnahme, Punkte und welche Frage zu schwer war</td><td>0.5.0</td></tr>
+        <tr><td>Quiz-Rennen</td><td>Multiple Choice mit Punkten und Fortschritt</td><td>0.3.0</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><div class="num">07</div><h2>Offene Fragen</h2></div>
+  <ol class="q">
+    <li><b>Zielbild:</b> Wer schreibt den einen Absatz, den alle zitieren können?</li>
+    <li><b>Arbeitsteilung:</b> Wer übernimmt Generierung, Spiel-Frontend und Teilen &amp; Lehrkraft?</li>
+    <li><b>Demo-Video:</b> Wer schneidet, wann wird aufgenommen, in welcher Länge?</li>
+    <li><b>Öffentliches Repo:</b> Das Regelwerk verlangt ein öffentliches GitHub-Repo zur Bewertung.</li>
+  </ol>
+</section>
+
+<footer>
+  <span>Class Arcade · Basis-Konzept</span>
+  <span>Abgabe 21. Dezember 2026, 08:59 MEZ</span>
+  <a class="back" href="index.html">← Team-Übersicht</a>
+</footer>
+
+</div>
+</body>
+</html>
