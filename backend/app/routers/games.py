@@ -26,8 +26,10 @@ from app.deps import (
     get_generator,
     get_rate_limiter,
     load_game,
+    load_game_with_questions,
     require_result_token,
     require_result_token_for_close,
+    require_result_token_with_questions,
 )
 from app.errors import ApiError
 from app.models import Game, GameQuestion
@@ -240,9 +242,10 @@ async def close_game(
 
 
 @router.get("/games/{game_id}/play")
-async def play(game_id: UUID, session: AsyncSession = Depends(get_session)) -> dict:
-    game = await load_game(session, game_id)
-    return snapshot(game, questions_from_rows(await _questions(session, game.id)))
+async def play(game_id: UUID, session: AsyncSession = Depends(get_session)) -> Response:
+    game = await load_game_with_questions(session, game_id)
+    body = snapshot(game, questions_from_rows(list(game.questions)))
+    return Response(content=json.dumps(body, ensure_ascii=False), media_type="application/json")
 
 
 def _sse(event: str, data: str, event_id: int | None = None) -> str:
@@ -285,11 +288,11 @@ async def _event_stream(
     seen: dict[int, str] = {}
     try:
         async with session_factory() as session:
-            game = await session.get(Game, game_id)
-            if game is None:
+            try:
+                game = await load_game_with_questions(session, game_id)
+            except ApiError:
                 return
-            rows = await _questions(session, game_id)
-        questions = questions_from_rows(rows)
+            questions = questions_from_rows(list(game.questions))
         yield _sse("snapshot", json.dumps(snapshot(game, questions)))
         seen = {question.ordinal: _fingerprint(question) for question in questions}
         last_status: str | None = game.status
@@ -372,24 +375,24 @@ async def _event_stream(
             if now >= next_resync:
                 # Fallback: verpasste Ereignisse oder Änderungen aus anderem Kontext.
                 async with session_factory() as session:
-                    game = await session.get(Game, game_id)
-                    if game is None:
+                    try:
+                        game = await load_game_with_questions(session, game_id)
+                    except ApiError as exc:
+                        if exc.code == "game_closed":
+                            yield _sse(
+                                "error",
+                                json.dumps(
+                                    {
+                                        "error": {
+                                            "code": "game_closed",
+                                            "message": exc.message,
+                                        }
+                                    }
+                                ),
+                            )
                         return
-                    rows = await _questions(session, game_id)
-                if game.closed_at is not None:
-                    yield _sse(
-                        "error",
-                        json.dumps(
-                            {
-                                "error": {
-                                    "code": "game_closed",
-                                    "message": "Dieses Spiel wurde beendet.",
-                                }
-                            }
-                        ),
-                    )
-                    return
-                for question in questions_from_rows(rows):
+                    questions = questions_from_rows(list(game.questions))
+                for question in questions:
                     fingerprint = _fingerprint(question)
                     if seen.get(question.ordinal) == fingerprint:
                         continue
@@ -437,10 +440,10 @@ async def events(
 
 @router.get("/games/{game_id}")
 async def full(
-    game: Game = Depends(require_result_token),
-    session: AsyncSession = Depends(get_session),
-) -> dict:
-    return full_view(game, questions_from_rows(await _questions(session, game.id)))
+    game: Game = Depends(require_result_token_with_questions),
+) -> Response:
+    body = full_view(game, questions_from_rows(list(game.questions)))
+    return Response(content=json.dumps(body, ensure_ascii=False), media_type="application/json")
 
 
 @router.post(

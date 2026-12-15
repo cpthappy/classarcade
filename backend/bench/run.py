@@ -100,14 +100,17 @@ def _seed(factory, *, questions: int = 10, players: int = 40, answers_per_player
     return game_id, token
 
 
-def _time(label: str, calls: int, fn) -> tuple[str, float, float]:
+def _time(label: str, calls: int, fn, select_count: dict) -> tuple[str, float, float, int]:
     fn()  # warmup
     samples: list[float] = []
+    selects = 0
     for _ in range(calls):
+        select_count["n"] = 0
         started = time.perf_counter()
         fn()
         samples.append((time.perf_counter() - started) * 1000)
-    return label, statistics.median(samples), max(samples)
+        selects = select_count["n"]
+    return label, statistics.median(samples), max(samples), selects
 
 
 async def _sse_fanout(clients: int = 30, questions: int = 5) -> tuple[int, float]:
@@ -229,6 +232,13 @@ def main() -> None:
         get_settings.cache_clear()
 
         with TestClient(app) as client:
+            select_count = {"n": 0}
+
+            @event.listens_for(engine.sync_engine, "before_cursor_execute")
+            def count(conn, cursor, statement, params, context, executemany) -> None:
+                if statement.lstrip().upper().startswith("SELECT"):
+                    select_count["n"] += 1
+
             auth = {"Authorization": f"Bearer {token}"}
             answer_body = {
                 "game_id": str(game_id),
@@ -238,21 +248,29 @@ def main() -> None:
                 "given": {"index": 1},
             }
             rows = [
-                _time("GET /play (10 Fragen)", 200, lambda: client.get(f"/games/{game_id}/play")),
+                _time(
+                    "GET /play (10 Fragen)",
+                    200,
+                    lambda: client.get(f"/games/{game_id}/play"),
+                    select_count,
+                ),
                 _time(
                     "GET /games/{id} voll (10 Fragen)",
                     200,
                     lambda: client.get(f"/games/{game_id}", headers=auth),
+                    select_count,
                 ),
                 _time(
                     "GET /results (40 Spieler)",
                     100,
                     lambda: client.get(f"/results/{token}"),
+                    select_count,
                 ),
                 _time(
                     "POST /answers (neu)",
                     200,
                     lambda: client.post("/answers", json=answer_body),
+                    select_count,
                 ),
                 _time(
                     "POST /games (ohne Generierung)",
@@ -267,12 +285,15 @@ def main() -> None:
                             "ui_language": "de",
                         },
                     ),
+                    select_count,
                 ),
             ]
-            print(f"{'Benchmark':36} {'Median':>10} {'Max':>10}")
-            print("-" * 60)
-            for label, median, maximum in rows:
-                print(f"{label:36} {median:8.1f} ms {maximum:8.1f} ms")
+            print(f"{'Benchmark':36} {'Median':>10} {'Max':>10} {'SELECTs':>8}")
+            print("-" * 70)
+            for label, median, maximum, selects in rows:
+                print(
+                    f"{label:36} {median:8.1f} ms {maximum:8.1f} ms {selects:>8}"
+                )
 
         app.dependency_overrides.clear()
         asyncio.run(engine.dispose())

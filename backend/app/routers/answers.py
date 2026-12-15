@@ -5,7 +5,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import func, select
+from sqlalchemy import and_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -64,30 +64,21 @@ def _validated_given(question: QuizQuestion, given: object) -> dict:
     return {"indices": sorted(indices)}
 
 
-async def _total_score(session: AsyncSession, game_id: UUID, player_id: UUID) -> int:
-    total = (
-        await session.execute(
-            select(func.coalesce(func.sum(Answer.points), 0)).where(
-                Answer.game_id == game_id,
-                Answer.player_id == player_id,
+async def _player_answers(
+    session: AsyncSession, game_id: UUID, player_id: UUID
+) -> list[Answer]:
+    return list(
+        (
+            await session.execute(
+                select(Answer).where(
+                    Answer.game_id == game_id,
+                    Answer.player_id == player_id,
+                )
             )
         )
-    ).scalar_one()
-    return int(total)
-
-
-async def _existing(
-    session: AsyncSession, game_id: UUID, player_id: UUID, item_ref: str
-) -> Answer | None:
-    return (
-        await session.execute(
-            select(Answer).where(
-                Answer.game_id == game_id,
-                Answer.player_id == player_id,
-                Answer.item_ref == item_ref,
-            )
-        )
-    ).scalar_one_or_none()
+        .scalars()
+        .all()
+    )
 
 
 @router.post("/answers", response_model=AnswerFeedback)
@@ -109,33 +100,45 @@ async def submit_answer(
             headers={"Retry-After": str(retry_after)},
         )
 
-    game = await session.get(Game, payload.game_id)
-    if game is None:
+    ordinal = int(payload.item_ref[1:])
+    # Spiel und Frage in einer Query; fehlt die Frage, ist question_row None.
+    row = (
+        await session.execute(
+            select(Game, GameQuestion)
+            .outerjoin(
+                GameQuestion,
+                and_(
+                    GameQuestion.game_id == Game.id,
+                    GameQuestion.ordinal == ordinal,
+                ),
+            )
+            .where(Game.id == payload.game_id)
+        )
+    ).first()
+    if row is None:
         raise ApiError(404, "game_not_found", "Dieses Spiel gibt es nicht.")
+    game, question_row = row
     if is_expired(game):
         raise ApiError(410, "game_expired", "Dieses Spiel ist nicht mehr verfügbar.")
     if is_closed(game):
         raise ApiError(410, "game_closed", "Dieses Spiel wurde beendet.")
-
-    ordinal = int(payload.item_ref[1:])
     if ordinal > game.question_count:
         raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
-
-    row = await session.get(GameQuestion, (game.id, ordinal))
-    if row is None:
+    if question_row is None:
         raise ApiError(409, "game_not_ready", "Diese Frage wird noch erzeugt.")
 
-    question = QuizQuestion.model_validate(row.payload)
+    question = QuizQuestion.model_validate(question_row.payload)
     given = _validated_given(question, payload.given)
 
-    existing = await _existing(session, game.id, payload.player_id, payload.item_ref)
+    # Alle Antworten dieser Person (max. 10) — deckt Idempotenz und Punktestand ab.
+    answers = await _player_answers(session, game.id, payload.player_id)
+    existing = next(
+        (answer for answer in answers if answer.item_ref == payload.item_ref), None
+    )
+    prior_total = sum(answer.points for answer in answers)
     if existing is not None:
         if existing.given == given:
-            return _feedback(
-                question,
-                given,
-                await _total_score(session, game.id, payload.player_id),
-            )
+            return _feedback(question, given, prior_total)
         raise ApiError(
             409,
             "answer_already_submitted",
@@ -143,6 +146,7 @@ async def submit_answer(
         )
 
     correct = question.is_correct_given(given)
+    points = 1 if correct else 0
     session.add(
         Answer(
             game_id=game.id,
@@ -151,7 +155,7 @@ async def submit_answer(
             item_ref=payload.item_ref,
             given=given,
             correct=correct,
-            points=1 if correct else 0,
+            points=points,
         )
     )
     try:
@@ -159,21 +163,16 @@ async def submit_answer(
     except IntegrityError:
         # Zwei parallele Requests: der erste gewinnt.
         await session.rollback()
-        existing = await _existing(session, game.id, payload.player_id, payload.item_ref)
+        answers = await _player_answers(session, game.id, payload.player_id)
+        existing = next(
+            (answer for answer in answers if answer.item_ref == payload.item_ref), None
+        )
         if existing is not None and existing.given == given:
-            return _feedback(
-                question,
-                given,
-                await _total_score(session, game.id, payload.player_id),
-            )
+            return _feedback(question, given, sum(answer.points for answer in answers))
         raise ApiError(
             409,
             "answer_already_submitted",
             "Für diese Frage liegt schon eine Antwort vor.",
         ) from None
 
-    return _feedback(
-        question,
-        given,
-        await _total_score(session, game.id, payload.player_id),
-    )
+    return _feedback(question, given, prior_total + points)

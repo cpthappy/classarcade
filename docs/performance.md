@@ -6,37 +6,55 @@ hier geht es um API, Datenbank und SSE.
 
 ## Gemessen
 
-| Benchmark | Median | Max |
-|---|---|---|
-| `GET /play` (10 Fragen) | 2,1 ms | 4,5 ms |
-| `GET /games/{id}` voll (10 Fragen) | 2,6 ms | 3,5 ms |
-| `GET /results` (40 Spieler × 5 Antworten) | 5,7 ms | 38,3 ms |
-| `POST /answers` (neu) | 3,1 ms | 3,7 ms |
-| `POST /games` (ohne Generierung) | 2,9 ms | 3,5 ms |
-| **SSE-Fanout 30 Clients, 5 Fragen** | **61 SELECTs, ~5 ms Zustellung** | — |
+| Benchmark | Median | Max | SELECTs |
+|---|---|---|---|
+| `GET /play` (10 Fragen) | 2,1 ms | 3,1 ms | **1** |
+| `GET /games/{id}` voll (10 Fragen) | 2,7 ms | 9,1 ms | **1** |
+| `GET /results` (40 Spieler × 5 Antworten) | 6,0 ms | 44,7 ms | **2** |
+| `POST /answers` (neu) | 2,5 ms | 3,3 ms | **2** |
+| `POST /games` (ohne Generierung) | 3,2 ms | 5,6 ms | 0 |
+| **SSE-Fanout 30 Clients, 5 Fragen** | **31 SELECTs, ~6 ms Zustellung** | — | — |
 
-**Vorher/Nachher SSE:** Mit 0,5-s-Polling pro Stream waren es bei 30 Clients
-**181 SELECTs** und ~1,08 s bis alle fertig (Fragen kamen erst mit dem nächsten Poll).
-Mit Event-Bus: **61 SELECTs** (nur die 30 Start-Snapshots à 2 Queries + 1), Zustellung
-innerhalb weniger Millisekunden nach dem Publish.
+SQLite-Zeiten unterschätzen Postgres-Roundtrips — die Query-Zahlen sind der
+übertragbare Gewinn.
 
-## Was geändert wurde
+## Runde 1 — SSE und Speicher
+
+**Vorher:** Jeder SSE-Stream pollte alle 0,5 s mit zwei Queries (Spiel + alle Fragen).
+30 Clients, 5 Fragen: **181 SELECTs**, ~1,08 s bis alle fertig, Fragen bis 500 ms verzögert.
 
 1. **Event-Bus statt Polling (`app/services/events.py`)**
-   - `GenerationService` publiziert `question`, `status`, `done` direkt an Abonnenten;
-     `close` publiziert `error` (`game_closed`).
-   - Jeder SSE-Stream holt einmal den Snapshot (2 Queries) und wartet danach auf
-     Ereignisse statt alle 0,5 s die DB zu fragen.
-   - **Fallback-Resync alle 5 s** (und Heartbeat alle 15 s): verpasste Ereignisse oder
-     Änderungen aus anderem Kontext werden nachgezogen; Dedupe über Payload-Hash.
-   - Queue pro Client ist begrenzt (100); ein langsamer Client verliert Ereignisse,
-     der Resync holt ihn ein — kein Speicherwachstum durch hängende Verbindungen.
-2. **Rate-Limiter räumt auf**: `_hits` wuchs pro fremder IP/Token unbegrenzt
-   (Speicherleck unter Last). Jetzt werden alte Schlüssel ab 4.096 Einträgen
-   höchstens einmal pro Minute entfernt.
+   - `GenerationService` publiziert `question`, `status`, `done`; `close` publiziert
+     `error(game_closed)`; `regenerate` publiziert `status(generating)`.
+   - Jeder Stream holt einmal den Snapshot und wartet danach auf Ereignisse.
+   - **Fallback-Resync alle 5 s**, Heartbeat alle 15 s, Dedupe über Payload-Hash,
+     Queue pro Client begrenzt (100) — langsame Clients holt der Resync ein.
+   - **Ergebnis: 31 SELECTs, ~6 ms Zustellung** nach Publish.
+2. **Rate-Limiter-Speicherleck:** `_hits` wuchs pro fremder IP/Token unbegrenzt.
+   Jetzt Prune alter Schlüssel ab 4.096 Einträgen (höchstens 1×/min).
 3. **Index `ix_games_expires_at`** (Migration `0006`) für den Verfalls-Job.
-4. **SSE-Sessions** waren schon vorher kurzlebig (nur für Prüfung/Snapshot), nicht
-   über die Streamdauer offen.
+
+## Runde 2 — Query-Budgets und Serialisierung
+
+| Endpunkt | vorher | nachher | wie |
+|---|---|---|---|
+| `GET /play` | 2 | **1** | `joinedload(Game.questions)` statt Spiel + Fragen getrennt |
+| `GET /games/{id}` voll | 2 | **1** | Token-Dependency lädt Spiel + Fragen in einer Query |
+| `GET /results` | 3 | **2** | Spiel + Fragen per JOIN, Antworten separat |
+| `POST /answers` (neu) | 5 | **2** | Spiel + Frage per Outer-Join; alle Antworten der Person (≤ 10) in einer Query → Idempotenz + Punktestand ohne zweite Summen-Query |
+| SSE-Snapshot | 2 | **1** | wie `/play` |
+| Generierung (5 Fragen) | ~13 | **~8** | Spiel einmal laden, Frage-1-Referenz einmal laden und an 2–n weitergeben |
+
+Dazu:
+
+- **JSON-Ausgabe ohne `jsonable_encoder`:** `play`, `full` und `results` liefern
+  fertig serialisierte Responses (`json.dumps` / `model_dump_json`) statt dict →
+  FastAPI-Umwandlung.
+- **`DB_POOL_PRE_PING`** per Env abschaltbar (Default `true`); `pool_recycle=1800`
+  ist gesetzt. Pre-Ping kostet pro Checkout eine Extra-Query — wer das sparen will,
+  schaltet es bewusst ab.
+- **Query-Budget-Tests** (`tests/test_query_budget.py`) halten die SELECT-Zahlen je
+  Endpunkt fest, damit Optimierungen nicht unbemerkt zurückfallen.
 
 ## Annahmen und Grenzen
 
@@ -45,5 +63,5 @@ innerhalb weniger Millisekunden nach dem Publish.
   verpassen (Resync fängt es nach 5 s auf, aber Latenz leidet). Skalierung später:
   Redis für Bus + Limits.
 - Der Event-Bus hält keine Historie; Reconnect nutzt den Snapshot (`GET /play`).
-- SQLite-Benchmarks unterschätzen Postgres-Latenz; die Größenordnung der
-  Query-Einsparung (3× weniger SELECTs, Zustellung statt Poll-Intervall) überträgt sich.
+- Validierung der Frage-Payloads (Pydantic) passiert weiter pro Read; bei ≤ 10 Fragen
+  ist das im Messrauschen.

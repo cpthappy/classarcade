@@ -262,11 +262,19 @@ class GenerationService:
                 if game is None:
                     return
                 count = game.question_count
+                context = context_from_game(game)
 
-            await self._generate_question(game_id, 1)
+            await self._generate_question(game_id, 1, context=context)
             if count > 1:
+                async with self._session_factory() as session:
+                    reference = await self._reference_prompt(session, game_id)
                 await asyncio.gather(
-                    *(self._generate_question(game_id, ordinal) for ordinal in range(2, count + 1)),
+                    *(
+                        self._generate_question(
+                            game_id, ordinal, context=context, reference=reference
+                        )
+                        for ordinal in range(2, count + 1)
+                    ),
                     return_exceptions=True,
                 )
         except Exception:
@@ -289,7 +297,13 @@ class GenerationService:
             logger.exception("Status für Spiel %s konnte nicht gesetzt werden", game_id)
 
     async def _generate_question(
-        self, game_id: UUID, ordinal: int, *, reserved: bool = False
+        self,
+        game_id: UUID,
+        ordinal: int,
+        *,
+        reserved: bool = False,
+        context: GameContext | None = None,
+        reference: str | None = None,
     ) -> None:
         key = (game_id, ordinal)
         if not reserved:
@@ -297,12 +311,13 @@ class GenerationService:
                 return
             self._running.add(key)
         try:
-            async with self._session_factory() as session:
-                game = await session.get(Game, game_id)
-                if game is None:
-                    return
-                reference = await self._reference_prompt(session, game_id)
-                context = context_from_game(game)
+            if context is None:
+                async with self._session_factory() as session:
+                    game = await session.get(Game, game_id)
+                    if game is None:
+                        return
+                    reference = await self._reference_prompt(session, game_id)
+                    context = context_from_game(game)
 
             question, attempts = await generate_question(
                 self._settings, context, ordinal, reference
