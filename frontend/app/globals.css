@@ -1,121 +1,227 @@
-/* M1-Skelett: Papier und Tinte wie die Team-Übersicht, keine Fremdschriften. */
+/* Designsystem v1, Quelle ist docs/design.md.
+   Helle und dunkle Fassung sind gleichwertig, keine Umkehrung der Farben. */
+
 :root {
-  --paper: #f4f6fa;
+  /* Flächen */
+  --paper: #f5f7fb;
   --surface: #ffffff;
-  --ink: #101528;
-  --muted: #5b6478;
-  --line: #dde2ec;
-  --accent: #2a3fd0;
-  --good: #1c7a50;
-  --bad: #b02a2a;
-  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
-  --font-body: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --surface-2: #f1f4f9;
+  --ink: #1f2937;
+  --muted: #5f6b7a;
+  --line: #e5e9f0;
+  --line-strong: #d5dbe5;
+
+  /* Leitfarbe */
+  --primary: #1a73e8;
+  --primary-ink: #ffffff;
+  --primary-soft: #e8f0fe;
+
+  /* Antwortfarben */
+  --teal: #0b7a6b;
+  --teal-soft: #ddf3ee;
+  --coral: #c2412d;
+  --coral-soft: #fbe3dd;
+  --honey: #8a5a00;
+  --honey-soft: #fff0cc;
+  --violet: #6d4aff;
+  --violet-soft: #eee9ff;
+
+  /* Rückmeldung */
+  --good: #188038;
+  --good-soft: #e6f4ea;
+  --bad: #d93025;
+  --bad-soft: #fce8e6;
+
+  /* Radien */
+  --r: 22px;
+  --r-sm: 14px;
+  --r-xs: 10px;
+  --pill: 999px;
+
+  /* Abstände */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 32px;
+  --s-8: 40px;
+
+  /* Breiten */
+  --shell: 1080px;
+  --reading: 720px;
+  --break: 860px;
+
+  --shadow: 0 1px 2px rgba(32, 33, 36, 0.08), 0 8px 24px rgba(32, 33, 36, 0.07);
+
+  --font-display: var(--font-manrope), "Segoe UI", system-ui, sans-serif;
+  --font-body: var(--font-inter), "Segoe UI", system-ui, sans-serif;
+
+  color-scheme: light;
 }
 
+/* Warmes Anthrazit, eigene Palette statt Umkehrung. */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #0c1018;
-    --surface: #151b27;
-    --ink: #e8ebf3;
-    --muted: #98a1b4;
-    --line: #273043;
-    --accent: #8f9dff;
-    --good: #6fd3a2;
-    --bad: #ff8f8f;
+  :root:not([data-theme="light"]) {
+    --paper: #161513;
+    --surface: #1f1e1b;
+    --surface-2: #292824;
+    --ink: #f0ede7;
+    --muted: #a7a29a;
+    --line: #383530;
+    --line-strong: #4a4640;
+    --primary: #9ab8e8;
+    --primary-ink: #16181d;
+    --primary-soft: #2b3038;
+    --teal: #83cbbd;
+    --teal-soft: #21322f;
+    --coral: #e39a88;
+    --coral-soft: #392521;
+    --honey: #e6c27c;
+    --honey-soft: #352b1a;
+    --violet: #b9a9e8;
+    --violet-soft: #2d2938;
+    --good: #86cfa6;
+    --good-soft: #1e2e25;
+    --bad: #e79a94;
+    --bad-soft: #382322;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 28px rgba(0, 0, 0, 0.4);
     color-scheme: dark;
   }
 }
 
-* {
+:root[data-theme="dark"] {
+  --paper: #161513;
+  --surface: #1f1e1b;
+  --surface-2: #292824;
+  --ink: #f0ede7;
+  --muted: #a7a29a;
+  --line: #383530;
+  --line-strong: #4a4640;
+  --primary: #9ab8e8;
+  --primary-ink: #16181d;
+  --primary-soft: #2b3038;
+  --teal: #83cbbd;
+  --teal-soft: #21322f;
+  --coral: #e39a88;
+  --coral-soft: #392521;
+  --honey: #e6c27c;
+  --honey-soft: #352b1a;
+  --violet: #b9a9e8;
+  --violet-soft: #2d2938;
+  --good: #86cfa6;
+  --good-soft: #1e2e25;
+  --bad: #e79a94;
+  --bad-soft: #382322;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  padding: 0 20px 80px;
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-body);
-  font-size: 17px;
-  line-height: 1.6;
+  font-size: 1rem;
+  line-height: 1.55;
+  -webkit-text-size-adjust: 100%;
 }
 
-.wrap {
-  max-width: 720px;
-  margin: 0 auto;
-  padding-top: 72px;
-}
-
-.mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: var(--accent);
-  color: #fff;
-  display: grid;
-  place-items: center;
+h1,
+h2,
+h3 {
   font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 0.85rem;
-  margin-bottom: 28px;
-}
-
-h1 {
-  font-family: var(--font-display);
-  font-size: clamp(2.2rem, 6vw, 3.4rem);
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  margin: 0 0 16px;
+  line-height: 1.15;
+  margin: 0;
   text-wrap: balance;
 }
 
-.lead {
-  color: var(--muted);
-  max-width: 52ch;
-  margin: 0 0 36px;
+h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 800;
 }
 
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 8px 16px;
-  font-size: 0.9rem;
+h2 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 800;
 }
 
-.dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--good);
+h3 {
+  font-size: 1.15rem;
+  font-weight: 700;
 }
 
-.dot.offline {
-  background: var(--bad);
-}
-
-.next {
-  margin-top: 44px;
-  border-top: 1px solid var(--line);
-  padding-top: 22px;
-  font-size: 0.92rem;
-  color: var(--muted);
-}
-
-.next h2 {
-  font-family: var(--font-display);
-  font-size: 0.78rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink);
-  margin: 0 0 10px;
-}
-
-.next ol {
+p {
   margin: 0;
-  padding-left: 20px;
+}
+
+a {
+  color: var(--primary);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* Hülle und Lesespalte, Umbrüche nach docs/design.md §4. */
+.shell {
+  width: 100%;
+  max-width: var(--shell);
+  margin: 0 auto;
+  padding: 0 var(--s-5);
+}
+
+.reading {
+  max-width: var(--reading);
+}
+
+/* Schriftrollen aus docs/design.md §2. */
+.hint {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.label {
+  display: block;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

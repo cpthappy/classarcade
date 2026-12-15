@@ -1,0 +1,78 @@
+/* Startseite des M1-Skeletts. Wird ersetzt, sobald es echte Einstiege gibt. */
+
+.page {
+  padding: 0 var(--s-5) var(--s-8);
+}
+
+.wrap {
+  max-width: var(--reading);
+  margin: 0 auto;
+  padding-top: 72px;
+}
+
+.mark {
+  width: 34px;
+  height: 34px;
+  margin-bottom: var(--s-7);
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-xs);
+  background: var(--primary);
+  color: var(--primary-ink);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.title {
+  margin-bottom: var(--s-4);
+}
+
+.lead {
+  max-width: 52ch;
+  margin-bottom: var(--s-7);
+  color: var(--muted);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-2) var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  background: var(--surface);
+  font-size: 0.9rem;
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--good);
+}
+
+.dot.offline {
+  background: var(--bad);
+}
+
+.next {
+  margin-top: var(--s-8);
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.next h2 {
+  margin-bottom: var(--s-2);
+  color: var(--ink);
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.next ol {
+  margin: 0;
+  padding-left: var(--s-5);
+}
