@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class Arcade Designvarianten</title>
+<meta name="claude:search" content="Drei Designvarianten für Class Arcade im Vergleich: Klar, Frisch und Fokus. Jede zeigt Palette und Schüleransicht. Gewählt wurde A als Grundlage mit Wärme und Antwortfarben aus B.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root { --page:#edf0f5; --card:#fff; --ink:#101828; --muted:#667085; --line:#dfe4ec; --indigo:#4f46e5; --indigo-soft:#eef0ff; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font-family:"Inter",system-ui,sans-serif; font-size:16px; line-height:1.5; padding:24px 20px 64px; }
+h1,h2 { margin:0; line-height:1.15; letter-spacing:-.02em; }
+h1 { font-family:"Manrope",sans-serif; font-weight:800; font-size:clamp(1.8rem,4vw,2.6rem); }
+h2 { font-family:var(--v-font); font-weight:800; font-size:1.3rem; }
+p { margin:0; }
+.shell { max-width:1080px; margin:0 auto; }
+.topbar { display:flex; flex-wrap:wrap; align-items:center; gap:12px 18px; padding:12px 16px; background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px rgba(16,24,40,.05); }
+.brand { display:flex; align-items:center; gap:10px; font-family:"Manrope",sans-serif; font-weight:800; font-size:1rem; }
+.mark { width:28px; height:28px; border-radius:9px; background:linear-gradient(135deg,#1a73e8,#6d4aff); display:grid; place-items:center; color:#fff; font-size:.78rem; font-weight:800; }
+.badge { font-size:.64rem; letter-spacing:.09em; text-transform:uppercase; font-weight:700; color:var(--indigo); background:var(--indigo-soft); padding:3px 9px; border-radius:999px; }
+.hero { padding:40px 0 8px; }
+.hero p { color:var(--muted); margin-top:8px; }
+.hero b { color:var(--ink); }
+.grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-top:20px; }
+.v { border-radius:24px; padding:18px; background:var(--v-paper); border:1px solid var(--v-line); display:flex; flex-direction:column; gap:14px; }
+.v[data-v="a"] { --v-paper:#f7f9fc; --v-surface:#fff; --v-ink:#1f1f1f; --v-muted:#5f6368; --v-line:#e3e7ee; --v-primary:#1a73e8; --v-primary-soft:#e8f0fe; --v-a1:#1a73e8; --v-a1-soft:#e8f0fe; --v-a2:#188038; --v-a2-soft:#e6f4ea; --v-a3:#b06000; --v-a3-soft:#fef7e0; --v-a4:#d93025; --v-a4-soft:#fce8e6; --v-good:#188038; --v-good-soft:#e6f4ea; --v-font:"Manrope","Inter",sans-serif; --v-r:14px; }
+.v[data-v="b"] { --v-paper:#f4f8f6; --v-surface:#fff; --v-ink:#16211c; --v-muted:#5b6b63; --v-line:#e0e8e3; --v-primary:#0b7a6b; --v-primary-soft:#ddf3ee; --v-a1:#0b7a6b; --v-a1-soft:#ddf3ee; --v-a2:#c2412d; --v-a2-soft:#fbe3dd; --v-a3:#8a5a00; --v-a3-soft:#fff0cc; --v-a4:#6d4aff; --v-a4-soft:#eee9ff; --v-good:#0b7a6b; --v-good-soft:#ddf3ee; --v-font:"DM Sans","Inter",sans-serif; --v-r:18px; }
+.v[data-v="c"] { --v-paper:#f6f7fb; --v-surface:#fff; --v-ink:#101828; --v-muted:#667085; --v-line:#e4e7ec; --v-primary:#4f46e5; --v-primary-soft:#eef0ff; --v-a1:#4f46e5; --v-a1-soft:#eef0ff; --v-a2:#4d7c0f; --v-a2-soft:#f1f9e3; --v-a3:#be185d; --v-a3-soft:#fdebf5; --v-a4:#0e7490; --v-a4-soft:#e0f7fa; --v-good:#15803d; --v-good-soft:#e8f7ee; --v-font:"Plus Jakarta Sans","Inter",sans-serif; --v-r:10px; }
+.v-head { display:flex; align-items:center; gap:10px; }
+.v-num { width:30px; height:30px; border-radius:9px; background:var(--v-primary); color:#fff; display:grid; place-items:center; font-family:var(--v-font); font-weight:800; font-size:.86rem; }
+.palette { display:flex; gap:6px; }
+.palette span { width:26px; height:26px; border-radius:7px; border:1px solid rgba(0,0,0,.08); }
+.phone { background:var(--v-surface); border:1px solid var(--v-line); border-radius:26px; padding:7px; box-shadow:0 1px 2px rgba(32,33,36,.08),0 8px 20px rgba(32,33,36,.07); }
+.screen { background:var(--v-paper); border-radius:20px; padding:12px; min-height:300px; display:flex; flex-direction:column; gap:8px; }
+.notch { width:48px; height:4px; border-radius:999px; background:var(--v-line); margin:0 auto 4px; }
+.p-top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.pill { font-size:.62rem; font-weight:600; color:var(--v-primary); background:var(--v-primary-soft); padding:3px 8px; border-radius:999px; }
+.score { font-family:var(--v-font); font-weight:700; font-size:.72rem; }
+.score small { font-family:"Inter",sans-serif; color:var(--v-muted); font-weight:500; font-size:.56rem; }
+.bar { height:5px; border-radius:999px; background:var(--v-line); overflow:hidden; }
+.bar span { display:block; height:100%; width:40%; background:var(--v-primary); border-radius:999px; }
+.p-title { font-family:var(--v-font); font-weight:700; font-size:.86rem; }
+.p-q { font-family:var(--v-font); font-weight:700; font-size:.8rem; line-height:1.3; }
+.answers { display:grid; gap:5px; }
+.answer { display:flex; align-items:center; gap:7px; padding:7px 8px; background:var(--v-surface); border:1px solid var(--v-line); border-radius:var(--v-r); font-size:.66rem; }
+.answer .k { width:20px; height:20px; flex:none; border-radius:6px; display:grid; place-items:center; font-size:.56rem; font-weight:700; }
+.k-a { background:var(--v-a1-soft); color:var(--v-a1); }
+.k-b { background:var(--v-a2-soft); color:var(--v-a2); }
+.k-c { background:var(--v-a3-soft); color:var(--v-a3); }
+.k-d { background:var(--v-a4-soft); color:var(--v-a4); }
+.answer.sel { border-color:var(--v-primary); box-shadow:0 0 0 1px var(--v-primary); }
+.p-feedback { background:var(--v-good-soft); border-left:3px solid var(--v-good); border-radius:8px; padding:7px 9px; font-size:.62rem; }
+.p-feedback b { color:var(--v-good); }
+.p-btn { width:100%; border:0; border-radius:var(--v-r); padding:8px 12px; background:var(--v-primary); color:#fff; font-weight:600; font-size:.72rem; margin-top:auto; }
+table { width:100%; border-collapse:collapse; margin-top:24px; background:var(--card); border:1px solid var(--line); border-radius:16px; overflow:hidden; font-size:.86rem; }
+th,td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+thead th { font-size:.68rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+tbody th { font-weight:600; color:var(--muted); white-space:nowrap; }
+tr:last-child td, tr:last-child th { border-bottom:0; }
+.foot { margin-top:24px; font-size:.76rem; color:var(--muted); display:flex; flex-wrap:wrap; gap:6px 18px; }
+@media (max-width:860px) { .grid { grid-template-columns:1fr; } }
+@media (max-width:560px) { body { padding:14px 13px 44px; } table { font-size:.78rem; } th,td { padding:8px 7px; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand"><span class="mark">CA</span> Class Arcade</div>
+    <span class="badge">Auswahl</span>
+  </header>
+
+  <section class="hero">
+    <h1>Designvarianten</h1>
+    <p>Gewählt: <b>A als Grundlage, Wärme und Antwortfarben aus B.</b></p>
+  </section>
+
+  <div class="grid">
+    <section class="v" data-v="a">
+      <div class="v-head"><span class="v-num">A</span><h2>Klar</h2></div>
+      <div class="palette">
+        <span style="background:#1a73e8"></span><span style="background:#e8f0fe"></span>
+        <span style="background:#188038"></span><span style="background:#f9ab00"></span>
+        <span style="background:#d93025"></span><span style="background:#f7f9fc"></span>
+      </div>
+      <div class="phone"><div class="screen">
+        <div class="notch"></div>
+        <div class="p-top"><span class="pill">Frage 2 von 5</span><span class="score">4 <small>Punkte</small></span></div>
+        <div class="bar"><span></span></div>
+        <p class="p-title">Photosynthese</p>
+        <p class="p-q">Welcher Farbstoff fängt das Licht in den Blättern ein?</p>
+        <div class="answers">
+          <div class="answer"><span class="k k-a">A</span>Hämoglobin</div>
+          <div class="answer"><span class="k k-b">B</span>Karotin</div>
+          <div class="answer"><span class="k k-c">C</span>Melanin</div>
+          <div class="answer sel"><span class="k k-d">D</span>Chlorophyll</div>
+        </div>
+        <div class="p-feedback"><b>Richtig.</b> Chlorophyll reflektiert grünes Licht.</div>
+        <button class="p-btn" type="button">Weiter</button>
+      </div></div>
+    </section>
+
+    <section class="v" data-v="b">
+      <div class="v-head"><span class="v-num">B</span><h2>Frisch</h2></div>
+      <div class="palette">
+        <span style="background:#0b7a6b"></span><span style="background:#ddf3ee"></span>
+        <span style="background:#c2412d"></span><span style="background:#e8a300"></span>
+        <span style="background:#6d4aff"></span><span style="background:#f4f8f6"></span>
+      </div>
+      <div class="phone"><div class="screen">
+        <div class="notch"></div>
+        <div class="p-top"><span class="pill">Frage 2 von 5</span><span class="score">4 <small>Punkte</small></span></div>
+        <div class="bar"><span></span></div>
+        <p class="p-title">Photosynthese</p>
+        <p class="p-q">Welcher Farbstoff fängt das Licht in den Blättern ein?</p>
+        <div class="answers">
+          <div class="answer"><span class="k k-a">A</span>Hämoglobin</div>
+          <div class="answer"><span class="k k-b">B</span>Karotin</div>
+          <div class="answer"><span class="k k-c">C</span>Melanin</div>
+          <div class="answer sel"><span class="k k-d">D</span>Chlorophyll</div>
+        </div>
+        <div class="p-feedback"><b>Richtig.</b> Chlorophyll reflektiert grünes Licht.</div>
+        <button class="p-btn" type="button">Weiter</button>
+      </div></div>
+    </section>
+
+    <section class="v" data-v="c">
+      <div class="v-head"><span class="v-num">C</span><h2>Fokus</h2></div>
+      <div class="palette">
+        <span style="background:#4f46e5"></span><span style="background:#eef0ff"></span>
+        <span style="background:#84cc16"></span><span style="background:#ec4899"></span>
+        <span style="background:#06b6d4"></span><span style="background:#f6f7fb"></span>
+      </div>
+      <div class="phone"><div class="screen">
+        <div class="notch"></div>
+        <div class="p-top"><span class="pill">Frage 2 von 5</span><span class="score">4 <small>Punkte</small></span></div>
+        <div class="bar"><span></span></div>
+        <p class="p-title">Photosynthese</p>
+        <p class="p-q">Welcher Farbstoff fängt das Licht in den Blättern ein?</p>
+        <div class="answers">
+          <div class="answer"><span class="k k-a">A</span>Hämoglobin</div>
+          <div class="answer"><span class="k k-b">B</span>Karotin</div>
+          <div class="answer"><span class="k k-c">C</span>Melanin</div>
+          <div class="answer sel"><span class="k k-d">D</span>Chlorophyll</div>
+        </div>
+        <div class="p-feedback"><b>Richtig.</b> Chlorophyll reflektiert grünes Licht.</div>
+        <button class="p-btn" type="button">Weiter</button>
+      </div></div>
+    </section>
+  </div>
+
+  <table>
+    <thead><tr><th></th><th>A Klar</th><th>B Frisch</th><th>C Fokus</th></tr></thead>
+    <tbody>
+      <tr><th>Gefühl</th><td>aufgeräumt</td><td>freundlich</td><td>ruhig</td></tr>
+      <tr><th>Farbe</th><td>Blau führt</td><td>Petrol und Koralle</td><td>Indigo und Akzente</td></tr>
+      <tr><th>Form</th><td>weich</td><td>runder</td><td>knapper</td></tr>
+      <tr><th>Schrift</th><td>Manrope</td><td>DM Sans</td><td>Plus Jakarta Sans</td></tr>
+    </tbody>
+  </table>
+
+  <div class="foot">
+    <span>Class Arcade · Auswahl</span>
+    <span>Stand 15.12.2026</span>
+  </div>
+</div>
+</body>
+</html>
