@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
 from app.db import get_session
-from app.deps import client_ip, get_rate_limiter, is_expired
+from app.deps import client_ip, get_rate_limiter, is_closed, is_expired
 from app.errors import ApiError
 from app.models import Answer, Game, GameQuestion
 from app.ratelimit import RateLimiter
@@ -114,6 +114,8 @@ async def submit_answer(
         raise ApiError(404, "game_not_found", "Dieses Spiel gibt es nicht.")
     if is_expired(game):
         raise ApiError(410, "game_expired", "Dieses Spiel ist nicht mehr verfügbar.")
+    if is_closed(game):
+        raise ApiError(410, "game_closed", "Dieses Spiel wurde beendet.")
 
     ordinal = int(payload.item_ref[1:])
     if ordinal > game.question_count:

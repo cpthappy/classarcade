@@ -101,6 +101,7 @@ Spiels geliefert, wenn das Spiel bekannt ist, sonst Deutsch.
 | 409 | `answer_already_submitted` | für dieses Item liegt bereits eine **andere** Antwort vor |
 | 409 | `game_not_ready` | Aktion setzt `status=ready` voraus (z. B. Auswertung) |
 | 410 | `game_expired` | `expires_at` überschritten |
+| 410 | `game_closed` | Lehrkraft hat das Spiel beendet (`closed_at`) |
 | 413 | `source_too_large` | Datei oder Download über 5 MB |
 | 422 | `validation_error` | Pydantic-Validierung; `details` enthält die Feldpfade |
 | 422 | `source_unreadable` | Quelle nicht lesbar: Scan ohne Text, Seite ohne Text, kein Transkript, SSRF-Abwehr |
@@ -144,6 +145,7 @@ damit Compose-Healthcheck und Deploy-Skripte nicht angefasst werden müssen.
 | `POST` | `/api/games/{id}/questions/{ordinal}/regenerate` | Lehrkraft 🔒 | eine Frage neu erzeugen |
 | `POST` | `/api/answers` | Spieler:in | Antwort abgeben, sofortiges Feedback |
 | `GET` | `/api/results/{token}` | Lehrkraft 🔒 | Auswertung pro Frage und pro Person |
+| `POST` | `/api/games/{id}/close` | Lehrkraft 🔒 | Spiel beenden; danach 410 `game_closed`, Auswertung bleibt lesbar |
 | `GET` | `/api/health/live`, `/api/health/ready` | Infra | Liveness/Readiness (bestehend, Route ohne Präfix: `/health/...`) |
 
 🔒 = `Authorization: Bearer <result_token>` erforderlich.
@@ -472,6 +474,7 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
     "ui_language": "de",
     "difficulty": "medium",
     "status": "ready",
+    "closed_at": null,
     "created_at": "2026-12-15T11:50:00Z",
     "expires_at": "2026-12-22T11:50:00Z"
   },
@@ -521,6 +524,26 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
 - 404 für unbekannte Tokens, **ohne** Hinweis, ob die ID existiert; 410 abgelaufen.
 - Token-Vergleich in konstanter Zeit (`secrets.compare_digest`).
 
+### 4.8 `POST /api/games/{id}/close` 🔒
+
+Beendet ein Spiel für die Klasse (z. B. nach der Stunde).
+
+**Response 200**
+
+```json
+{
+  "game_id": "3f2a9c1e-7b4d-4e2f-9a10-5c8d6e7f8a90",
+  "status": "closed",
+  "closed_at": "2026-12-15T12:30:00Z"
+}
+```
+
+- Idempotent: ein zweiter Aufruf liefert dasselbe `closed_at`.
+- Danach antworten `/play`, `/events`, `/answers`, die Vollansicht und `regenerate`
+  mit **410 `game_closed`**; `GET /results/{token}` bleibt lesbar und zeigt `closed_at`.
+- Abgelaufen geht vor: ist `expires_at` überschritten, kommt `game_expired`.
+- 401 bei fehlendem/falschem Token, 404 bei unbekannter ID.
+
 ---
 
 ## 5. Querschnitt: Verfall
@@ -564,7 +587,7 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
 | Ort | Änderung |
 |---|---|
 | `answers` | zusätzliche Spalte `player_id uuid not null`, Unique-Index `(game_id, player_id, item_ref)` |
-| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47) und `difficulty` (#52); Migrationen `0002`–`0004` |
+| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47), `difficulty` (#52) und `closed_at` (#54); Migrationen `0002`–`0005` |
 | `games_questions` | unverändert |
 | `backend/schemas/api.py` | **neu in M2**: Request/Response-Modelle für alle Endpunkte oben |
 | `backend/app/routers/` | **neu in M2**: `games.py`, `answers.py`, `results.py` — ohne `/api`-Präfix in `main.py` einbinden |

@@ -135,6 +135,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
             ui_language=game.ui_language,
             difficulty=game.difficulty or "medium",
             status=game.status,
+            closed_at=utc(game.closed_at) if game.closed_at else None,
             created_at=utc(game.created_at),
             expires_at=utc(game.expires_at),
         ),
