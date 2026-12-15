@@ -1,0 +1,13 @@
+# Staging: TLS kommt von Caddy, beide Domains zeigen auf dieselbe Next.js-App.
+# playclassarcade.com  — Lehrkräfte: Generator, Vorschau, Auswertung
+# joinclassarcade.com  — Klasse: /play/{id}
+
+playclassarcade.com {
+	encode zstd gzip
+	reverse_proxy frontend:3000
+}
+
+joinclassarcade.com {
+	encode zstd gzip
+	reverse_proxy frontend:3000
+}

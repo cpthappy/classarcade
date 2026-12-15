@@ -12,7 +12,7 @@ Noch kein API-Code, bisher nur der Vertrag: das Spiel-JSON v1.
 
 ```sh
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements-dev.txt
 
 # Tests
 .venv/bin/python -m pytest

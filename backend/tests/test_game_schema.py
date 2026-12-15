@@ -118,4 +118,6 @@ def test_json_schema_ist_renderer_vertrag() -> None:
     assert schema["properties"]["type"]["const"] == "quiz_race"
     assert schema["properties"]["game_id"]["format"] == "uuid"
     assert "correct_index" in schema["$defs"]["QuizQuestion"]["properties"]
-    assert "correct_index" not in PublicQuizRaceGame.model_json_schema()["$defs"]["PublicQuestion"]["properties"]
+    public_props = PublicQuizRaceGame.model_json_schema()["$defs"]["PublicQuestion"]["properties"]
+    assert "correct_index" not in public_props
+    assert "explanation" not in public_props
