@@ -3,33 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { MODES } from "@/lib/modes";
+
 import { ThemeSwitch } from "./theme-switch";
 
 import styles from "./app-sidebar.module.css";
-
-type ModeItem = {
-  href: string;
-  name: string;
-  description: string;
-};
-
-const MODES: ModeItem[] = [
-  {
-    href: "/create",
-    name: "Quiz",
-    description: "Fünf Fragen, Mehrfachauswahl.",
-  },
-  {
-    href: "/klausurtrainer",
-    name: "Klausurtrainer",
-    description: "Mehr Fragen, Rückmeldung am Ende.",
-  },
-  {
-    href: "/hausaufgaben",
-    name: "Hausaufgaben",
-    description: "Kurze Einheit, sofortige Rückmeldung.",
-  },
-];
 
 export function AppSidebar() {
   const pathname = usePathname();
@@ -50,7 +28,7 @@ export function AppSidebar() {
 
           return (
             <Link
-              key={mode.name}
+              key={mode.id}
               href={mode.href}
               className={styles.item}
               aria-current={active ? "page" : undefined}
