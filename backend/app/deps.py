@@ -13,6 +13,7 @@ from app.db import get_session
 from app.errors import ApiError
 from app.models import Game
 from app.ratelimit import DailyBudget, RateLimiter
+from app.services.events import EventBus
 from app.services.generation import GenerationService
 
 MESSAGES = {
@@ -37,6 +38,10 @@ def get_rate_limiter(request: Request) -> RateLimiter:
 
 def get_daily_budget(request: Request) -> DailyBudget:
     return request.app.state.daily_budget
+
+
+def get_event_bus(request: Request) -> EventBus:
+    return request.app.state.event_bus
 
 
 def is_expired(game: Game, now: datetime | None = None) -> bool:

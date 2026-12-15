@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings
 from app.models import Game, GameQuestion
+from app.services.events import EventBus
 from schemas.game import GeneratedQuestion, QuizQuestion
 
 logger = logging.getLogger(__name__)
@@ -225,9 +226,11 @@ class GenerationService:
         self,
         session_factory: async_sessionmaker[AsyncSession],
         settings: Settings,
+        event_bus: EventBus | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._settings = settings
+        self._events = event_bus
         self._running: set[tuple[UUID, int]] = set()
         self._tasks: set[asyncio.Task] = set()
 
@@ -320,6 +323,14 @@ class GenerationService:
                 else:
                     row.payload = payload
                 await session.commit()
+            if self._events is not None:
+                self._events.publish(
+                    game_id,
+                    {
+                        "type": "question",
+                        "question": question.to_public().model_dump(mode="json"),
+                    },
+                )
         except GenerationError as exc:
             logger.warning("Frage %s für Spiel %s bleibt offen: %s", ordinal, game_id, exc)
         finally:
@@ -349,6 +360,17 @@ class GenerationService:
             else:
                 game.status = "partial"
             await session.commit()
+            count = game.question_count
+            status = game.status
+        if self._events is not None:
+            self._events.publish(
+                game_id,
+                {"type": "status", "status": status, "expected_question_count": count},
+            )
+            self._events.publish(
+                game_id,
+                {"type": "done", "status": status, "expected_question_count": count},
+            )
 
     async def shutdown(self) -> None:
         """Offene Generierungs-Tasks beim Herunterfahren abbrechen."""

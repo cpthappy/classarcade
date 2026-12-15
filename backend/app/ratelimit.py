@@ -11,15 +11,19 @@ from collections import deque
 from datetime import UTC, date, datetime, timedelta
 
 WINDOW_SECONDS = 3600
+MAX_TRACKED_KEYS = 4096
+PRUNE_INTERVAL_SECONDS = 60.0
 
 
 class RateLimiter:
     def __init__(self) -> None:
         self._hits: dict[str, deque[float]] = {}
+        self._last_prune = time.monotonic()
 
     def allow(self, key: str, limit_per_hour: int) -> tuple[bool, int]:
         """Prüft und zählt einen Treffer. Liefert (erlaubt, retry_after_s)."""
         now = time.monotonic()
+        self._maybe_prune(now)
         window_start = now - WINDOW_SECONDS
         hits = self._hits.setdefault(key, deque())
         while hits and hits[0] <= window_start:
@@ -31,6 +35,23 @@ class RateLimiter:
 
         hits.append(now)
         return True, 0
+
+    def _maybe_prune(self, now: float) -> None:
+        """Entfernt leere/alte Schlüssel, damit fremde IPs den Speicher nicht füllen."""
+        if (
+            len(self._hits) < MAX_TRACKED_KEYS
+            or now - self._last_prune < PRUNE_INTERVAL_SECONDS
+        ):
+            return
+        self._last_prune = now
+        cutoff = now - WINDOW_SECONDS
+        stale = [
+            key
+            for key, hits in self._hits.items()
+            if not hits or hits[-1] <= cutoff
+        ]
+        for key in stale:
+            del self._hits[key]
 
 
 def seconds_until_midnight_utc() -> int:

@@ -9,7 +9,9 @@ from uuid import UUID, uuid4
 
 from app.models import Game, GameQuestion
 from app.routers.games import _event_stream
+from app.services.events import EventBus
 from app.services.sources import SourceError, SourceMaterial
+from schemas.game import QuizQuestion
 
 
 def _form(**overrides):
@@ -233,7 +235,8 @@ def test_sse_stream_liefert_fragen_status_und_done(test_app) -> None:
             )
             await session.commit()
 
-        stream = _event_stream(test_app.factory, game_id)
+        bus = EventBus()
+        stream = _event_stream(test_app.factory, game_id, bus)
         names: list[str] = []
         snapshot = await anext(stream)
         names.append(_event_name(snapshot))
@@ -241,24 +244,35 @@ def test_sse_stream_liefert_fragen_status_und_done(test_app) -> None:
         assert payload["status"] == "generating"
         assert len(payload["game"]["questions"]) == 1
 
+        second_payload = {
+            "ordinal": 2,
+            "prompt": "Frage 2?",
+            "options": ["A", "B", "C", "D"],
+            "correct_index": 2,
+            "explanation": "Weil C.",
+        }
         async with test_app.factory() as session:
             session.add(
-                GameQuestion(
-                    game_id=game_id,
-                    ordinal=2,
-                    payload={
-                        "ordinal": 2,
-                        "prompt": "Frage 2?",
-                        "options": ["A", "B", "C", "D"],
-                        "correct_index": 2,
-                        "explanation": "Weil C.",
-                    },
-                )
+                GameQuestion(game_id=game_id, ordinal=2, payload=second_payload)
             )
             game = await session.get(Game, game_id)
             assert game is not None
             game.status = "ready"
             await session.commit()
+
+        question = QuizQuestion.model_validate(second_payload)
+        bus.publish(
+            game_id,
+            {"type": "question", "question": question.to_public().model_dump(mode="json")},
+        )
+        bus.publish(
+            game_id,
+            {"type": "status", "status": "ready", "expected_question_count": 2},
+        )
+        bus.publish(
+            game_id,
+            {"type": "done", "status": "ready", "expected_question_count": 2},
+        )
 
         async for raw in stream:
             names.append(_event_name(raw))
@@ -269,6 +283,107 @@ def test_sse_stream_liefert_fragen_status_und_done(test_app) -> None:
     names = asyncio.run(asyncio.wait_for(run(), timeout=5))
 
     assert names == ["snapshot", "question", "status", "done"]
+
+
+def test_sse_fallback_resync_ohne_bus(test_app, monkeypatch) -> None:
+    monkeypatch.setattr("app.routers.games.RESYNC_SECONDS", 0.05)
+    game_id = uuid4()
+    token = f"token-{game_id}"
+
+    async def run() -> list[str]:
+        from datetime import UTC, datetime, timedelta
+
+        now = datetime.now(UTC)
+        async with test_app.factory() as session:
+            session.add(
+                Game(
+                    id=game_id,
+                    result_token=token,
+                    status="generating",
+                    type="quiz_race",
+                    title="T",
+                    topic="T",
+                    grade_level="K",
+                    content_language="de",
+                    ui_language="de",
+                    question_count=2,
+                    question_types=["single_choice"],
+                    created_at=now,
+                    expires_at=now + timedelta(days=7),
+                )
+            )
+            await session.commit()
+
+        stream = _event_stream(test_app.factory, game_id, None)
+        names = [_event_name(await anext(stream))]
+        async with test_app.factory() as session:
+            session.add(
+                GameQuestion(
+                    game_id=game_id,
+                    ordinal=1,
+                    payload={
+                        "ordinal": 1,
+                        "prompt": "Frage?",
+                        "options": ["A", "B"],
+                        "correct_index": 0,
+                        "explanation": "Weil A.",
+                    },
+                )
+            )
+            game = await session.get(Game, game_id)
+            assert game is not None
+            game.status = "ready"
+            await session.commit()
+        async for raw in stream:
+            names.append(_event_name(raw))
+            if names[-1] == "done":
+                break
+        return names
+
+    names = asyncio.run(asyncio.wait_for(run(), timeout=3))
+
+    assert names == ["snapshot", "question", "status", "done"]
+
+
+def test_sse_meldet_beendetes_spiel_als_fehler(test_app) -> None:
+    game_id = uuid4()
+    token = f"token-{game_id}"
+
+    async def run() -> list[str]:
+        from datetime import UTC, datetime, timedelta
+
+        now = datetime.now(UTC)
+        async with test_app.factory() as session:
+            session.add(
+                Game(
+                    id=game_id,
+                    result_token=token,
+                    status="generating",
+                    type="quiz_race",
+                    title="T",
+                    topic="T",
+                    grade_level="K",
+                    content_language="de",
+                    ui_language="de",
+                    question_count=2,
+                    question_types=["single_choice"],
+                    created_at=now,
+                    expires_at=now + timedelta(days=7),
+                )
+            )
+            await session.commit()
+        bus = EventBus()
+        stream = _event_stream(test_app.factory, game_id, bus)
+        names = [_event_name(await anext(stream))]
+        bus.publish(
+            game_id,
+            {"type": "error", "error": {"code": "game_closed", "message": "beendet"}},
+        )
+        async for raw in stream:
+            names.append(_event_name(raw))
+        return names
+
+    assert asyncio.run(asyncio.wait_for(run(), timeout=2)) == ["snapshot", "error"]
 
 
 def test_sse_stream_endet_wenn_spiel_weg_ist(test_app) -> None:

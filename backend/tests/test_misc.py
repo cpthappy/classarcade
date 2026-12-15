@@ -12,6 +12,7 @@ import pytest
 from app import db, deps, errors, ratelimit, views
 from app.config import Settings
 from app.models import Game, GameQuestion
+from app.services.events import EventBus
 from schemas import export
 from schemas.game import QuizQuestion
 
@@ -242,3 +243,47 @@ def test_check_db_false_ohne_verbindung(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setattr(db, "get_engine", lambda: BrokenEngine())
 
     assert asyncio.run(db.check_db()) is False
+
+
+def test_rate_limiter_raeumt_alte_schluessel_auf(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = [1000.0]
+    monkeypatch.setattr(ratelimit.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(ratelimit, "MAX_TRACKED_KEYS", 2)
+    monkeypatch.setattr(ratelimit, "PRUNE_INTERVAL_SECONDS", 0.0)
+    limiter = ratelimit.RateLimiter()
+
+    limiter.allow("alt-1", 1)
+    limiter.allow("alt-2", 1)
+    now[0] += ratelimit.WINDOW_SECONDS + 10
+    limiter.allow("neu", 1)
+
+    assert set(limiter._hits) == {"neu"}
+
+
+def test_event_bus_abonnieren_publizieren_abmelden() -> None:
+    bus = EventBus()
+    game_id = uuid4()
+    first = bus.subscribe(game_id)
+    second = bus.subscribe(game_id)
+    assert bus.subscriber_count(game_id) == 2
+
+    bus.publish(game_id, {"type": "status"})
+    assert first.get_nowait() == {"type": "status"}
+    assert second.get_nowait() == {"type": "status"}
+
+    bus.unsubscribe(game_id, first)
+    assert bus.subscriber_count(game_id) == 1
+    bus.unsubscribe(game_id, second)
+    assert bus.subscriber_count(game_id) == 0
+    bus.publish(game_id, {"type": "egal"})
+
+
+def test_event_bus_volle_queue_verliert_nichts_gefaehrlich() -> None:
+    bus = EventBus(max_queue=1)
+    game_id = uuid4()
+    queue = bus.subscribe(game_id)
+
+    bus.publish(game_id, {"n": 1})
+    bus.publish(game_id, {"n": 2})
+
+    assert queue.get_nowait() == {"n": 1}

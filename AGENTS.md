@@ -55,6 +55,7 @@ Ohne Docker: `cd backend && python -m pytest` und `cd frontend && npm run typech
 | Wie ist es gebaut, welche Endpunkte | `docs/architektur.md` |
 | Welche Spieltypen, was kostet der nächste | `docs/spieltypen.md` |
 | Was kommt wann, was ist offen | `docs/projektplan.md` |
+| Performance und Benchmarks | `docs/performance.md` |
 | Design, Farben, Bausteine | `docs/design.md`, visuell `docs/design.html` |
 | Server anlegen und ausrollen | `docs/infra.md` |
 | Staging, Domains, Deploy | `docs/staging.md` |
