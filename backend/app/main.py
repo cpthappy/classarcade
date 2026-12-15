@@ -1,20 +1,33 @@
-"""FastAPI-Einstieg. Für M1 nur Health-Endpoints — die Spiel-Endpoints kommen mit M2."""
+"""FastAPI-Einstieg. Health-Endpoints (M1), Spiel-API (M2)."""
 
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Response, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import __version__
 from app.config import get_settings
-from app.db import check_db, dispose_engine
+from app.db import check_db, dispose_engine, get_session_factory
+from app.errors import (
+    ApiError,
+    api_error_handler,
+    http_error_handler,
+    validation_error_handler,
+)
+from app.routers import answers, games, results
+from app.services.generation import GenerationService
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    settings = get_settings()
+    app.state.generator = GenerationService(get_session_factory(), settings)
     yield
+    await app.state.generator.shutdown()
     await dispose_engine()
 
 
@@ -30,6 +43,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_exception_handler(ApiError, api_error_handler)
+app.add_exception_handler(RequestValidationError, validation_error_handler)
+app.add_exception_handler(StarletteHTTPException, http_error_handler)
+
+app.include_router(games.router)
+app.include_router(answers.router)
+app.include_router(results.router)
 
 
 @app.get("/health/live", tags=["health"])

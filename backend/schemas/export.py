@@ -1,4 +1,4 @@
-"""Exportiert die Pydantic-Schemas als JSON-Schema für den Renderer (Stream B).
+"""Exportiert die Pydantic-Schemas als JSON-Schema.
 
 Aufruf aus dem Repo-Root:
 
@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from schemas.game import PublicQuizRaceGame, QuizRaceGame
+from schemas.game import GeneratedQuestion, PublicQuizRaceGame, QuizRaceGame
 
 SCHEMA_DIR = Path(__file__).resolve().parents[2] / "docs" / "schema"
 
@@ -26,6 +26,7 @@ def main() -> None:
     written = [
         _write("game.v1.json", QuizRaceGame.model_json_schema()),
         _write("game.v1.public.json", PublicQuizRaceGame.model_json_schema()),
+        _write("question.v1.json", GeneratedQuestion.model_json_schema()),
     ]
     for path in written:
         print(f"geschrieben: {path.relative_to(SCHEMA_DIR.parents[1])}")

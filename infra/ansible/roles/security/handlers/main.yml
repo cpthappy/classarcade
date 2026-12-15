@@ -1,0 +1,10 @@
+---
+- name: fail2ban neu starten
+  ansible.builtin.service:
+    name: fail2ban
+    state: restarted
+
+- name: SSH neu laden
+  ansible.builtin.service:
+    name: ssh
+    state: reloaded

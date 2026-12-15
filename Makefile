@@ -43,5 +43,5 @@ infra-apply: ## Staging-Server anlegen (HCLOUD_TOKEN nötig)
 provision: ## Server mit Ansible vorbereiten (Docker, Verzeichnisse)
 	cd infra/ansible && ansible-playbook playbooks/bootstrap.yml
 
-deploy: ## Staging ausrollen (FIREWORKS_API_KEY nötig)
-	cd infra/ansible && ansible-playbook playbooks/deploy.yml
+deploy: ## Staging ausrollen (Vault-Passwort-Datei nötig)
+	cd infra/ansible && ansible-playbook --vault-password-file ~/.config/classarcade/vault_pass playbooks/deploy.yml

@@ -320,7 +320,10 @@ Vollansicht für die Lehrkraft: Vorschau, Regenerate-Buttons, Lösungen.
 }
 ```
 
-- `game` ist **exakt** `game.v1.json` (mit `correct_index`, `explanation`) oder `null`.
+- `game` hat die Form von `game.v1.json` (mit `correct_index`, `explanation`) oder ist
+  `null`. Solange Fragen fehlen, sind die Ordinalzahlen **lückenhaft** — `QuizRaceGame`
+  verlangt Lückenlosigkeit, die Vollansicht bewusst nicht. `missing_ordinals` nennt die
+  Lücken; ist das Spiel vollständig, entspricht die Form exakt `game.v1.json`.
 - `missing_ordinals` ist die Liste der Ordinalzahlen, für die ein
   „Frage neu erzeugen"-Button gehört. Sie ist redundant zu `questions`, aber
   explizit im Vertrag, damit das Frontend sie nicht selbst herleiten muss.
@@ -503,9 +506,9 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
 | `backend/app/routers/` | **neu in M2**: `games.py`, `answers.py`, `results.py` — ohne `/api`-Präfix in `main.py` einbinden |
 | `backend/app/main.py` | Router registrieren, Exception-Handler für den Fehlerumschlag (§2); Health bleibt wie es ist |
 | `backend/app/config.py` | unverändert; `CORS_ORIGINS` bleibt für lokale Entwicklung |
-| Migrationen | **neu in M2**: es gibt noch kein Werkzeug. Entweder Alembic einführen oder ein idempotentes `CREATE TABLE IF NOT EXISTS` beim Start — Entscheidung vor dem ersten Insert, nicht danach |
+| Migrationen | **entschieden:** Alembic. `backend/migrations/`, erste Revision legt `games`, `games_questions`, `answers` an; CI und Container starten mit `alembic upgrade head` |
 | `backend/tests/` | pro Endpunkt ein Erfolgs- und ein Fehlerfall (404, 410, 409, fehlender Token); CI ruft `pytest backend` schon auf |
-| `docs/schema/` | **neu in M2**: `api.v1.json` als Export, plus Tests für Fehlerfälle |
+| `docs/schema/` | `question.v1.json` liegt vor (Generierungs-Schema); `api.v1.json` folgt, plus Tests für Fehlerfälle |
 
 ---
 
@@ -515,10 +518,10 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
       pro IP? pro Token? Reicht ein einfaches In-Memory-Limit im MVP?
 - [ ] Punkte: bleibt es bei 1 pro richtiger Antwort, oder kommt ein Zeitbonus
       fürs „Rennen"? Entscheidung beeinflusst nur `points`/`score`, nicht die Form.
-- [ ] Migrationswerkzeug: Alembic einführen oder Tabellen beim Start idempotent anlegen?
-      Betrifft `games`, `games_questions`, `answers` — alle drei fehlen noch.
-- [ ] `player_id` in `answers`: bestätigen, dass die zusätzliche Spalte ins MVP darf
-      (sie löst Namenskollisionen, kostet eine Migration vor dem ersten Insert).
+- [x] Migrationswerkzeug: **Alembic** (entschieden 15.12.2026). Erste Revision in
+      `backend/migrations/versions/0001_initial.py`.
+- [x] `player_id` in `answers`: **ja** (entschieden 15.12.2026), Unique-Index
+      `(game_id, player_id, item_ref)` ist Teil der ersten Migration.
 - [ ] Abnahme durch Stream B (liest `game.v1.public.json` aus §4.2) und
       Stream C (baut `result_token`-Links aus §4.1 und §4.7).
 - [ ] Ob `POST /games` einen `Idempotency-Key` bekommen soll — erst, wenn

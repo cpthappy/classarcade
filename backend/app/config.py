@@ -27,6 +27,15 @@ class Settings(BaseSettings):
     fireworks_base_url: str = "https://api.fireworks.ai/inference/v1"
     cors_origins: str = "http://localhost:3000"
 
+    # Der Nexus-Plan erlaubt nur den Router (direkte Modell-IDs → 403).
+    # Der Router wählt pro Aufruf ein offenes Modell (z. B. glm-5p3-flash).
+    model_first: str = "nexus"
+    model_questions: str = "nexus"
+    model_temperature: float = 0.7
+    model_max_tokens: int = 800
+    model_timeout_first_seconds: float = 20.0
+    model_timeout_seconds: float = 60.0
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

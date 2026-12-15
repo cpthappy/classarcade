@@ -52,13 +52,13 @@ Dazu gehört ein **vorab generiertes Fallback-Spiel**, falls das Modell in der D
 
 ### M2 — Generierung (Stream A)
 
-- [ ] `POST /games`: Spiel anlegen, Status `generating`, sofort ID zurück
-- [ ] Frage 1 streamen, Fragen 2–n parallel im Hintergrund
-- [ ] Frage 1 im Prompt für 2–n mitgeben, damit sich keine Fragen doppeln
-- [ ] Validierung mit einem Retry, danach `partial` statt Absturz
-- [ ] `GET /games/{id}/play` ohne Lösungsfelder (Snapshot, `api.md` §4.2)
-- [ ] `GET /games/{id}/events` als SSE: `snapshot` → `question` → `status` → `done` (§4.3)
-- [ ] Einzelne Frage neu erzeugen
+- [x] `POST /games`: Spiel anlegen, Status `generating`, sofort ID zurück
+- [x] Frage 1 zuerst, Fragen 2–n parallel im Hintergrund
+- [x] Frage 1 im Prompt für 2–n mitgeben, damit sich keine Fragen doppeln
+- [x] Validierung mit einem Retry, danach `partial` statt Absturz
+- [x] `GET /games/{id}/play` ohne Lösungsfelder (Snapshot, `api.md` §4.2)
+- [x] `GET /games/{id}/events` als SSE: `snapshot` → `question` → `status` → `done` (§4.3)
+- [x] Einzelne Frage neu erzeugen
 - [ ] Eval-Suite mit drei festen Testthemen — gültiges JSON **und** fachliche Korrektheit
 
 **Zwischenstand:** Solange M2 fehlt, zeigt `/create` den Zustand „Der Generator ist
