@@ -42,6 +42,18 @@
       "title": "Time Limit Seconds",
       "type": "integer"
     },
+    "skill": {
+      "default": "understand",
+      "description": "Kognitive Stufe: recall, understand, apply, analyze",
+      "enum": [
+        "recall",
+        "understand",
+        "apply",
+        "analyze"
+      ],
+      "title": "Skill",
+      "type": "string"
+    },
     "format": {
       "default": "markdown",
       "description": "markdown: **fett**, Listen und Formeln in $...$ / $$...$$",

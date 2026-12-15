@@ -15,7 +15,14 @@ from app.deps import is_expired
 from app.errors import ApiError
 from app.models import Answer, Game
 from app.views import questions_from_rows, utc
-from schemas.api import PlayerAnswer, ResultGame, ResultPlayer, ResultQuestion, ResultsView
+from schemas.api import (
+    PlayerAnswer,
+    ResultGame,
+    ResultPlayer,
+    ResultQuestion,
+    ResultsView,
+    SkillSummary,
+)
 
 router = APIRouter(tags=["results"])
 
@@ -107,6 +114,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
             ResultQuestion(
                 ordinal=question.ordinal,
                 type=question.type,
+                skill=question.skill,
                 prompt=question.prompt,
                 options=list(question.options),
                 correct_index=question.correct_index,
@@ -118,6 +126,31 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
                 given_counts=counts,
             )
         )
+
+    skill_order = ["recall", "understand", "apply", "analyze"]
+    skill_totals: dict[str, dict[str, int]] = {}
+    for row in question_rows:
+        totals = skill_totals.setdefault(
+            row.skill, {"questions": 0, "answered": 0, "correct": 0}
+        )
+        totals["questions"] += 1
+        totals["answered"] += row.answered
+        totals["correct"] += row.correct
+    skill_rows = [
+        SkillSummary(
+            skill=skill,
+            questions=skill_totals[skill]["questions"],
+            answered=skill_totals[skill]["answered"],
+            correct=skill_totals[skill]["correct"],
+            correct_rate=(
+                skill_totals[skill]["correct"] / skill_totals[skill]["answered"]
+                if skill_totals[skill]["answered"]
+                else None
+            ),
+        )
+        for skill in skill_order
+        if skill in skill_totals
+    ]
 
     for player in players.values():
         player.answers.sort(key=lambda entry: entry.ordinal)
@@ -138,5 +171,6 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
         ),
         players=sorted(players.values(), key=lambda p: (-p.score, p.player_name)),
         questions=question_rows,
+        skills=skill_rows,
     )
     return Response(content=view.model_dump_json(), media_type="application/json")

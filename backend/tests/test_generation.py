@@ -320,3 +320,11 @@ def test_call_model_meldet_netzwerkfehler(monkeypatch: pytest.MonkeyPatch) -> No
 
     with pytest.raises(GenerationError, match="nicht erreichbar"):
         asyncio.run(call_model(Settings(fireworks_api_key="test"), [], 1))
+
+
+def test_prompt_fordert_skill_und_tiefe_erklaerung() -> None:
+    prompt = build_prompt(CONTEXT, 1)
+
+    assert "Kognitive Stufe (skill)" in prompt
+    assert "recall" in prompt and "analyze" in prompt
+    assert "2–3 Sätze" in prompt

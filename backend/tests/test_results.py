@@ -130,3 +130,47 @@ def test_auswertung_mit_multi_select(test_app) -> None:
     assert anna_entry["answers"][0]["given_indices"] == [0, 1, 3]
     ben_entry = next(p for p in body["players"] if p["player_name"] == "Ben")
     assert ben_entry["score"] == 0
+
+
+def test_auswertung_aggregiert_nach_skill(test_app) -> None:
+    import asyncio
+
+    from sqlalchemy import select
+
+    from app.models import GameQuestion
+
+    game_id, token = test_app.create_game_row(count=2)
+
+    async def set_skills() -> None:
+        async with test_app.factory() as session:
+            rows = (
+                await session.execute(
+                    select(GameQuestion)
+                    .where(GameQuestion.game_id == game_id)
+                    .order_by(GameQuestion.ordinal)
+                )
+            ).scalars().all()
+            rows[0].payload = {**rows[0].payload, "skill": "recall"}
+            rows[1].payload = {**rows[1].payload, "skill": "apply"}
+            await session.commit()
+
+    asyncio.run(set_skills())
+    player_id = uuid4()
+    for item in ["q1", "q2"]:
+        test_app.client.post(
+            "/answers",
+            json={
+                "game_id": str(game_id),
+                "player_id": str(player_id),
+                "player_name": "Anna",
+                "item_ref": item,
+                "given": {"index": 2},
+            },
+        )
+
+    body = test_app.client.get(f"/results/{token}").json()
+
+    assert [q["skill"] for q in body["questions"]] == ["recall", "apply"]
+    assert [s["skill"] for s in body["skills"]] == ["recall", "apply"]
+    assert body["skills"][0]["correct_rate"] == 1.0
+    assert body["skills"][0]["questions"] == 1
