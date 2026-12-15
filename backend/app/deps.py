@@ -53,7 +53,9 @@ async def require_result_token(
 ) -> Game:
     game = await load_game(session, game_id)
     token = _bearer_token(authorization)
-    if not secrets.compare_digest(token, game.result_token):
+    if not secrets.compare_digest(
+        token.encode("utf-8"), game.result_token.encode("utf-8")
+    ):
         raise ApiError(401, "invalid_token", MESSAGES["invalid_token"])
     return game
 

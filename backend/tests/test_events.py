@@ -5,6 +5,10 @@ from __future__ import annotations
 import json
 from uuid import uuid4
 
+from app.routers.games import _fingerprint
+from schemas.game import QuizQuestion
+from tests.conftest import question_payload
+
 
 def _events(client, game_id, limit: int = 20) -> list[str]:
     lines: list[str] = []
@@ -40,3 +44,10 @@ def test_unbekanntes_spiel_ist_404(test_app) -> None:
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "game_not_found"
+
+
+def test_fingerprint_erkennt_neue_frage_unter_derselben_ordinalzahl() -> None:
+    old = QuizQuestion.model_validate(question_payload(1))
+    new = QuizQuestion.model_validate({**question_payload(1), "prompt": "Neu?"})
+
+    assert _fingerprint(old) != _fingerprint(new)

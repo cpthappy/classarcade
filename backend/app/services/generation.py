@@ -96,18 +96,27 @@ class GenerationService:
             await self._generate_question(game_id, 1)
             if count > 1:
                 await asyncio.gather(
-                    *(self._generate_question(game_id, ordinal) for ordinal in range(2, count + 1))
+                    *(self._generate_question(game_id, ordinal) for ordinal in range(2, count + 1)),
+                    return_exceptions=True,
                 )
-            await self._finalize(game_id)
         except Exception:
             logger.exception("Generierung für Spiel %s abgebrochen", game_id)
+        finally:
+            await self._finalize_safely(game_id)
 
     async def _regenerate(self, game_id: UUID, ordinal: int) -> None:
         try:
             await self._generate_question(game_id, ordinal)
-            await self._finalize(game_id)
         except Exception:
             logger.exception("Regenerierung von Frage %s in %s abgebrochen", ordinal, game_id)
+        finally:
+            await self._finalize_safely(game_id)
+
+    async def _finalize_safely(self, game_id: UUID) -> None:
+        try:
+            await self._finalize(game_id)
+        except Exception:
+            logger.exception("Status für Spiel %s konnte nicht gesetzt werden", game_id)
 
     async def _generate_question(self, game_id: UUID, ordinal: int) -> None:
         key = (game_id, ordinal)
@@ -202,7 +211,11 @@ class GenerationService:
         if response.status_code >= 400:
             raise GenerationError(f"Fireworks antwortet mit {response.status_code}")
 
-        data = response.json()
+        try:
+            data = response.json()
+        except ValueError as exc:
+            # HTML-Fehlerseiten von Proxies sind kein JSON — sonst hängt der Status.
+            raise GenerationError("Antwort ist kein JSON") from exc
         try:
             return str(data["choices"][0]["message"]["content"])
         except (KeyError, IndexError, TypeError) as exc:

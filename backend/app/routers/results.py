@@ -26,7 +26,9 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
     ).scalar_one_or_none()
 
     # Unbekannter Token und falscher Token sehen gleich aus.
-    if game is None or not secrets.compare_digest(game.result_token, token):
+    if game is None or not secrets.compare_digest(
+        game.result_token.encode("utf-8"), token.encode("utf-8")
+    ):
         raise ApiError(404, "game_not_found", "Diese Auswertung gibt es nicht.")
     if is_expired(game):
         raise ApiError(410, "game_expired", "Dieses Spiel ist nicht mehr verfügbar.")

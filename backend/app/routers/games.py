@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import secrets
 import time
@@ -23,6 +24,7 @@ from app.models import Game, GameQuestion
 from app.services.generation import GenerationService
 from app.views import full_view, questions_from_rows, snapshot
 from schemas.api import GameCreate, GameCreated, RegenerateResponse
+from schemas.game import QuizQuestion
 
 router = APIRouter(tags=["games"])
 
@@ -100,11 +102,17 @@ def _sse(event: str, data: str, event_id: int | None = None) -> str:
     return "\n".join(lines) + "\n\n"
 
 
+def _fingerprint(question: QuizQuestion) -> str:
+    """Erkennt auch eine neu erzeugte Frage unter derselben Ordinalzahl."""
+    payload = question.model_dump(mode="json", exclude={"ordinal"})
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
 async def _event_stream(
     session_factory: async_sessionmaker[AsyncSession],
     game_id: UUID,
 ) -> AsyncIterator[str]:
-    seen: set[int] = set()
+    seen: dict[int, str] = {}
     first = True
     last_status: str | None = None
     heartbeat = time.monotonic()
@@ -119,18 +127,19 @@ async def _event_stream(
 
         if first:
             yield _sse("snapshot", json.dumps(snapshot(game, questions)))
-            seen = {question.ordinal for question in questions}
+            seen = {question.ordinal: _fingerprint(question) for question in questions}
             first = False
         else:
             for question in questions:
-                if question.ordinal in seen:
+                fingerprint = _fingerprint(question)
+                if seen.get(question.ordinal) == fingerprint:
                     continue
                 yield _sse(
                     "question",
                     question.to_public().model_dump_json(),
                     event_id=question.ordinal,
                 )
-                seen.add(question.ordinal)
+                seen[question.ordinal] = fingerprint
 
         if game.status != last_status:
             if last_status is not None:
@@ -159,10 +168,11 @@ async def _event_stream(
 @router.get("/games/{game_id}/events")
 async def events(
     game_id: UUID,
-    session: AsyncSession = Depends(get_session),
     session_factory: async_sessionmaker[AsyncSession] = Depends(get_session_factory_dep),
 ) -> StreamingResponse:
-    await load_game(session, game_id)
+    # Kurzlebige Session: sie darf nicht über die ganze Streamdauer offen bleiben.
+    async with session_factory() as session:
+        await load_game(session, game_id)
     return StreamingResponse(
         _event_stream(session_factory, game_id),
         media_type="text/event-stream",
@@ -193,9 +203,11 @@ async def regenerate(
     if ordinal < 1 or ordinal > game.question_count:
         raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
 
+    # Status zuerst festschreiben, dann den Task starten.
+    game.status = "generating"
+    await session.commit()
+
     if not generator.regenerate(game.id, ordinal):
         raise ApiError(409, "game_not_ready", "Die Frage wird bereits neu erzeugt.")
 
-    game.status = "generating"
-    await session.commit()
     return RegenerateResponse(ordinal=ordinal, status="generating")

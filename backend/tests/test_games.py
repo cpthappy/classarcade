@@ -131,6 +131,25 @@ def test_regenerate_ausserhalb_ist_404(test_app) -> None:
     assert response.json()["error"]["code"] == "question_not_found"
 
 
+def test_nicht_ascii_token_ist_401(test_app) -> None:
+    game_id, _ = test_app.create_game_row()
+
+    # Header sind latin-1; ein Nicht-ASCII-Wert darf keinen 500er auslösen.
+    response = test_app.client.get(
+        f"/games/{game_id}", headers={"Authorization": b"Bearer t\xf6ken"}
+    )
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "invalid_token"
+
+
+def test_nicht_ascii_token_in_auswertung_ist_404(test_app) -> None:
+    response = test_app.client.get("/results/töken")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "game_not_found"
+
+
 def test_zusatzfelder_werden_abgelehnt(test_app) -> None:
     response = _create(test_app.client, title="extra")
 
