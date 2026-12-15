@@ -78,7 +78,7 @@ export function CreateForm() {
           label="Thema"
           value={topic}
           onChange={(event) => setTopic(event.target.value)}
-          placeholder="z. B. Photosynthese, Klasse 7"
+          placeholder="z. B. Photosynthese"
           maxLength={200}
           autoComplete="off"
         />

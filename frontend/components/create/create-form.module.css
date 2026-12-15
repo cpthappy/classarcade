@@ -49,3 +49,17 @@
   border-left: 3px solid var(--good);
   font-size: 0.86rem;
 }
+
+/* Auf dem Desktop stehen Thema und Klassenstufe nebeneinander. */
+@media (min-width: 861px) {
+  .form {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .actions,
+  .error,
+  .info {
+    grid-column: 1 / -1;
+  }
+}
