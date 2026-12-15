@@ -466,8 +466,9 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
 - `expires_at = created_at + 7 Tage`, beim Anlegen festgeschrieben und in jeder
   Antwort mitgeliefert.
 - Nach Ablauf antworten **alle** Spiel-Endpunkte mit 410 `game_expired`, der
-  Auswertungs-Link mit 410 ebenfalls. Die Daten werden danach vom täglichen Job
-  gelöscht; Antworten kaskadieren.
+  Auswertungs-Link mit 410 ebenfalls. Die Daten werden danach vom **Verfalls-Job**
+  gelöscht (Standard: alle 6 Stunden, `CLEANUP_INTERVAL_SECONDS`); Antworten und
+  Fragen werden mitgelöscht.
 - Das Frontend zeigt bei 410 „Dieses Spiel ist nicht mehr verfügbar." und keinen
   Retry-Button.
 
@@ -517,8 +518,9 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
 
 - [x] Rate-Limit (entschieden 15.12.2026): In-Memory-Sliding-Window, eine Stunde.
       `POST /games` 5/h pro IP, `regenerate` 20/h pro Token, `POST /answers` 200/h pro IP.
-      Limits per Env (`RATE_LIMIT_*`), 429 mit `Retry-After`. Redis/verteiltes Limit erst,
-      wenn es mehrere Backend-Instanzen gibt.
+      Limits per Env (`RATE_LIMIT_*`), 429 mit `Retry-After`. Dazu ein **globales
+      Tagesbudget** (`BUDGET_GAMES_PER_DAY`, Default 200) gegen verteilte Angriffe (#32).
+      Redis/verteiltes Limit erst, wenn es mehrere Backend-Instanzen gibt.
 - [ ] Punkte: bleibt es bei 1 pro richtiger Antwort, oder kommt ein Zeitbonus
       fürs „Rennen"? Entscheidung beeinflusst nur `points`/`score`, nicht die Form.
 - [x] Migrationswerkzeug: **Alembic** (entschieden 15.12.2026). Erste Revision in

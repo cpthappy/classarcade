@@ -20,6 +20,7 @@ from app.config import Settings, get_settings
 from app.db import get_session, get_session_factory_dep
 from app.deps import (
     client_ip,
+    get_daily_budget,
     get_generator,
     get_rate_limiter,
     load_game,
@@ -27,7 +28,7 @@ from app.deps import (
 )
 from app.errors import ApiError
 from app.models import Game, GameQuestion
-from app.ratelimit import RateLimiter
+from app.ratelimit import DailyBudget, RateLimiter
 from app.services.generation import GenerationService
 from app.views import full_view, questions_from_rows, snapshot
 from schemas.api import GameCreate, GameCreated, RegenerateResponse
@@ -48,6 +49,7 @@ async def create_game(
     settings: Settings = Depends(get_settings),
     generator: GenerationService = Depends(get_generator),
     limiter: RateLimiter = Depends(get_rate_limiter),
+    budget: DailyBudget = Depends(get_daily_budget),
 ) -> GameCreated:
     if not settings.fireworks_api_key:
         raise ApiError(
@@ -64,6 +66,15 @@ async def create_game(
             429,
             "rate_limited",
             "Zu viele Spiele in kurzer Zeit. Bitte später erneut versuchen.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    allowed, retry_after = budget.allow(settings.budget_games_per_day)
+    if not allowed:
+        raise ApiError(
+            429,
+            "rate_limited",
+            "Das Tagesbudget für neue Spiele ist erreicht.",
             headers={"Retry-After": str(retry_after)},
         )
 
