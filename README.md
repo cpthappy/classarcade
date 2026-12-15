@@ -26,13 +26,23 @@ Health: `/health/live` (Prozess) und `/health/ready` (Datenbank).
 ```sh
 # Backend
 cd backend
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m uvicorn app.main:app --reload
 
 # Frontend
 cd frontend
 npm install
 npm run dev
+```
+
+## Branch
+
+Der Default-Branch ist `main` (früher `brainstorm`). Alte Klone einmalig umstellen:
+
+```sh
+git branch -m brainstorm main 2>/dev/null || true
+git fetch --prune
+git remote set-head origin -a
 ```
 
 ## Stand

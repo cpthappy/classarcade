@@ -1,4 +1,8 @@
-"""Konfiguration aus Umgebungsvariablen. Keine Secrets im Code, keine Defaults dafür."""
+"""Konfiguration aus Umgebungsvariablen.
+
+Defaults sind lokal und harmlos (localhost, kein Passwort). Echte Zugangsdaten
+kommen ausschließlich aus der Umgebung oder der `.env` im Repo-Root.
+"""
 
 from __future__ import annotations
 
@@ -18,9 +22,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    database_url: str = (
-        "postgresql+asyncpg://classarcade:classarcade@localhost:5432/classarcade"
-    )
+    database_url: str = "postgresql+asyncpg://classarcade@localhost:5432/classarcade"
     fireworks_api_key: str = ""
     fireworks_base_url: str = "https://api.fireworks.ai/inference/v1"
     cors_origins: str = "http://localhost:3000"

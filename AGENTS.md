@@ -41,7 +41,7 @@ Ohne Docker: `cd backend && python -m pytest` und `cd frontend && npm run typech
 2. Neue Endpunkte haben einen Test, der den Fehlerfall abdeckt (nicht nur den Erfolg).
 3. Kein `TODO` ohne Ticket/Notiz im Projektplan.
 4. Doku aktualisiert, wenn sich ein Vertrag, ein Befehl oder ein Meilenstein ändert.
-5. PR gegen `brainstorm`, Beschreibung nennt Test und offene Punkte.
+5. PR gegen `main`, Beschreibung nennt Test und offene Punkte.
 
 ## Wo was steht
 

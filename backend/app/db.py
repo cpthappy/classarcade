@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator
 
 from sqlalchemy import text
@@ -13,6 +14,8 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from app.config import get_settings
+
+logger = logging.getLogger(__name__)
 
 _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
@@ -49,6 +52,8 @@ async def check_db() -> bool:
             await connection.execute(text("SELECT 1"))
         return True
     except Exception:
+        # Ohne Fehlertext ist ein 503 im Log nicht zu debuggen.
+        logger.exception("Datenbank nicht erreichbar")
         return False
 
 

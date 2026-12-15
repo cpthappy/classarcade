@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [brainstorm, main]
+    branches: [main]
   pull_request:
 
 concurrency:
@@ -37,7 +37,7 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.txt
       - name: Abhängigkeiten
-        run: pip install -r backend/requirements.txt
+        run: pip install -r backend/requirements-dev.txt
       - name: Ruff
         run: ruff check backend
       - name: Pytest
