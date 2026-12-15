@@ -326,3 +326,21 @@ def test_upload_unbekannter_fragetyp_422(test_app) -> None:
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_upload_unbekannte_schwierigkeit_422(test_app) -> None:
+    response = test_app.client.post(
+        "/games/upload",
+        files={"file": ("notizen.txt", b"Photosynthese braucht Licht.", "text/plain")},
+        data={
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "question_count": "1",
+            "content_language": "de",
+            "ui_language": "de",
+            "difficulty": "extrem",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
