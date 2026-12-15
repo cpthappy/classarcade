@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_session
 from app.errors import ApiError
 from app.models import Game
+from app.ratelimit import RateLimiter
 from app.services.generation import GenerationService
 
 MESSAGES = {
@@ -19,6 +20,18 @@ MESSAGES = {
     "game_expired": "Dieses Spiel ist nicht mehr verfügbar.",
     "invalid_token": "Der Zugang ist ungültig.",
 }
+
+
+def client_ip(request: Request) -> str:
+    """Hinter Caddy liegt die echte Adresse in X-Forwarded-For."""
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def get_rate_limiter(request: Request) -> RateLimiter:
+    return request.app.state.rate_limiter
 
 
 def is_expired(game: Game, now: datetime | None = None) -> bool:

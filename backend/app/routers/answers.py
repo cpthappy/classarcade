@@ -4,15 +4,17 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import Settings, get_settings
 from app.db import get_session
-from app.deps import is_expired
+from app.deps import client_ip, get_rate_limiter, is_expired
 from app.errors import ApiError
 from app.models import Answer, Game, GameQuestion
+from app.ratelimit import RateLimiter
 from schemas.api import AnswerFeedback, AnswerSubmit
 from schemas.game import QuizQuestion
 
@@ -59,8 +61,22 @@ async def _existing(
 @router.post("/answers", response_model=AnswerFeedback)
 async def submit_answer(
     payload: AnswerSubmit,
+    request: Request,
     session: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+    limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> AnswerFeedback:
+    allowed, retry_after = limiter.allow(
+        f"answers:{client_ip(request)}", settings.rate_limit_answers_per_hour
+    )
+    if not allowed:
+        raise ApiError(
+            429,
+            "rate_limited",
+            "Zu viele Antworten in kurzer Zeit. Bitte kurz warten.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     game = await session.get(Game, payload.game_id)
     if game is None:
         raise ApiError(404, "game_not_found", "Dieses Spiel gibt es nicht.")

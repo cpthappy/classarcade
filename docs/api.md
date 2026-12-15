@@ -102,6 +102,7 @@ Spiels geliefert, wenn das Spiel bekannt ist, sonst Deutsch.
 | 409 | `game_not_ready` | Aktion setzt `status=ready` voraus (z. B. Auswertung) |
 | 410 | `game_expired` | `expires_at` überschritten |
 | 422 | `validation_error` | Pydantic-Validierung; `details` enthält die Feldpfade |
+| 429 | `rate_limited` | zu viele Anfragen (Rate-Limit); `Retry-After`-Header sagt, wann es wieder geht |
 | 502 | `generation_failed` | Modell liefert nach Retry kein gültiges Spiel |
 | 503 | `upstream_unavailable` | Fireworks nicht erreichbar / Timeout |
 
@@ -514,8 +515,10 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
 
 ## 9. Offene Punkte
 
-- [ ] Rate-Limit für `POST /games` und `regenerate` (kosten Modellaufrufe) —
-      pro IP? pro Token? Reicht ein einfaches In-Memory-Limit im MVP?
+- [x] Rate-Limit (entschieden 15.12.2026): In-Memory-Sliding-Window, eine Stunde.
+      `POST /games` 5/h pro IP, `regenerate` 20/h pro Token, `POST /answers` 200/h pro IP.
+      Limits per Env (`RATE_LIMIT_*`), 429 mit `Retry-After`. Redis/verteiltes Limit erst,
+      wenn es mehrere Backend-Instanzen gibt.
 - [ ] Punkte: bleibt es bei 1 pro richtiger Antwort, oder kommt ein Zeitbonus
       fürs „Rennen"? Entscheidung beeinflusst nur `points`/`score`, nicht die Form.
 - [x] Migrationswerkzeug: **Alembic** (entschieden 15.12.2026). Erste Revision in
