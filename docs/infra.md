@@ -1,0 +1,118 @@
+# Infrastruktur — Hetzner Cloud mit Terraform und Ansible
+
+Der Staging-Server ist reproduzierbar: **Terraform** legt Server, Firewall und
+SSH-Key an, **Ansible** installiert Docker, schreibt die `.env` und rollt die App aus.
+Beides liegt unter `infra/`, Secrets stehen nur in der Umgebung des Ausführenden.
+
+```
+infra/
+  terraform/   Server, Firewall, SSH-Key, erzeugte Ansible-Inventory
+  ansible/     bootstrap (Docker) + deploy (rsync + compose up)
+```
+
+---
+
+## Voraussetzungen
+
+| Was | Woher |
+|---|---|
+| Hetzner-Cloud-Projekt + API-Token (Read/Write) | console.hetzner.cloud → Security → API-Tokens |
+| SSH-Schlüsselpaar | `ssh-keygen -t ed25519` falls noch nicht vorhanden |
+| DNS-Zugriff auf play-/joinclassarcade.com | beim Registrar |
+| Terraform ≥ 1.6 | `brew install hashicorp/tap/terraform` |
+| Ansible + Collection | `pip install ansible-core` bzw. vorhandenes Ansible |
+
+Kosten: eine `cx22` (2 vCPU, 4 GB) liegt bei wenigen Euro im Monat, die IPv4
+kostet extra. `cax11` (ARM) ist günstiger und funktioniert, weil alle Images
+im Repo multi-arch sind.
+
+---
+
+## Einmalig: Server anlegen
+
+```sh
+export HCLOUD_TOKEN=...            # nicht in Dateien schreiben
+cd infra/terraform
+cp terraform.tfvars.example terraform.tfvars   # optional, nur Abweichungen
+terraform init
+terraform plan
+terraform apply
+```
+
+`apply` gibt die IP und die nötigen DNS-Records aus:
+
+```sh
+terraform output dns_records
+terraform output next_steps
+```
+
+**DNS zuerst**, dann provisionieren — Caddy holt die TLS-Zertifikate erst,
+wenn die Domains auf den Server zeigen.
+
+Empfohlen in `terraform.tfvars`:
+
+```hcl
+ssh_allowed_cidrs = ["203.0.113.7/32"]   # eigene IP, statt SSH offen zu lassen
+```
+
+## Einmalig: Server vorbereiten
+
+```sh
+cd infra/ansible
+ansible-galaxy collection install -r requirements.yml
+make provision        # oder: ansible-playbook playbooks/bootstrap.yml
+```
+
+Das installiert Docker (inkl. Compose-Plugin), Logrotation, automatische
+Sicherheitsupdates und legt `/srv/classarcade` an.
+
+## Ausrollen
+
+```sh
+export FIREWORKS_API_KEY=...
+make deploy
+```
+
+Der Deploy synchronisiert den **lokalen Arbeitsstand** per rsync auf den Server
+(kein Git-Zugang auf dem Server nötig), schreibt `/srv/classarcade/.env` mit
+`0600`, baut die Images dort und wartet, bis HTTPS antwortet.
+
+Erster Deploy dauert einige Minuten (Next.js-Build auf 2 vCPU). Danach:
+<https://playclassarcade.com>.
+
+---
+
+## Was wo liegt
+
+| Ort | Inhalt |
+|---|---|
+| Hetzner Cloud | Server `classarcade-staging`, Firewall `classarcade-staging-fw`, SSH-Key |
+| `infra/terraform/terraform.tfstate` | State, **gitignored**, nur lokal |
+| `infra/ansible/inventory.ini` | von Terraform erzeugt, **gitignored** |
+| Server `/srv/classarcade` | synchronisierter Code + `.env` |
+| Server `/srv/classarcade/.postgres_password` | einmalig erzeugtes DB-Passwort (Ansible) |
+| Server Docker-Volumes | Postgres-Daten, Caddy-Zertifikate |
+
+---
+
+## Regeln
+
+- **Secrets nur als Umgebungsvariable** (`HCLOUD_TOKEN`, `FIREWORKS_API_KEY`).
+  Nichts davon in `terraform.tfvars`, `.env`-Commits oder im Chat.
+- **State nicht committen.** Aktuell appliziert eine Person. Wenn mehrere
+  deployen, zuerst ein Remote-Backend (S3 oder Terraform Cloud) einrichten.
+- **DNS ist nicht automatisiert.** Die Domains liegen nicht zwingend bei Hetzner;
+  die Records werden manuell gesetzt.
+- **`terraform destroy` löscht den Server samt Postgres-Volume.** Vorher bewusst
+  entscheiden, danach DNS aufräumen.
+
+---
+
+## Troubleshooting
+
+| Symptom | Ursache |
+|---|---|
+| Caddy bekommt kein Zertifikat | DNS zeigt noch nicht auf die IP, oder Port 80/443 in der Firewall zu |
+| `make deploy` hängt bei „Auf HTTPS warten" | Erster Build dauert lange → `docker compose logs -f caddy frontend` auf dem Server |
+| `permission denied (publickey)` | falscher Key in `ssh_public_key_path`, oder `ssh_allowed_cidrs` schließt die eigene IP aus |
+| Terraform will Server neu bauen | State gelöscht oder anderer Rechner — nicht einfach applyen, erst prüfen |

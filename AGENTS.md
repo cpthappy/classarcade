@@ -17,7 +17,9 @@ dann `docs/architektur.md`.
 make up            # alles lokal starten (Docker nötig)
 make test          # Ruff, Pytest, Frontend-Typen und -Build
 make backend-test  # nur Pytest
-make deploy        # Staging aktualisieren
+make infra-plan    # Terraform-Plan für Staging
+make provision     # Server vorbereiten (Ansible)
+make deploy        # Staging ausrollen
 ```
 
 Ohne Docker: `cd backend && python -m pytest` und `cd frontend && npm run typecheck`.
@@ -51,4 +53,5 @@ Ohne Docker: `cd backend && python -m pytest` und `cd frontend && npm run typech
 | Wie ist es gebaut, welche Endpunkte | `docs/architektur.md` |
 | Welche Spieltypen, was kostet der nächste | `docs/spieltypen.md` |
 | Was kommt wann, was ist offen | `docs/projektplan.md` |
+| Server anlegen und ausrollen | `docs/infra.md` |
 | Staging, Domains, Deploy | `docs/staging.md` |

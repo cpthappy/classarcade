@@ -1,0 +1,7 @@
+---
+# Gilt für alle Hosts. Keine Secrets — die kommen aus der Umgebung des Deployers.
+app_dir: /srv/classarcade
+
+play_domain: playclassarcade.com
+join_domain: joinclassarcade.com
+cors_origins: "https://{{ play_domain }},https://{{ join_domain }}"

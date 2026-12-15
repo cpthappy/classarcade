@@ -7,7 +7,7 @@ ein spielbares Browser-Spiel, die Klasse kommt per Link oder QR-Code hinein.
 - **Architektur:** `docs/architektur.md`
 - **Spieltypen:** `docs/spieltypen.md`
 - **Regeln für Agents:** `AGENTS.md`
-- **Staging:** `docs/staging.md`
+- **Staging:** `docs/staging.md`, Server-Setup in `docs/infra.md`
 
 ## Lokal starten
 
