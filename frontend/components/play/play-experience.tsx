@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -11,9 +11,11 @@ import type {
   AnswerFeedback,
   AnswerGiven,
   ApiErrorBody,
+  GameStatus,
   PlaySnapshot,
 } from "@/lib/play-types";
 import { getRenderer } from "@/lib/renderers";
+import { useGameStream, type GameStreamEvent } from "@/lib/use-game-stream";
 
 import styles from "./play-experience.module.css";
 
@@ -79,6 +81,38 @@ function writeStoredAnswers(
   }
 }
 
+// Snapshot und SSE liefern dasselbe Format. Beim Zusammenführen gewinnt die
+// neuere Frage; eine leere Snapshot-Sicht darf bereits geladene Fragen nicht
+// wieder wegnehmen.
+function mergeSnapshot(
+  current: PlaySnapshot | null,
+  incoming: PlaySnapshot,
+): PlaySnapshot {
+  if (!current?.game) {
+    return incoming;
+  }
+  if (!incoming.game) {
+    return { ...incoming, game: current.game };
+  }
+
+  const byOrdinal = new Map(
+    current.game.questions.map((question) => [question.ordinal, question]),
+  );
+  for (const question of incoming.game.questions) {
+    byOrdinal.set(question.ordinal, question);
+  }
+
+  return {
+    ...incoming,
+    game: {
+      ...incoming.game,
+      questions: [...byOrdinal.values()].sort((a, b) => a.ordinal - b.ordinal),
+    },
+  };
+}
+
+const STALL_SECONDS = 60;
+
 type PlayExperienceProps = {
   gameId: string;
 };
@@ -93,6 +127,15 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
   const [viewOrdinal, setViewOrdinal] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
   const [answerError, setAnswerError] = useState<string | null>(null);
+  const [generationError, setGenerationError] = useState<string | null>(null);
+  const [stalled, setStalled] = useState(false);
+  const [streamNonce, setStreamNonce] = useState(0);
+
+  const snapshotRef = useRef<PlaySnapshot | null>(null);
+  const lastActivity = useRef(0);
+  const signature = useRef("");
+
+  snapshotRef.current = snapshot;
 
   useEffect(() => {
     let id = localStorage.getItem(PLAYER_ID_KEY);
@@ -128,7 +171,13 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
         return;
       }
 
-      setSnapshot((await response.json()) as PlaySnapshot);
+      const data = (await response.json()) as PlaySnapshot;
+      const nextSignature = `${data.status}:${data.game?.questions.length ?? 0}`;
+      if (nextSignature !== signature.current) {
+        signature.current = nextSignature;
+        lastActivity.current = Date.now();
+      }
+      setSnapshot((current) => mergeSnapshot(current, data));
       setLoadError(null);
     } catch {
       setLoadError({
@@ -141,6 +190,113 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
   useEffect(() => {
     void loadSnapshot();
   }, [loadSnapshot]);
+
+  const handleStream = useCallback(
+    (event: GameStreamEvent) => {
+      lastActivity.current = Date.now();
+      setStalled(false);
+
+      if (event.kind === "snapshot") {
+        signature.current = `${event.snapshot.status}:${
+          event.snapshot.game?.questions.length ?? 0
+        }`;
+        setSnapshot((current) => mergeSnapshot(current, event.snapshot));
+        setLoadError(null);
+        return;
+      }
+
+      if (event.kind === "question") {
+        if (!snapshotRef.current?.game) {
+          // Ohne Hülle (Titel, Typ) fehlt die Zuordnung zum Renderer. Der
+          // Snapshot ist die Wahrheit, also frisch holen.
+          void loadSnapshot();
+          return;
+        }
+
+        setSnapshot((current) => {
+          if (!current?.game) {
+            return current;
+          }
+          const exists = current.game.questions.some(
+            (question) => question.ordinal === event.question.ordinal,
+          );
+          const questions = exists
+            ? current.game.questions.map((question) =>
+                question.ordinal === event.question.ordinal
+                  ? event.question
+                  : question,
+              )
+            : [...current.game.questions, event.question];
+
+          return {
+            ...current,
+            game: {
+              ...current.game,
+              questions: questions.sort((a, b) => a.ordinal - b.ordinal),
+            },
+          };
+        });
+        return;
+      }
+
+      if (event.kind === "status") {
+        const status = event.status as GameStatus;
+        setSnapshot((current) => (current ? { ...current, status } : current));
+        if (status !== "generating") {
+          void loadSnapshot();
+        }
+        return;
+      }
+
+      if (event.kind === "done") {
+        void loadSnapshot();
+        return;
+      }
+
+      if (event.kind === "error") {
+        setGenerationError(event.message);
+      }
+    },
+    [loadSnapshot],
+  );
+
+  useGameStream(
+    gameId,
+    snapshot?.status === "generating",
+    handleStream,
+    streamNonce,
+  );
+
+  // Sicherheitsnetz: auch wenn der Stream hängt oder der Mobilfunk ihn kappt,
+  // holt der Snapshot den Zustand nach.
+  useEffect(() => {
+    if (snapshot?.status !== "generating") {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      void loadSnapshot();
+    }, 5000);
+
+    return () => window.clearInterval(timer);
+  }, [loadSnapshot, snapshot?.status]);
+
+  // Nach einer Minute ohne neue Frage bekommt die Klasse einen ehrlichen Hinweis.
+  useEffect(() => {
+    if (snapshot?.status !== "generating") {
+      setStalled(false);
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setStalled(
+        lastActivity.current > 0 &&
+          Date.now() - lastActivity.current > STALL_SECONDS * 1000,
+      );
+    }, 5000);
+
+    return () => window.clearInterval(timer);
+  }, [snapshot?.status]);
 
   const questions = useMemo(
     () =>
@@ -324,6 +480,26 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
           </Card>
         ) : currentQuestion && snapshot.game ? (
           <Card className={styles.card}>
+            {snapshot.status === "generating" ? (
+              <p className={styles.notice} role="status">
+                Die nächsten Fragen entstehen gerade. Du kannst mit dieser schon
+                anfangen.
+              </p>
+            ) : null}
+
+            {snapshot.status === "partial" ? (
+              <p className={styles.noticeWarm} role="status">
+                Nicht alle Fragen konnten erzeugt werden. Du kannst die vorhandenen
+                spielen.
+              </p>
+            ) : null}
+
+            {generationError ? (
+              <p className={styles.error} role="alert">
+                {generationError} Bitte spiele die Fragen, die schon da sind.
+              </p>
+            ) : null}
+
             <div className={styles.meta}>
               <div>
                 <span className={styles.kicker}>{snapshot.game.title}</span>
@@ -370,22 +546,43 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
         ) : (
           <Card className={styles.card}>
             <span className={styles.kicker}>{snapshot.game?.title ?? "Class Arcade"}</span>
-            <h1 className={styles.title}>Die Fragen entstehen gerade</h1>
+            <h1 className={styles.title}>
+              {answeredCount === 0
+                ? "Die erste Frage entsteht gerade"
+                : "Die nächsten Fragen entstehen gerade"}
+            </h1>
             <p className={styles.lead}>
-              Dein Spiel ist angelegt. Sobald die nächste Frage da ist, geht es hier
-              weiter.
+              {answeredCount === 0
+                ? "Dein Spiel ist angelegt. Die erste Frage erscheint hier, sobald sie fertig ist."
+                : "Du bist mit den bisherigen Fragen durch. Sobald die nächste da ist, geht es hier weiter."}
             </p>
             <Progress
               value={answeredCount}
               max={Math.max(expected, 1)}
               label={`${answeredCount} von ${expected} beantwortet`}
             />
+
+            {generationError ? (
+              <p className={styles.error} role="alert">
+                {generationError}
+              </p>
+            ) : null}
+
+            {stalled ? (
+              <p className={styles.noticeWarm} role="status">
+                Das dauert länger als sonst. Bitte sag deiner Lehrkraft Bescheid.
+              </p>
+            ) : null}
+
             <Button
               variant="ghost"
               className={styles.wide}
-              onClick={() => void loadSnapshot()}
+              onClick={() => {
+                setStreamNonce((value) => value + 1);
+                void loadSnapshot();
+              }}
             >
-              Nochmal prüfen
+              Nochmal verbinden
             </Button>
           </Card>
         )}

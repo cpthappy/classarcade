@@ -124,3 +124,30 @@
   font-size: 1rem;
   font-variant-numeric: tabular-nums;
 }
+
+.notice,
+.noticeWarm,
+.error {
+  padding: 11px 13px;
+  border-radius: var(--r-sm);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.notice {
+  border-left: 3px solid var(--primary);
+  background: var(--primary-soft);
+  color: var(--ink);
+}
+
+.noticeWarm {
+  border-left: 3px solid var(--honey);
+  background: var(--honey-soft);
+  color: var(--ink);
+}
+
+.error {
+  border-left: 3px solid var(--bad);
+  background: var(--bad-soft);
+  color: var(--ink);
+}
