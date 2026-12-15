@@ -19,10 +19,21 @@ from schemas.api import PlayerAnswer, ResultGame, ResultPlayer, ResultQuestion, 
 router = APIRouter(tags=["results"])
 
 
-def _given_index(answer: Answer) -> int:
-    """Index der gewählten Option, ``-1`` wenn die Antwort keinen trägt."""
-    given = answer.given.get("index")
-    return given if isinstance(given, int) else -1
+def _given_fields(answer: Answer) -> tuple[int | None, list[int] | None]:
+    """Antwortform aus Sicht der Auswertung: Einzelindex oder Indexliste."""
+    if isinstance(answer.given.get("index"), int):
+        return answer.given["index"], None
+    indices = answer.given.get("indices")
+    if isinstance(indices, list):
+        return None, [index for index in indices if isinstance(index, int)]
+    return None, None
+
+
+def _given_indices(answer: Answer) -> list[int]:
+    index, indices = _given_fields(answer)
+    if index is not None:
+        return [index]
+    return indices or []
 
 
 @router.get("/results/{token}", response_model=ResultsView)
@@ -70,10 +81,12 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
         player.answered += 1
         player.correct += 1 if answer.correct else 0
         player.score += answer.points
+        given_index, given_indices = _given_fields(answer)
         player.answers.append(
             PlayerAnswer(
                 ordinal=int(answer.item_ref[1:]),
-                given_index=_given_index(answer),
+                given_index=given_index,
+                given_indices=given_indices,
                 correct=answer.correct,
                 points=answer.points,
             )
@@ -88,17 +101,19 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
         given = per_question.get(question.ordinal, [])
         counts = [0] * len(question.options)
         for answer in given:
-            index = _given_index(answer)
-            if 0 <= index < len(counts):
-                counts[index] += 1
+            for index in _given_indices(answer):
+                if 0 <= index < len(counts):
+                    counts[index] += 1
         answered = len(given)
         correct = sum(1 for answer in given if answer.correct)
         question_rows.append(
             ResultQuestion(
                 ordinal=question.ordinal,
+                type=question.type,
                 prompt=question.prompt,
                 options=list(question.options),
                 correct_index=question.correct_index,
+                correct_indices=question.correct_indices,
                 explanation=question.explanation,
                 answered=answered,
                 correct=correct,

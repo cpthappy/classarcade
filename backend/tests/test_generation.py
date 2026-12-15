@@ -216,3 +216,19 @@ def test_call_model_meldet_fehlenden_inhalt(monkeypatch: pytest.MonkeyPatch) -> 
 
     with pytest.raises(GenerationError, match="ohne Inhalt"):
         asyncio.run(call_model(Settings(fireworks_api_key="test"), [], 1))
+
+
+def test_prompt_typabhaengige_antwortregel() -> None:
+    single = build_prompt(CONTEXT, 1)
+    multi_context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=2,
+        question_types=("multi_select",),
+    )
+    multi = build_prompt(multi_context, 1)
+
+    assert "genau eine ist richtig" in single
+    assert "mindestens zwei sind" in multi
+    assert "genau eine" not in multi

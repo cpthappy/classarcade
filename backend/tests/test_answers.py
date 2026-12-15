@@ -190,3 +190,12 @@ def test_multi_select_doppelte_indices_422(test_app) -> None:
     response = _answer_multi(test_app.client, game_id, indices=(0, 0))
 
     assert response.status_code == 422
+
+
+def test_multi_select_negative_indices_422(test_app) -> None:
+    game_id, _ = test_app.create_game_row(count=1, question_types=["multi_select"])
+
+    response = _answer_multi(test_app.client, game_id, indices=(-1, 0))
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"

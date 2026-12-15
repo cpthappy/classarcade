@@ -57,7 +57,7 @@ def _validated_given(question: QuizQuestion, given: object) -> dict:
     indices = given.indices
     if len(set(indices)) != len(indices):
         raise ApiError(422, "validation_error", "Antworten dürfen sich nicht wiederholen.")
-    if any(index >= len(question.options) for index in indices):
+    if any(index < 0 or index >= len(question.options) for index in indices):
         raise ApiError(
             422, "validation_error", "Diese Antwortmöglichkeit gibt es nicht."
         )

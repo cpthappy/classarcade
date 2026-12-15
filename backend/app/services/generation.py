@@ -84,7 +84,6 @@ def build_prompt(
         f"Klassenstufe: {context.grade_level}",
         f"Sprache der Frage: {context.content_language}",
         f"Erzeuge Frage {ordinal} von {context.question_count}.",
-        "Vier Antwortmöglichkeiten, genau eine richtig, eine kurze Begründung.",
         "Die Optionen müssen eindeutig sein und sich klar unterscheiden.",
         "Format: Markdown. Formeln in $...$ (inline) oder $$...$$ (Block).",
         "Wenn ein einfaches Diagramm die Frage klarer macht, setze diagram_svg "
@@ -93,12 +92,14 @@ def build_prompt(
     ]
     if question_type_for(context, ordinal) == "multi_select":
         lines.append(
-            "Fragetyp: multi_select. Mindestens zwei Antworten sind richtig. "
-            "Setze correct_indices als Liste, kein correct_index."
+            "Fragetyp: multi_select. Vier Antwortmöglichkeiten, mindestens zwei sind "
+            "richtig, eine kurze Begründung. Setze correct_indices als Liste, "
+            "kein correct_index."
         )
     else:
         lines.append(
-            "Fragetyp: single_choice. Genau eine Antwort ist richtig; setze correct_index."
+            "Fragetyp: single_choice. Vier Antwortmöglichkeiten, genau eine ist "
+            "richtig, eine kurze Begründung. Setze correct_index."
         )
     if context.source_text:
         lines.extend(

@@ -8,7 +8,7 @@ Wichtig für den Vertrag:
 
 - ``correct_index`` und ``explanation`` gehören zur Lehrkraft- und Auswertungs-Sicht,
   nicht zur Spieler-Sicht. ``to_public()`` liefert die Variante für ``/play/{id}``.
-- Die Auswertung passiert im Backend (``is_correct()``), damit Spieler:innen die
+- Die Auswertung passiert im Backend (``is_correct_given()``), damit Spieler:innen die
   Lösungen nicht per Browser-Konsole einsehen können.
 """
 

@@ -8,7 +8,7 @@ Antworten und Auswertung.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -95,7 +95,7 @@ class GivenIndex(_ApiModel):
 
 
 class GivenIndices(_ApiModel):
-    indices: list[int] = Field(min_length=2, max_length=6)
+    indices: list[Annotated[int, Field(ge=0)]] = Field(min_length=2, max_length=6)
 
 
 GivenAnswer = GivenIndex | GivenIndices
@@ -139,7 +139,8 @@ class PlayerAnswer(_ApiModel):
     """Eine gegebene Antwort, aus Sicht der Auswertung."""
 
     ordinal: int
-    given_index: int
+    given_index: int | None = None
+    given_indices: list[int] | None = None
     correct: bool
     points: int
 
@@ -155,14 +156,17 @@ class ResultPlayer(_ApiModel):
 
 class ResultQuestion(_ApiModel):
     ordinal: int
+    type: QuestionType = "single_choice"
     prompt: str
     options: list[str]
-    correct_index: int
+    correct_index: int | None = None
+    correct_indices: list[int] | None = None
     explanation: str
     answered: int
     correct: int
     correct_rate: float | None
     # Wie oft welche Antwortmöglichkeit gewählt wurde, Index wie in ``options``.
+    # Bei multi_select zählt jede gewählte Option einzeln.
     given_counts: list[int] = Field(default_factory=list)
 
 

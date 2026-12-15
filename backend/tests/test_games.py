@@ -272,3 +272,40 @@ def test_upload_zu_gross_ist_413(test_app) -> None:
 
     assert response.status_code == 413
     assert response.json()["error"]["code"] == "source_too_large"
+
+
+def test_upload_mit_fragetypen(test_app) -> None:
+    response = test_app.client.post(
+        "/games/upload",
+        files={"file": ("notizen.txt", b"Photosynthese braucht Licht.", "text/plain")},
+        data={
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "question_count": "1",
+            "content_language": "de",
+            "ui_language": "de",
+            "question_types": "multi_select",
+        },
+    )
+
+    assert response.status_code == 201
+    snapshot = test_app.wait_status(response.json()["game_id"])
+    assert snapshot["game"]["questions"][0]["type"] == "multi_select"
+
+
+def test_upload_unbekannter_fragetyp_422(test_app) -> None:
+    response = test_app.client.post(
+        "/games/upload",
+        files={"file": ("notizen.txt", b"Photosynthese braucht Licht.", "text/plain")},
+        data={
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "question_count": "1",
+            "content_language": "de",
+            "ui_language": "de",
+            "question_types": "foo",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"

@@ -86,3 +86,47 @@ def test_abgelaufene_auswertung_ist_410(test_app) -> None:
 
     assert response.status_code == 410
     assert response.json()["error"]["code"] == "game_expired"
+
+
+def test_auswertung_mit_multi_select(test_app) -> None:
+    from uuid import uuid4
+
+    game_id, token = test_app.create_game_row(count=1, question_types=["multi_select"])
+    anna, ben = uuid4(), uuid4()
+    test_app.client.post(
+        "/answers",
+        json={
+            "game_id": str(game_id),
+            "player_id": str(anna),
+            "player_name": "Anna",
+            "item_ref": "q1",
+            "given": {"indices": [0, 1, 3]},
+        },
+    )
+    test_app.client.post(
+        "/answers",
+        json={
+            "game_id": str(game_id),
+            "player_id": str(ben),
+            "player_name": "Ben",
+            "item_ref": "q1",
+            "given": {"indices": [0, 2]},
+        },
+    )
+
+    response = test_app.client.get(f"/results/{token}")
+
+    assert response.status_code == 200
+    body = response.json()
+    question = body["questions"][0]
+    assert question["type"] == "multi_select"
+    assert question["correct_index"] is None
+    assert question["correct_indices"] == [0, 1, 3]
+    assert question["answered"] == 2
+    assert question["correct"] == 1
+    assert question["given_counts"] == [2, 1, 1, 1]
+    anna_entry = next(p for p in body["players"] if p["player_name"] == "Anna")
+    assert anna_entry["answers"][0]["given_index"] is None
+    assert anna_entry["answers"][0]["given_indices"] == [0, 1, 3]
+    ben_entry = next(p for p in body["players"] if p["player_name"] == "Ben")
+    assert ben_entry["score"] == 0
