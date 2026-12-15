@@ -1,0 +1,499 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import { PageHead } from "@/components/page-head";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Tile } from "@/components/ui/tile";
+
+import styles from "./page.module.css";
+
+type ResultGame = {
+  game_id: string;
+  title: string;
+  topic: string;
+  grade_level: string;
+  content_language: string;
+  ui_language: string;
+  status: string;
+  created_at: string;
+  expires_at: string;
+};
+
+type ResultPlayer = {
+  player_id: string;
+  player_name: string;
+  answered: number;
+  correct: number;
+  score: number;
+};
+
+type ResultQuestion = {
+  ordinal: number;
+  prompt: string;
+  correct_index: number;
+  explanation: string;
+  answered: number;
+  correct: number;
+  correct_rate: number | null;
+};
+
+type ResultsView = {
+  game: ResultGame;
+  players: ResultPlayer[];
+  questions: ResultQuestion[];
+};
+
+type FullGameView = {
+  game: {
+    questions: { ordinal: number; options: string[] }[];
+  } | null;
+};
+
+type ErrorKind = "not_found" | "expired" | "unavailable";
+
+type Loaded = {
+  results: ResultsView;
+  options: Map<number, string[]>;
+};
+
+type ViewState =
+  | { phase: "loading" }
+  | ({ phase: "ready" } & Loaded)
+  | { phase: "error"; kind: ErrorKind };
+
+class ResultsError extends Error {
+  kind: ErrorKind;
+
+  constructor(kind: ErrorKind) {
+    super(kind);
+    this.kind = kind;
+  }
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  ready: "Abgeschlossen",
+  partial: "Unvollständig",
+  generating: "Läuft noch",
+  failed: "Fehlgeschlagen",
+};
+
+const ERROR_COPY: Record<
+  ErrorKind,
+  { title: string; text: string; hint?: string }
+> = {
+  not_found: {
+    title: "Diese Auswertung gibt es nicht.",
+    text: "Der Link enthält einen geheimen Schlüssel. Vielleicht ist er beim Kopieren unvollständig geworden.",
+    hint: "Frage die Person, die das Spiel angelegt hat, nach dem vollständigen Link.",
+  },
+  expired: {
+    title: "Dieses Spiel ist nicht mehr verfügbar.",
+    text: "Auswertungen bleiben sieben Tage nach dem Anlegen abrufbar. Danach werden die Antworten gelöscht.",
+  },
+  unavailable: {
+    title: "Die Auswertung lässt sich gerade nicht laden.",
+    text: "Das kann am Netz oder am Server liegen. Versuche es gleich noch einmal.",
+  },
+};
+
+async function loadResults(token: string): Promise<Loaded> {
+  const response = await fetch(`/api/results/${encodeURIComponent(token)}`, {
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as {
+      error?: { code?: string };
+    } | null;
+    const code = body?.error?.code;
+
+    if (response.status === 404 || code === "game_not_found") {
+      throw new ResultsError("not_found");
+    }
+    if (response.status === 410 || code === "game_expired") {
+      throw new ResultsError("expired");
+    }
+    throw new ResultsError("unavailable");
+  }
+
+  const results = (await response.json()) as ResultsView;
+  const options = new Map<number, string[]>();
+
+  // Die Auswertung nennt nur den Index der richtigen Antwort. Für den Text
+  // holen wir die Vollansicht mit demselben geheimen Token.
+  try {
+    const full = await fetch(`/api/games/${encodeURIComponent(results.game.game_id)}`, {
+      cache: "no-store",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    if (full.ok) {
+      const body = (await full.json()) as FullGameView;
+      for (const question of body.game?.questions ?? []) {
+        options.set(question.ordinal, question.options);
+      }
+    }
+  } catch {
+    // Ohne Optionen zeigen wir die Nummer der richtigen Antwort.
+  }
+
+  return { results, options };
+}
+
+function formatNumber(value: number, digits = 0): string {
+  return new Intl.NumberFormat("de-DE", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: digits,
+  }).format(value);
+}
+
+function formatDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  return new Intl.DateTimeFormat("de-DE", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+}
+
+function percent(value: number | null): string {
+  return value === null ? "—" : `${Math.round(value * 100)} %`;
+}
+
+function correctAnswerText(
+  question: ResultQuestion,
+  options: Map<number, string[]>,
+): string {
+  return options.get(question.ordinal)?.[question.correct_index] ?? `Antwort ${question.correct_index + 1}`;
+}
+
+function statusTone(status: string): string {
+  if (status === "ready") {
+    return styles.statusReady;
+  }
+  if (status === "failed") {
+    return styles.statusBad;
+  }
+  if (status === "partial") {
+    return styles.statusWarn;
+  }
+  return styles.statusLive;
+}
+
+type ResultsReportProps = {
+  token: string;
+};
+
+export function ResultsReport({ token }: ResultsReportProps) {
+  const [state, setState] = useState<ViewState>({ phase: "loading" });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+
+    setState({ phase: "loading" });
+    loadResults(token)
+      .then((loaded) => {
+        if (active) {
+          setState({ phase: "ready", ...loaded });
+        }
+      })
+      .catch((error: unknown) => {
+        if (!active) {
+          return;
+        }
+        setState({
+          phase: "error",
+          kind: error instanceof ResultsError ? error.kind : "unavailable",
+        });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token, attempt]);
+
+  function reload() {
+    setAttempt((value) => value + 1);
+  }
+
+  if (state.phase === "loading") {
+    return (
+      <div className={styles.stateWrap}>
+        <Card className={styles.stateCard}>
+          <span className={styles.stateMark} aria-hidden="true">
+            CA
+          </span>
+          <h1 className={styles.stateTitle}>Auswertung wird geladen</h1>
+          <p className={styles.stateText} role="status">
+            Einen Moment, wir holen die Antworten.
+          </p>
+          <div className={styles.loadTrack} aria-hidden="true">
+            <span className={styles.loadFill} />
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  if (state.phase === "error") {
+    const copy = ERROR_COPY[state.kind];
+
+    return (
+      <div className={styles.stateWrap}>
+        <Card className={styles.stateCard}>
+          <span className={styles.stateMark} aria-hidden="true">
+            CA
+          </span>
+          <h1 className={styles.stateTitle}>{copy.title}</h1>
+          <p className={styles.stateText} role="alert">
+            {copy.text}
+          </p>
+          {copy.hint ? <p className={styles.stateHint}>{copy.hint}</p> : null}
+          {state.kind === "unavailable" ? (
+            <Button variant="primary" onClick={reload}>
+              Erneut versuchen
+            </Button>
+          ) : null}
+        </Card>
+      </div>
+    );
+  }
+
+  const { results, options } = state;
+  const { game, players, questions } = results;
+  const totalAnswered = players.reduce((sum, player) => sum + player.answered, 0);
+  const totalCorrect = players.reduce((sum, player) => sum + player.correct, 0);
+  const averageScore =
+    players.length > 0
+      ? players.reduce((sum, player) => sum + player.score, 0) / players.length
+      : null;
+  const hardest = [...questions]
+    .filter((question) => question.answered > 0)
+    .sort((a, b) => (a.correct_rate ?? 0) - (b.correct_rate ?? 0))[0];
+
+  return (
+    <div className={styles.page}>
+      <PageHead
+        breadcrumb={
+          <>
+            <span>Auswertung</span>
+            <span aria-hidden="true">›</span>
+            <span>{game.title}</span>
+          </>
+        }
+        title={game.title}
+        lead={`${game.topic} · ${game.grade_level} · ${questions.length} ${
+          questions.length === 1 ? "Frage" : "Fragen"
+        }`}
+        aside={
+          <div className={styles.headAside}>
+            <span className={`${styles.status} ${statusTone(game.status)}`}>
+              {STATUS_LABELS[game.status] ?? game.status}
+            </span>
+            <span className={styles.created}>Angelegt am {formatDate(game.created_at)}</span>
+          </div>
+        }
+      />
+
+      {game.status !== "ready" ? (
+        <div className={styles.liveNote} role="status">
+          <span>Die Runde läuft noch. Werte können sich mit jeder Antwort ändern.</span>
+          <Button onClick={reload}>Aktualisieren</Button>
+        </div>
+      ) : null}
+
+      <section className={styles.tiles} aria-label="Überblick">
+        <Tile
+          label="Teilgenommen"
+          value={formatNumber(players.length)}
+          note={`${formatNumber(totalAnswered)} Antworten`}
+        />
+        <Tile
+          label="Ø Punkte"
+          value={averageScore === null ? "—" : formatNumber(averageScore, 1)}
+          unit={`von ${questions.length}`}
+          note={averageScore === null ? "noch keine Antworten" : "im Schnitt"}
+        />
+        <Tile
+          label="Richtig gesamt"
+          value={formatNumber(totalCorrect)}
+          unit={`von ${totalAnswered}`}
+          note={
+            totalAnswered > 0
+              ? `${Math.round((totalCorrect / totalAnswered) * 100)} % richtig`
+              : "noch keine Antworten"
+          }
+        />
+        <Tile
+          label="Schwierigste Frage"
+          value={hardest ? `Frage ${hardest.ordinal}` : "—"}
+          note={hardest ? `${percent(hardest.correct_rate)} richtig` : "noch keine Antworten"}
+        />
+      </section>
+
+      <section className={styles.section} aria-labelledby="players-title">
+        <div className={styles.sectionHead}>
+          <h2 id="players-title" className={styles.sectionTitle}>
+            Teilnahme
+          </h2>
+          <p className={styles.sectionLead}>
+            Punkte und Antworten je Person, sortiert nach Punkten.
+          </p>
+        </div>
+
+        {players.length === 0 ? (
+          <Card className={styles.empty}>
+            <p className={styles.emptyTitle}>Noch keine Antworten</p>
+            <p className={styles.emptyText}>
+              Sobald die Klasse mitspielt, erscheinen hier die Namen und Punkte.
+            </p>
+            {game.status !== "ready" ? (
+              <Button onClick={reload}>Aktualisieren</Button>
+            ) : null}
+          </Card>
+        ) : (
+          <Card className={styles.tableCard}>
+            <table className={styles.table}>
+              <caption className={styles.caption}>
+                Falsch sind beantwortete Fragen ohne richtige Antwort. Ohne Antwort
+                sind Fragen, die die Person nicht beantwortet hat.
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col" className={styles.rank}>
+                    Platz
+                  </th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Punkte</th>
+                  <th scope="col">Richtig</th>
+                  <th scope="col">Falsch</th>
+                  <th scope="col">Ohne Antwort</th>
+                  <th scope="col">Quote</th>
+                </tr>
+              </thead>
+              <tbody>
+                {players.map((player, index) => {
+                  const wrong = player.answered - player.correct;
+                  const open = Math.max(questions.length - player.answered, 0);
+                  const rate = player.answered > 0 ? player.correct / player.answered : null;
+
+                  return (
+                    <tr key={player.player_id}>
+                      <td className={styles.rank}>{index + 1}</td>
+                      <td className={styles.name}>{player.player_name}</td>
+                      <td data-label="Punkte">
+                        <b>{formatNumber(player.score)}</b>
+                      </td>
+                      <td data-label="Richtig" className={styles.good}>
+                        {formatNumber(player.correct)}
+                      </td>
+                      <td data-label="Falsch" className={wrong > 0 ? styles.bad : undefined}>
+                        {formatNumber(wrong)}
+                      </td>
+                      <td data-label="Ohne Antwort">{formatNumber(open)}</td>
+                      <td data-label="Quote">{percent(rate)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </Card>
+        )}
+      </section>
+
+      <section className={styles.section} aria-labelledby="questions-title">
+        <div className={styles.sectionHead}>
+          <h2 id="questions-title" className={styles.sectionTitle}>
+            Fragen im Detail
+          </h2>
+          <p className={styles.sectionLead}>
+            Pro Frage: die richtige Antwort und wie oft richtig oder falsch
+            geantwortet wurde.
+          </p>
+        </div>
+
+        {questions.length === 0 ? (
+          <Card className={styles.empty}>
+            <p className={styles.emptyTitle}>Noch keine Fragen</p>
+            <p className={styles.emptyText}>
+              Für dieses Spiel liegen keine Fragen vor. Sobald die Generierung
+              fertig ist, erscheinen sie hier.
+            </p>
+            {game.status !== "ready" ? (
+              <Button onClick={reload}>Aktualisieren</Button>
+            ) : null}
+          </Card>
+        ) : (
+          <div className={styles.questions}>
+            {questions.map((question) => {
+              const wrong = question.answered - question.correct;
+              const open = Math.max(players.length - question.answered, 0);
+              const share =
+                question.answered > 0 ? (question.correct / question.answered) * 100 : 0;
+
+              return (
+                <Card key={question.ordinal} className={styles.question}>
+                  <div className={styles.questionTop}>
+                    <span className={styles.questionNum}>Frage {question.ordinal}</span>
+                    <span className={styles.rate}>
+                      {question.answered > 0
+                        ? `${percent(question.correct_rate)} richtig`
+                        : "noch keine Antwort"}
+                    </span>
+                  </div>
+
+                  <h3 className={styles.prompt}>{question.prompt}</h3>
+
+                  <p className={styles.correct}>
+                    <span className={styles.correctLabel}>Richtige Antwort</span>
+                    <span>{correctAnswerText(question, options)}</span>
+                  </p>
+
+                  {question.answered > 0 ? (
+                    <>
+                      <div
+                        className={styles.bar}
+                        role="img"
+                        aria-label={`${question.correct} richtig, ${wrong} falsch beantwortet`}
+                      >
+                        <span
+                          className={styles.barCorrect}
+                          style={{ width: `${share}%` }}
+                        />
+                        <span
+                          className={styles.barWrong}
+                          style={{ width: `${100 - share}%` }}
+                        />
+                      </div>
+                      <p className={styles.distribution}>
+                        <span>
+                          <b className={styles.good}>{question.correct}</b> richtig
+                        </span>
+                        <span>
+                          <b className={styles.bad}>{wrong}</b> falsch
+                        </span>
+                        {open > 0 ? <span>{open} ohne Antwort</span> : null}
+                      </p>
+                    </>
+                  ) : (
+                    <p className={styles.noAnswer}>Niemand hat diese Frage beantwortet.</p>
+                  )}
+
+                  {question.explanation ? (
+                    <p className={styles.explanation}>
+                      <b>Erklärung.</b> {question.explanation}
+                    </p>
+                  ) : null}
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
