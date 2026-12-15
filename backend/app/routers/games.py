@@ -11,8 +11,9 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile
 from fastapi.responses import StreamingResponse
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -30,6 +31,14 @@ from app.errors import ApiError
 from app.models import Game, GameQuestion
 from app.ratelimit import DailyBudget, RateLimiter
 from app.services.generation import GenerationService
+from app.services.sources import (
+    MAX_UPLOAD_BYTES,
+    SourceError,
+    SourceMaterial,
+    extract_upload,
+    extract_url,
+    extract_youtube,
+)
 from app.views import full_view, questions_from_rows, snapshot
 from schemas.api import GameCreate, GameCreated, RegenerateResponse
 from schemas.game import QuizQuestion
@@ -51,6 +60,69 @@ async def create_game(
     limiter: RateLimiter = Depends(get_rate_limiter),
     budget: DailyBudget = Depends(get_daily_budget),
 ) -> GameCreated:
+    _check_limits(request, settings, limiter, budget)
+
+    source: SourceMaterial | None = None
+    if payload.source is not None:
+        try:
+            if payload.source.type == "youtube":
+                source = await extract_youtube(payload.source.url)
+            else:
+                source = await extract_url(payload.source.url)
+        except SourceError as exc:
+            raise ApiError(exc.status_code, exc.code, str(exc)) from exc
+
+    return await _create_game_record(
+        payload, source, response, session, generator
+    )
+
+
+@router.post("/games/upload", status_code=201, response_model=GameCreated)
+async def create_game_from_upload(
+    response: Response,
+    request: Request,
+    file: UploadFile = File(...),
+    topic: str = Form(..., min_length=3, max_length=200),
+    grade_level: str = Form(..., min_length=1, max_length=50),
+    question_count: int = Form(5, ge=1, le=10),
+    content_language: str = Form("de"),
+    ui_language: str = Form("de"),
+    session: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+    generator: GenerationService = Depends(get_generator),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+    budget: DailyBudget = Depends(get_daily_budget),
+) -> GameCreated:
+    try:
+        payload = GameCreate(
+            topic=topic,
+            grade_level=grade_level,
+            question_count=question_count,
+            content_language=content_language,
+            ui_language=ui_language,
+        )
+    except ValidationError as exc:
+        raise ApiError(422, "validation_error", "Die Anfrage ist ungültig.") from exc
+
+    _check_limits(request, settings, limiter, budget)
+
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    try:
+        source = extract_upload(file.filename or "", file.content_type or "", data)
+    except SourceError as exc:
+        raise ApiError(exc.status_code, exc.code, str(exc)) from exc
+
+    return await _create_game_record(
+        payload, source, response, session, generator
+    )
+
+
+def _check_limits(
+    request: Request,
+    settings: Settings,
+    limiter: RateLimiter,
+    budget: DailyBudget,
+) -> None:
     if not settings.fireworks_api_key:
         raise ApiError(
             503,
@@ -78,6 +150,14 @@ async def create_game(
             headers={"Retry-After": str(retry_after)},
         )
 
+
+async def _create_game_record(
+    payload: GameCreate,
+    source: SourceMaterial | None,
+    response: Response,
+    session: AsyncSession,
+    generator: GenerationService,
+) -> GameCreated:
     now = datetime.now(UTC)
     game = Game(
         id=uuid4(),
@@ -90,6 +170,8 @@ async def create_game(
         content_language=payload.content_language,
         ui_language=payload.ui_language,
         question_count=payload.question_count,
+        source_text=source.text if source else None,
+        source_kind=source.kind if source else None,
         created_at=now,
         expires_at=now + timedelta(days=EXPIRY_DAYS),
     )

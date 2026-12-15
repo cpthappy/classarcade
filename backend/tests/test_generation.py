@@ -48,6 +48,21 @@ def test_prompt_enthaelt_thema_sprache_und_bezug() -> None:
     assert "Frage 1?" in prompt
 
 
+def test_prompt_enthaelt_quelle() -> None:
+    context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=3,
+        source_text="Photosynthese braucht Licht und Wasser.",
+    )
+
+    prompt = build_prompt(context, 1)
+
+    assert "Grundlage ist ausschließlich dieses Material" in prompt
+    assert "Photosynthese braucht Licht und Wasser." in prompt
+
+
 def test_generierungsschema_hat_kein_ordinal() -> None:
     schema = GeneratedQuestion.model_json_schema()
 

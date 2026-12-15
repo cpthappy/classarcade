@@ -49,6 +49,7 @@ class GameContext:
     grade_level: str
     content_language: str
     question_count: int
+    source_text: str | None = None
 
 
 def context_from_game(game: Game) -> GameContext:
@@ -57,7 +58,11 @@ def context_from_game(game: Game) -> GameContext:
         grade_level=game.grade_level,
         content_language=game.content_language,
         question_count=game.question_count,
+        source_text=game.source_text,
     )
+
+
+PROMPT_SOURCE_CHARS = 6000
 
 
 def build_prompt(
@@ -73,6 +78,15 @@ def build_prompt(
         "Vier Antwortmöglichkeiten, genau eine richtig, eine kurze Begründung.",
         "Die Optionen müssen eindeutig sein und sich klar unterscheiden.",
     ]
+    if context.source_text:
+        lines.extend(
+            [
+                "Grundlage ist ausschließlich dieses Material:",
+                context.source_text[:PROMPT_SOURCE_CHARS],
+                "Erfinde keine Fakten, die nicht im Material stehen. "
+                "Fachbegriffe und Namen originalgetreu übernehmen.",
+            ]
+        )
     if reference_prompt:
         lines.append(
             "Vermeide inhaltliche Dopplungen mit dieser bereits vorhandenen Frage: "
