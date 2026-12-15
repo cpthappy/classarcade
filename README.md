@@ -1,0 +1,39 @@
+# Class Arcade
+
+Ein Thema rein, ein Spiel raus. Lehrkraft tippt Thema und Klassenstufe, bekommt
+ein spielbares Browser-Spiel, die Klasse kommt per Link oder QR-Code hinein.
+
+- **Plan:** `docs/projektplan.md`
+- **Architektur:** `docs/architektur.md`
+- **Spieltypen:** `docs/spieltypen.md`
+- **Regeln für Agents:** `AGENTS.md`
+- **Staging:** `docs/staging.md`
+
+## Lokal starten
+
+```sh
+cp .env.example .env   # FIREWORKS_API_KEY eintragen, sobald M2 ihn braucht
+make up                # db + backend + frontend
+```
+
+Danach: Frontend auf <http://localhost:3000>, API auf <http://localhost:8000>.
+Health: `/health/live` (Prozess) und `/health/ready` (Datenbank).
+
+## Ohne Docker
+
+```sh
+# Backend
+cd backend
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m uvicorn app.main:app --reload
+
+# Frontend
+cd frontend
+npm install
+npm run dev
+```
+
+## Stand
+
+M1 — Grundgerüst. Spiel-JSON v1 steht (`backend/schemas/`), die Spiel-Endpunkte
+kommen mit M2. Details im Projektplan.
