@@ -1,0 +1,142 @@
+"""HTTP-Modelle für den Vertrag in ``docs/api.md``.
+
+Requests sind strikt (``extra="forbid"``); Responses beschreiben, was das Backend
+liefert. Die Spiel-Sicht kommt aus :mod:`schemas.game` — hier stehen nur Hülle,
+Antworten und Auswertung.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from schemas.game import LanguageCode, PublicQuizRaceGame, QuizQuestion
+
+
+class _ApiModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class GameCreate(_ApiModel):
+    topic: str = Field(min_length=3, max_length=200)
+    grade_level: str = Field(min_length=1, max_length=50)
+    question_count: int = Field(default=5, ge=1, le=10)
+    content_language: LanguageCode
+    ui_language: LanguageCode
+
+
+class GameCreated(_ApiModel):
+    game_id: UUID
+    status: Literal["generating"]
+    result_token: str
+    expected_question_count: int
+    created_at: datetime
+    expires_at: datetime
+
+
+class PlaySnapshot(_ApiModel):
+    status: str
+    expected_question_count: int
+    created_at: datetime
+    expires_at: datetime
+    game: PublicQuizRaceGame | None
+
+
+class GameView(_ApiModel):
+    """Vollansicht. Bewusst ohne die Lückenlosigkeit von ``QuizRaceGame``.
+
+    Während ``generating`` oder ``partial`` fehlen Fragen; die Ordinalzahlen
+    sagen welche. Ist das Spiel vollständig, entspricht die Form ``game.v1``.
+    """
+
+    schema_version: int
+    game_id: UUID
+    type: str
+    title: str
+    content_language: str
+    ui_language: str
+    grade_level: str
+    questions: list[QuizQuestion]
+
+
+class FullGameView(_ApiModel):
+    status: str
+    expected_question_count: int
+    missing_ordinals: list[int]
+    created_at: datetime
+    expires_at: datetime
+    game: GameView | None
+
+
+class GivenIndex(_ApiModel):
+    index: int = Field(ge=0)
+
+
+class AnswerSubmit(_ApiModel):
+    game_id: UUID
+    player_id: UUID
+    player_name: str = Field(min_length=1, max_length=40)
+    item_ref: str = Field(pattern=r"^q[1-9][0-9]*$")
+    given: GivenIndex
+
+
+class AnswerFeedback(_ApiModel):
+    correct: bool
+    correct_index: int
+    explanation: str
+    points: int
+    total_score: int
+
+
+class RegenerateResponse(_ApiModel):
+    ordinal: int
+    status: Literal["generating"]
+
+
+class ResultGame(_ApiModel):
+    game_id: UUID
+    title: str
+    topic: str
+    grade_level: str
+    content_language: str
+    ui_language: str
+    status: str
+    created_at: datetime
+    expires_at: datetime
+
+
+class ResultPlayer(_ApiModel):
+    player_id: UUID
+    player_name: str
+    answered: int
+    correct: int
+    score: int
+
+
+class ResultQuestion(_ApiModel):
+    ordinal: int
+    prompt: str
+    correct_index: int
+    explanation: str
+    answered: int
+    correct: int
+    correct_rate: float | None
+
+
+class ResultsView(_ApiModel):
+    game: ResultGame
+    players: list[ResultPlayer]
+    questions: list[ResultQuestion]
+
+
+class ErrorBody(_ApiModel):
+    code: str
+    message: str
+    details: list[dict] | None = None
+
+
+class ErrorEnvelope(_ApiModel):
+    error: ErrorBody

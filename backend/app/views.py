@@ -1,0 +1,73 @@
+"""Antwortformen aus DB-Zeilen bauen — eine Stelle für Router und SSE."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+from app.models import Game, GameQuestion
+from schemas.api import FullGameView, GameView, PlaySnapshot
+from schemas.game import PublicQuizRaceGame, QuizQuestion
+
+
+def utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def questions_from_rows(rows: list[GameQuestion]) -> list[QuizQuestion]:
+    ordered = sorted(rows, key=lambda row: row.ordinal)
+    return [QuizQuestion.model_validate(row.payload) for row in ordered]
+
+
+def public_game(game: Game, questions: list[QuizQuestion]) -> PublicQuizRaceGame | None:
+    if not questions:
+        return None
+    return PublicQuizRaceGame(
+        schema_version=1,
+        game_id=game.id,
+        type=game.type,
+        title=game.title,
+        content_language=game.content_language,
+        ui_language=game.ui_language,
+        grade_level=game.grade_level,
+        questions=[question.to_public() for question in questions],
+    )
+
+
+def snapshot(game: Game, questions: list[QuizQuestion]) -> dict:
+    view = PlaySnapshot(
+        status=game.status,
+        expected_question_count=game.question_count,
+        created_at=utc(game.created_at),
+        expires_at=utc(game.expires_at),
+        game=public_game(game, questions),
+    )
+    return view.model_dump(mode="json")
+
+
+def full_view(game: Game, questions: list[QuizQuestion]) -> dict:
+    present = {question.ordinal for question in questions}
+    missing = [ordinal for ordinal in range(1, game.question_count + 1) if ordinal not in present]
+    view = FullGameView(
+        status=game.status,
+        expected_question_count=game.question_count,
+        missing_ordinals=missing,
+        created_at=utc(game.created_at),
+        expires_at=utc(game.expires_at),
+        game=(
+            GameView(
+                schema_version=1,
+                game_id=game.id,
+                type=game.type,
+                title=game.title,
+                content_language=game.content_language,
+                ui_language=game.ui_language,
+                grade_level=game.grade_level,
+                questions=questions,
+            )
+            if questions
+            else None
+        ),
+    )
+    return view.model_dump(mode="json")

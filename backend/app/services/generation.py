@@ -1,0 +1,249 @@
+"""Frage-für-Frage-Generierung über Fireworks (``docs/api.md`` §3, §4.3).
+
+Ablauf: Frage 1 sofort, danach 2–n parallel. Jede Frage wird einzeln validiert,
+bei Fehlern genau einmal mit Fehlerfeedback wiederholt und danach als fehlend
+markiert — das Spiel bleibt spielbar, statt komplett zu scheitern.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+from uuid import UUID
+
+import httpx
+from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.config import Settings
+from app.models import Game, GameQuestion
+from schemas.game import GeneratedQuestion, QuizQuestion
+
+logger = logging.getLogger(__name__)
+
+SYSTEM_PROMPT = (
+    "Du erstellst Quizfragen für eine Schulklasse. Antworte ausschließlich mit JSON "
+    "nach dem vorgegebenen Schema, ohne Text davor oder danach."
+)
+
+
+class GenerationError(Exception):
+    """Eine Frage konnte nicht gültig erzeugt werden."""
+
+
+def build_prompt(
+    game: Game,
+    ordinal: int,
+    reference_prompt: str | None = None,
+) -> str:
+    lines = [
+        f"Thema: {game.topic}",
+        f"Klassenstufe: {game.grade_level}",
+        f"Sprache der Frage: {game.content_language}",
+        f"Erzeuge Frage {ordinal} von {game.question_count}.",
+        "Vier Antwortmöglichkeiten, genau eine richtig, eine kurze Begründung.",
+        "Die Optionen müssen eindeutig sein und sich klar unterscheiden.",
+    ]
+    if reference_prompt:
+        lines.append(
+            "Vermeide inhaltliche Dopplungen mit dieser bereits vorhandenen Frage: "
+            f"{reference_prompt}"
+        )
+    lines.append("Antworte nur mit JSON nach dem Schema.")
+    return "\n".join(lines)
+
+
+class GenerationService:
+    def __init__(
+        self,
+        session_factory: async_sessionmaker[AsyncSession],
+        settings: Settings,
+    ) -> None:
+        self._session_factory = session_factory
+        self._settings = settings
+        self._running: set[tuple[UUID, int]] = set()
+        self._tasks: set[asyncio.Task] = set()
+
+    # -- öffentliche Einstiege -------------------------------------------------
+
+    def start(self, game_id: UUID) -> None:
+        self._spawn(self._generate_game(game_id))
+
+    def regenerate(self, game_id: UUID, ordinal: int) -> bool:
+        key = (game_id, ordinal)
+        if key in self._running:
+            return False
+        self._spawn(self._regenerate(game_id, ordinal))
+        return True
+
+    # -- Ablauf ---------------------------------------------------------------
+
+    def _spawn(self, coro) -> None:
+        task = asyncio.create_task(coro)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _generate_game(self, game_id: UUID) -> None:
+        try:
+            async with self._session_factory() as session:
+                game = await session.get(Game, game_id)
+                if game is None:
+                    return
+                count = game.question_count
+
+            await self._generate_question(game_id, 1)
+            if count > 1:
+                await asyncio.gather(
+                    *(self._generate_question(game_id, ordinal) for ordinal in range(2, count + 1)),
+                    return_exceptions=True,
+                )
+        except Exception:
+            logger.exception("Generierung für Spiel %s abgebrochen", game_id)
+        finally:
+            await self._finalize_safely(game_id)
+
+    async def _regenerate(self, game_id: UUID, ordinal: int) -> None:
+        try:
+            await self._generate_question(game_id, ordinal)
+        except Exception:
+            logger.exception("Regenerierung von Frage %s in %s abgebrochen", ordinal, game_id)
+        finally:
+            await self._finalize_safely(game_id)
+
+    async def _finalize_safely(self, game_id: UUID) -> None:
+        try:
+            await self._finalize(game_id)
+        except Exception:
+            logger.exception("Status für Spiel %s konnte nicht gesetzt werden", game_id)
+
+    async def _generate_question(self, game_id: UUID, ordinal: int) -> None:
+        key = (game_id, ordinal)
+        if key in self._running:
+            return
+        self._running.add(key)
+        try:
+            async with self._session_factory() as session:
+                game = await session.get(Game, game_id)
+                if game is None:
+                    return
+                reference = await self._reference_prompt(session, game_id)
+
+            prompt = build_prompt(game, ordinal, reference)
+            question = await self._request_question(prompt, ordinal)
+
+            async with self._session_factory() as session:
+                row = await session.get(GameQuestion, (game_id, ordinal))
+                payload = question.model_dump(mode="json")
+                if row is None:
+                    session.add(GameQuestion(game_id=game_id, ordinal=ordinal, payload=payload))
+                else:
+                    row.payload = payload
+                await session.commit()
+        except GenerationError:
+            logger.warning("Frage %s für Spiel %s bleibt offen", ordinal, game_id)
+        finally:
+            self._running.discard(key)
+
+    async def _reference_prompt(self, session: AsyncSession, game_id: UUID) -> str | None:
+        row = await session.get(GameQuestion, (game_id, 1))
+        if row is None:
+            return None
+        return str(row.payload.get("prompt", "")) or None
+
+    async def _request_question(self, prompt: str, ordinal: int) -> QuizQuestion:
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": prompt},
+        ]
+        for attempt in (1, 2):
+            content = await self._call_model(messages, ordinal)
+            try:
+                generated = GeneratedQuestion.model_validate(json.loads(content))
+                return QuizQuestion(ordinal=ordinal, **generated.model_dump())
+            except (json.JSONDecodeError, ValidationError) as exc:
+                if attempt == 2:
+                    raise GenerationError(f"Frage {ordinal} blieb ungültig: {exc}") from exc
+                messages = [
+                    *messages,
+                    {"role": "assistant", "content": content},
+                    {
+                        "role": "user",
+                        "content": (
+                            f"Die Ausgabe war ungültig: {exc}. "
+                            "Antworte erneut nur mit JSON."
+                        ),
+                    },
+                ]
+        raise GenerationError(f"Frage {ordinal} konnte nicht erzeugt werden")
+
+    async def _call_model(self, messages: list[dict], ordinal: int) -> str:
+        model = self._settings.model_first if ordinal == 1 else self._settings.model_questions
+        timeout = (
+            self._settings.model_timeout_first_seconds
+            if ordinal == 1
+            else self._settings.model_timeout_seconds
+        )
+        payload = {
+            "model": model,
+            "messages": messages,
+            "temperature": self._settings.model_temperature,
+            "max_tokens": self._settings.model_max_tokens,
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "quiz_question",
+                    "schema": GeneratedQuestion.model_json_schema(),
+                },
+            },
+        }
+        headers = {"Authorization": f"Bearer {self._settings.fireworks_api_key}"}
+        try:
+            async with httpx.AsyncClient(
+                base_url=self._settings.fireworks_base_url,
+                timeout=timeout,
+            ) as client:
+                response = await client.post("/chat/completions", json=payload, headers=headers)
+        except httpx.HTTPError as exc:
+            raise GenerationError("Fireworks nicht erreichbar") from exc
+
+        if response.status_code >= 400:
+            raise GenerationError(f"Fireworks antwortet mit {response.status_code}")
+
+        try:
+            data = response.json()
+        except ValueError as exc:
+            # HTML-Fehlerseiten von Proxies sind kein JSON — sonst hängt der Status.
+            raise GenerationError("Antwort ist kein JSON") from exc
+        try:
+            return str(data["choices"][0]["message"]["content"])
+        except (KeyError, IndexError, TypeError) as exc:
+            raise GenerationError("Antwort ohne Inhalt") from exc
+
+    async def _finalize(self, game_id: UUID) -> None:
+        async with self._session_factory() as session:
+            game = await session.get(Game, game_id)
+            if game is None:
+                return
+            rows = (
+                await session.execute(
+                    select(GameQuestion.ordinal).where(GameQuestion.game_id == game_id)
+                )
+            ).scalars().all()
+            present = len(set(rows))
+            if present == game.question_count:
+                game.status = "ready"
+            elif present == 0:
+                game.status = "failed"
+            else:
+                game.status = "partial"
+            await session.commit()
+
+    async def shutdown(self) -> None:
+        """Offene Generierungs-Tasks beim Herunterfahren abbrechen."""
+        tasks = list(self._tasks)
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)

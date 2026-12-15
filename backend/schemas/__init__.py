@@ -3,6 +3,7 @@
 from schemas.game import (
     SCHEMA_VERSION,
     Game,
+    GeneratedQuestion,
     PublicQuestion,
     PublicQuizRaceGame,
     QuizQuestion,
@@ -12,6 +13,7 @@ from schemas.game import (
 __all__ = [
     "SCHEMA_VERSION",
     "Game",
+    "GeneratedQuestion",
     "PublicQuestion",
     "PublicQuizRaceGame",
     "QuizQuestion",

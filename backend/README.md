@@ -1,12 +1,16 @@
-# Backend — Schemas
+# Backend
 
-Noch kein API-Code, bisher nur der Vertrag: das Spiel-JSON v1.
+FastAPI + Postgres. Der HTTP-Vertrag steht in `docs/api.md`, das Spiel-JSON in
+`backend/schemas/game.py`.
 
 | Datei | Zweck |
 |---|---|
-| `schemas/game.py` | Pydantic-Modelle, Quelle der Wahrheit |
-| `docs/schema/game.v1.json` | exportiertes JSON-Schema für Stream A (Generierung) |
-| `docs/schema/game.v1.public.json` | exportiertes JSON-Schema ohne Lösungen für Stream B (Renderer) |
+| `schemas/game.py` | Spiel-JSON v1, Quelle der Wahrheit |
+| `schemas/api.py` | Request/Response-Modelle für `docs/api.md` |
+| `app/routers/` | `games`, `answers`, `results` — ohne `/api`-Präfix (Caddy entfernt es) |
+| `app/services/generation.py` | Frage-für-Frage-Generierung über Fireworks |
+| `app/models.py` | SQLAlchemy-Tabellen |
+| `migrations/` | Alembic; erste Revision legt alle Tabellen an |
 
 ## Lokal
 
@@ -14,12 +18,31 @@ Noch kein API-Code, bisher nur der Vertrag: das Spiel-JSON v1.
 python3 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
 
-# Tests
+# Tests (SQLite, kein Postgres nötig)
 .venv/bin/python -m pytest
+
+# Migrationen (braucht DATABASE_URL auf eine Postgres-Instanz)
+.venv/bin/alembic -c alembic.ini upgrade head
 
 # JSON-Schema neu exportieren (nach Änderungen an game.py)
 .venv/bin/python -m schemas.export
 ```
+
+Die Tests ersetzen die Datenbank durch SQLite und den Generator durch einen Fake —
+sie brauchen weder Postgres noch einen Fireworks-Key. Die Migration selbst läuft in
+der CI gegen den Postgres-Service.
+
+## Endpunkte (M2)
+
+| Methode | Pfad | Sicht |
+|---|---|---|
+| `POST` | `/games` | Lehrkraft, startet die Generierung |
+| `GET` | `/games/{id}/play` | Spieler:in, ohne Lösungen |
+| `GET` | `/games/{id}/events` | SSE, ohne Lösungen |
+| `GET` | `/games/{id}` | Lehrkraft, Bearer-Token |
+| `POST` | `/games/{id}/questions/{ordinal}/regenerate` | Lehrkraft, Bearer-Token |
+| `POST` | `/answers` | Spieler:in, Bewertung im Backend |
+| `GET` | `/results/{token}` | Lehrkraft, Token im Pfad |
 
 ## Regeln
 
@@ -28,3 +51,4 @@ python3 -m venv .venv
 - Ausgewertet wird im Backend über `QuizQuestion.is_correct()`.
 - Strukturelle Änderungen erhöhen `SCHEMA_VERSION` und legen neue Exportdateien an,
   statt die alten zu überschreiben.
+- Keine Lösungen in Logs, keine Tokens in URLs außer `/results/{token}`.

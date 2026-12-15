@@ -1,0 +1,213 @@
+"""Spiel-Endpunkte laut ``docs/api.md`` §4.1–§4.5. Router ohne ``/api``-Präfix."""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import secrets
+import time
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, Depends, Response
+from fastapi.responses import StreamingResponse
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.config import Settings, get_settings
+from app.db import get_session, get_session_factory_dep
+from app.deps import get_generator, load_game, require_result_token
+from app.errors import ApiError
+from app.models import Game, GameQuestion
+from app.services.generation import GenerationService
+from app.views import full_view, questions_from_rows, snapshot
+from schemas.api import GameCreate, GameCreated, RegenerateResponse
+from schemas.game import QuizQuestion
+
+router = APIRouter(tags=["games"])
+
+EXPIRY_DAYS = 7
+FINAL_STATUSES = {"ready", "partial", "failed"}
+
+
+@router.post("/games", status_code=201, response_model=GameCreated)
+async def create_game(
+    payload: GameCreate,
+    response: Response,
+    session: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+    generator: GenerationService = Depends(get_generator),
+) -> GameCreated:
+    if not settings.fireworks_api_key:
+        raise ApiError(
+            503,
+            "upstream_unavailable",
+            "Die Generierung ist noch nicht konfiguriert.",
+        )
+
+    now = datetime.now(UTC)
+    game = Game(
+        id=uuid4(),
+        result_token=secrets.token_urlsafe(32),
+        status="generating",
+        type="quiz_race",
+        title=payload.topic,
+        topic=payload.topic,
+        grade_level=payload.grade_level,
+        content_language=payload.content_language,
+        ui_language=payload.ui_language,
+        question_count=payload.question_count,
+        created_at=now,
+        expires_at=now + timedelta(days=EXPIRY_DAYS),
+    )
+    session.add(game)
+    await session.commit()
+    generator.start(game.id)
+
+    response.headers["Location"] = f"/api/games/{game.id}/play"
+    return GameCreated(
+        game_id=game.id,
+        status="generating",
+        result_token=game.result_token,
+        expected_question_count=game.question_count,
+        created_at=game.created_at,
+        expires_at=game.expires_at,
+    )
+
+
+async def _questions(session: AsyncSession, game_id: UUID) -> list[GameQuestion]:
+    rows = (
+        await session.execute(
+            select(GameQuestion)
+            .where(GameQuestion.game_id == game_id)
+            .order_by(GameQuestion.ordinal)
+        )
+    ).scalars().all()
+    return list(rows)
+
+
+@router.get("/games/{game_id}/play")
+async def play(game_id: UUID, session: AsyncSession = Depends(get_session)) -> dict:
+    game = await load_game(session, game_id)
+    return snapshot(game, questions_from_rows(await _questions(session, game.id)))
+
+
+def _sse(event: str, data: str, event_id: int | None = None) -> str:
+    lines = [f"event: {event}"]
+    if event_id is not None:
+        lines.append(f"id: {event_id}")
+    lines.append(f"data: {data}")
+    return "\n".join(lines) + "\n\n"
+
+
+def _fingerprint(question: QuizQuestion) -> str:
+    """Erkennt auch eine neu erzeugte Frage unter derselben Ordinalzahl."""
+    payload = question.model_dump(mode="json", exclude={"ordinal"})
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+async def _event_stream(
+    session_factory: async_sessionmaker[AsyncSession],
+    game_id: UUID,
+) -> AsyncIterator[str]:
+    seen: dict[int, str] = {}
+    first = True
+    last_status: str | None = None
+    heartbeat = time.monotonic()
+
+    while True:
+        async with session_factory() as session:
+            game = await session.get(Game, game_id)
+            if game is None:
+                return
+            rows = await _questions(session, game_id)
+        questions = questions_from_rows(rows)
+
+        if first:
+            yield _sse("snapshot", json.dumps(snapshot(game, questions)))
+            seen = {question.ordinal: _fingerprint(question) for question in questions}
+            first = False
+        else:
+            for question in questions:
+                fingerprint = _fingerprint(question)
+                if seen.get(question.ordinal) == fingerprint:
+                    continue
+                yield _sse(
+                    "question",
+                    question.to_public().model_dump_json(),
+                    event_id=question.ordinal,
+                )
+                seen[question.ordinal] = fingerprint
+
+        if game.status != last_status:
+            if last_status is not None:
+                yield _sse(
+                    "status",
+                    json.dumps(
+                        {
+                            "status": game.status,
+                            "expected_question_count": game.question_count,
+                        }
+                    ),
+                )
+            last_status = game.status
+
+        if game.status in FINAL_STATUSES:
+            yield _sse("done", json.dumps({"status": game.status}))
+            return
+
+        if time.monotonic() - heartbeat >= 15:
+            yield ": ping\n\n"
+            heartbeat = time.monotonic()
+
+        await asyncio.sleep(0.5)
+
+
+@router.get("/games/{game_id}/events")
+async def events(
+    game_id: UUID,
+    session_factory: async_sessionmaker[AsyncSession] = Depends(get_session_factory_dep),
+) -> StreamingResponse:
+    # Kurzlebige Session: sie darf nicht über die ganze Streamdauer offen bleiben.
+    async with session_factory() as session:
+        await load_game(session, game_id)
+    return StreamingResponse(
+        _event_stream(session_factory, game_id),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.get("/games/{game_id}")
+async def full(
+    game: Game = Depends(require_result_token),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    return full_view(game, questions_from_rows(await _questions(session, game.id)))
+
+
+@router.post(
+    "/games/{game_id}/questions/{ordinal}/regenerate",
+    status_code=202,
+    response_model=RegenerateResponse,
+)
+async def regenerate(
+    game_id: UUID,
+    ordinal: int,
+    game: Game = Depends(require_result_token),
+    session: AsyncSession = Depends(get_session),
+    generator: GenerationService = Depends(get_generator),
+) -> RegenerateResponse:
+    if ordinal < 1 or ordinal > game.question_count:
+        raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
+
+    # Status zuerst festschreiben, dann den Task starten.
+    game.status = "generating"
+    await session.commit()
+
+    if not generator.regenerate(game.id, ordinal):
+        raise ApiError(409, "game_not_ready", "Die Frage wird bereits neu erzeugt.")
+
+    return RegenerateResponse(ordinal=ordinal, status="generating")

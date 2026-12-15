@@ -40,6 +40,8 @@ jobs:
         run: pip install -r backend/requirements-dev.txt
       - name: Ruff
         run: ruff check backend
+      - name: Migrationen
+        run: alembic -c backend/alembic.ini upgrade head
       - name: Pytest
         run: pytest backend
 

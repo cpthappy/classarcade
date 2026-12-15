@@ -1,0 +1,50 @@
+{
+  "additionalProperties": false,
+  "description": "Was das Modell pro Aufruf liefert — ohne ``ordinal``, das setzt der Aufrufer.\n\nDas ist das Schema für ``response_format`` in der Generierung. Es ist bewusst\nnicht das Spiel-Schema: Titel, Sprachen und Position gehören zur Hülle.",
+  "properties": {
+    "prompt": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Prompt",
+      "type": "string"
+    },
+    "options": {
+      "description": "Antwortmöglichkeiten; Anzahl legt der Renderer dynamisch aus",
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 6,
+      "minItems": 2,
+      "title": "Options",
+      "type": "array"
+    },
+    "correct_index": {
+      "description": "Index in options. Wird nie an Spieler:innen ausgeliefert.",
+      "minimum": 0,
+      "title": "Correct Index",
+      "type": "integer"
+    },
+    "explanation": {
+      "description": "Ein Satz Begründung; erscheint erst nach der Antwort",
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Explanation",
+      "type": "string"
+    },
+    "time_limit_seconds": {
+      "default": 20,
+      "maximum": 120,
+      "minimum": 5,
+      "title": "Time Limit Seconds",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "prompt",
+    "options",
+    "correct_index",
+    "explanation"
+  ],
+  "title": "GeneratedQuestion",
+  "type": "object"
+}
