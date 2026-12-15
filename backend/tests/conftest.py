@@ -145,6 +145,7 @@ class TestApp:
         count: int = 2,
         with_questions: bool = True,
         question_types: list[str] | None = None,
+        difficulty: str = "medium",
     ) -> tuple[UUID, str]:
         from datetime import datetime, timedelta
 
@@ -167,6 +168,7 @@ class TestApp:
                         content_language="de",
                         ui_language="de",
                         question_count=count,
+                        difficulty=difficulty,
                         question_types=types,
                         created_at=now,
                         expires_at=now + timedelta(days=expires_days),

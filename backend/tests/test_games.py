@@ -185,6 +185,23 @@ def test_unbekannter_fragetyp_wird_abgelehnt(test_app) -> None:
     assert response.json()["error"]["code"] == "validation_error"
 
 
+def test_schwierigkeit_wird_gespeichert(test_app) -> None:
+    response = _create(test_app.client, difficulty="hard")
+
+    assert response.status_code == 201
+    assert response.json()["difficulty"] == "hard"
+    game = _stored_game(test_app, response.json()["game_id"])
+    assert game is not None
+    assert game.difficulty == "hard"
+
+
+def test_unbekannte_schwierigkeit_wird_abgelehnt(test_app) -> None:
+    response = _create(test_app.client, difficulty="extrem")
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+
+
 def test_zusatzfelder_werden_abgelehnt(test_app) -> None:
     response = _create(test_app.client, title="extra")
 
@@ -304,6 +321,24 @@ def test_upload_unbekannter_fragetyp_422(test_app) -> None:
             "content_language": "de",
             "ui_language": "de",
             "question_types": "foo",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_upload_unbekannte_schwierigkeit_422(test_app) -> None:
+    response = test_app.client.post(
+        "/games/upload",
+        files={"file": ("notizen.txt", b"Photosynthese braucht Licht.", "text/plain")},
+        data={
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "question_count": "1",
+            "content_language": "de",
+            "ui_language": "de",
+            "difficulty": "extrem",
         },
     )
 

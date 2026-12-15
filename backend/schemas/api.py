@@ -20,6 +20,9 @@ class _ApiModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+Difficulty = Literal["easy", "medium", "hard"]
+
+
 class SourceInput(_ApiModel):
     type: Literal["url", "youtube"]
     url: str = Field(min_length=8, max_length=2048)
@@ -31,6 +34,7 @@ class GameCreate(_ApiModel):
     question_count: int = Field(default=5, ge=1, le=10)
     content_language: LanguageCode
     ui_language: LanguageCode
+    difficulty: Difficulty = "medium"
     source: SourceInput | None = None
     question_types: list[QuestionType] = Field(
         default_factory=lambda: ["single_choice"],
@@ -52,6 +56,7 @@ class GameCreated(_ApiModel):
     status: Literal["generating"]
     result_token: str
     expected_question_count: int
+    difficulty: Difficulty = "medium"
     created_at: datetime
     expires_at: datetime
 
@@ -130,6 +135,7 @@ class ResultGame(_ApiModel):
     grade_level: str
     content_language: str
     ui_language: str
+    difficulty: Difficulty = "medium"
     status: str
     created_at: datetime
     expires_at: datetime

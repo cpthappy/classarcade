@@ -133,6 +133,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
             grade_level=game.grade_level,
             content_language=game.content_language,
             ui_language=game.ui_language,
+            difficulty=game.difficulty or "medium",
             status=game.status,
             created_at=utc(game.created_at),
             expires_at=utc(game.expires_at),
