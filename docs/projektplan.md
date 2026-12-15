@@ -80,7 +80,7 @@ ohne Statuscode. Vorschau und Teilen warten auf die Spieleransicht.
 
 ### M4 — Teilen, Auswerten, Demo (Stream C + alle)
 
-- [ ] `/game/{id}`: QR-Code + Links, ein Klick
+- [x] `/game/{id}`: QR-Code + Links, ein Klick
 - [ ] `/results/{token}`: pro Frage und pro Name
 - [ ] Fallback-Spiel vorab generiert und getestet
 - [ ] Demo-Video (90 s, Story aus `brainstorm.md` §9)
