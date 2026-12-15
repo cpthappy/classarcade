@@ -1,0 +1,198 @@
+# Class Arcade, Designsystem v1
+
+**Stand:** 15.12.2026 · **Status:** Entwurf, Richtung abgenommen
+**Visuell:** [`design.html`](design.html) · **Auswahl:** [`design-varianten.html`](design-varianten.html)
+
+> Feinheiten an Bausteinen und Bildschirmen entstehen in der Umsetzung.
+> Tokens, Regeln und Zustände stehen fest.
+
+Gilt für Lehrkraftansicht und Spieleransicht. Bei Konflikt: `AGENTS.md`, dann
+diese Datei. Tokens werden in `frontend/app/globals.css` gepflegt.
+
+---
+
+## 1. Tokens
+
+### 1.1 Helle Fassung
+
+| Token | Wert | Verwendung |
+|---|---|---|
+| `--paper` | `#f5f7fb` | Seitenhintergrund |
+| `--surface` | `#ffffff` | Karten, Panels, Kopfleiste |
+| `--surface-2` | `#f1f4f9` | Eingaben, Chips, ruhende Flächen |
+| `--ink` | `#1f2937` | Text |
+| `--muted` | `#5f6b7a` | Hinweise, Labels |
+| `--line` | `#e5e9f0` | Trennlinien |
+| `--line-strong` | `#d5dbe5` | Rahmen |
+| `--primary` | `#1a73e8` | Hauptaktion, Fortschritt, Fokus |
+| `--primary-ink` | `#ffffff` | Text auf Primärfarbe |
+| `--primary-soft` | `#e8f0fe` | Auswahl, Status |
+| `--teal` | `#0b7a6b` | Antwort B, ruhiger Akzent |
+| `--teal-soft` | `#ddf3ee` | Fläche Antwort B |
+| `--coral` | `#c2412d` | Hinweis, offene Frage |
+| `--coral-soft` | `#fbe3dd` | Fläche Hinweis |
+| `--honey` | `#8a5a00` | Antwort C |
+| `--honey-soft` | `#fff0cc` | Fläche Antwort C |
+| `--violet` | `#6d4aff` | Antwort D, Badge |
+| `--violet-soft` | `#eee9ff` | Fläche Antwort D |
+| `--good` | `#188038` | richtig |
+| `--good-soft` | `#e6f4ea` | Fläche richtig |
+| `--bad` | `#d93025` | falsch |
+| `--bad-soft` | `#fce8e6` | Fläche falsch |
+
+### 1.2 Dunkle Fassung
+
+Eigene Palette, keine Umkehrung. Warmes Anthrazit statt Blauschwarz, ruhigere
+Akzente. Die Leitfarben werden heller, damit sie auf dunklem Grund Kontrast halten.
+
+| Token | Wert | Verwendung |
+|---|---|---|
+| `--paper` | `#161513` | Seitenhintergrund |
+| `--surface` | `#1f1e1b` | Karten, Panels, Kopfleiste |
+| `--surface-2` | `#292824` | Eingaben, Chips, ruhende Flächen |
+| `--ink` | `#f0ede7` | Text |
+| `--muted` | `#a7a29a` | Hinweise, Labels |
+| `--line` | `#383530` | Trennlinien |
+| `--line-strong` | `#4a4640` | Rahmen |
+| `--primary` | `#9ab8e8` | Hauptaktion, Fortschritt, Fokus |
+| `--primary-ink` | `#16181d` | Text auf Primärfarbe |
+| `--primary-soft` | `#2b3038` | Auswahl, Status |
+| `--teal` | `#83cbbd` | Antwort B, ruhiger Akzent |
+| `--teal-soft` | `#21322f` | Fläche Antwort B |
+| `--coral` | `#e39a88` | Hinweis, offene Frage |
+| `--coral-soft` | `#392521` | Fläche Hinweis |
+| `--honey` | `#e6c27c` | Antwort C |
+| `--honey-soft` | `#352b1a` | Fläche Antwort C |
+| `--violet` | `#b9a9e8` | Antwort D, Badge |
+| `--violet-soft` | `#2d2938` | Fläche Antwort D |
+| `--good` | `#86cfa6` | richtig |
+| `--good-soft` | `#1e2e25` | Fläche richtig |
+| `--bad` | `#e79a94` | falsch |
+| `--bad-soft` | `#382322` | Fläche falsch |
+
+Beide Fassungen sind gleichwertig und werden getestet. Kontrast mindestens AA.
+
+**Darstellung:** Vorgabe ist `prefers-color-scheme`. In der App gibt es einen
+Umschalter mit Auto, Hell und Dunkel. Die Wahl liegt in `localStorage`, wird vor
+dem ersten Zeichnen gesetzt (kein Aufblitzen) und gilt für beide Ansichten.
+
+### 1.3 Radien und Schatten
+
+| Token | Wert | Verwendung |
+|---|---|---|
+| `--r` | `22px` | Karten, Panels |
+| `--r-sm` | `14px` | Knopf, Eingabe, Antwort, Chipfläche |
+| `--r-xs` | `10px` | kleine Flächen, Schlüssel |
+| Pille | `999px` | Chip, Status, Badge |
+
+- Hell: `0 1px 2px rgba(32,33,36,.08), 0 8px 24px rgba(32,33,36,.07)`
+- Dunkel: `0 1px 2px rgba(0,0,0,.40), 0 8px 24px rgba(0,0,0,.35)`
+- Keine harten Versatzschatten.
+
+### 1.4 Abstände
+
+`4, 8, 12, 16, 20, 24, 32, 40` in Pixeln.
+
+---
+
+## 2. Schrift
+
+| Rolle | Familie | Größe | Gewicht |
+|---|---|---|---|
+| Titel | Manrope | `clamp(2rem, 5vw, 3rem)` | 800 |
+| Abschnitt | Manrope | `clamp(1.5rem, 3vw, 2rem)` | 800 |
+| Unterabschnitt | Manrope | `1.15rem` | 700 |
+| Fließtext | Inter | `1rem`, Zeilenhöhe 1,55 | 400 |
+| Hinweis | Inter | `0.84rem` | 400 |
+| Label | Inter | `0.72rem`, Großbuchstaben | 600 |
+
+- Zahlen: `font-variant-numeric: tabular-nums`.
+- Ersatzreihenfolge: `"Segoe UI", system-ui, sans-serif`.
+- Nichts unter `0.68rem`.
+
+---
+
+## 3. Bausteine
+
+- **Karte:** `--surface`, 1 px `--line`, `--r`, weicher Schatten.
+- **Hauptaktion:** `--primary`, Text `--primary-ink`, Radius `--r-sm`. Eine pro Bildschirm.
+- **Nebenaktion:** transparent, 1 px `--line`.
+- **Chip:** Pille, `--surface`, 1 px `--line`. Gewählt: `--primary-soft`, Rahmen `--primary`, Text `--primary`.
+- **Eingabe:** `--surface`, 1,5 px `--line-strong`, Radius `--r-sm`. Label sichtbar darüber.
+- **Antwort:** `--surface`, 1 px `--line`, Radius `--r-sm`, links Buchstabe in eigener Farbe. Gewählt: Ring in `--primary`. Richtig: `--good-soft` und `--good`. Falsch: `--bad-soft` und `--bad`.
+- **Rückmeldung:** Fläche `--good-soft` oder `--bad-soft`, linker Rand 3 px, immer mit Wort.
+- **Kachel:** `--surface`, Label oben, große Zahl, eine Zeile darunter.
+- **Tabelle:** Kopfzeile `--muted`, dünne Linien, Zahlen rechtsbündig.
+- **Fortschritt:** 6 px, Fläche `--line`, Füllung `--primary`.
+- **Schrittleiste:** vier Pillen, aktueller Schritt in `--primary-soft`.
+- **Darstellung:** Umschalter mit Auto, Hell und Dunkel. Die Wahl wird gespeichert.
+- **Fokus:** `outline: 2.5px solid var(--primary); outline-offset: 2px`.
+
+---
+
+## 4. Layout
+
+| Fläche | Breite |
+|---|---|
+| App Hülle | `1080px` |
+| Lesespalte | `720px` |
+| Umbruch auf eine Spalte | `860px` |
+| Handy unterste Breite | `360px` |
+
+Trefferflächen mindestens 44 px. Kein waagerechtes Scrollen. Lehrkraft zuerst am
+Desktop, Spieleransicht zuerst am Handy.
+
+---
+
+## 5. Zustände
+
+Jeder Bildschirm braucht leer, lädt, Fehler und fertig.
+
+| Bildschirm | Leer | Lädt | Fehler | Fertig |
+|---|---|---|---|---|
+| Anlegen | Formular | Fortschritt | Meldung, Formular bleibt | Teilen |
+| Vorschau | Warten auf Frage 1 | Fragen kommen | Frage fehlt, neu erzeugen | alle Fragen |
+| Teilen | noch nicht bereit | Link entsteht | kein Link, Grund nennen | Link und QR Code |
+| Auswerten | keine Antworten | Tabelle lädt | 404 ohne Hinweis | Kacheln und Tabelle |
+| Beitreten | Namensfeld | Beitritt läuft | Name fehlt oder abgelaufen | Frage 1 |
+| Spielen | Frage | Antwort wird geprüft | erneut senden | Rückmeldung |
+| Ergebnis | nicht erreichbar | Punkte laden | abgelaufen | Punkte |
+
+Fehler sagen, was passiert ist und was jetzt zu tun ist.
+
+---
+
+## 6. Bildschirme
+
+| Route | Rolle | Stream |
+|---|---|---|
+| `/create` | Thema, Klassenstufe, Spieltyp, Generierung verfolgen | C |
+| `/game/{id}` | Vorschau, Link, QR Code, geheimer Auswertungslink | C |
+| `/results/{token}` | Teilnahme, Punkte, schwere Fragen | C |
+| `/play/{id}` | Name, Fragen, Rückmeldung, Punkte | B |
+
+Gemeinsame Bausteine gehören beiden Streams. Änderungen daran gehen durch beide.
+
+---
+
+## 7. Regeln
+
+1. Eine Hauptaktion pro Bildschirm.
+2. Farbe trägt nie allein: richtig und falsch haben immer ein Wort.
+3. Trefferflächen mindestens 44 px.
+4. Nichts unter `0.68rem`, keine kursive Schrift, zwei Familien.
+5. Fokus immer sichtbar.
+6. Bewegung höchstens 200 ms, bei reduzierter Bewegung aus.
+7. Keine Bilder, keine Iconsammlung, keine Verläufe.
+8. Neue Bausteine: Eintrag hier und Beispiel in `design.html`.
+9. Token ändern: `design.md`, `design.html` und `globals.css` im selben PR.
+10. Abnahme durch beide Frontendbereiche.
+11. Darstellung: Auto, Hell, Dunkel. Beide Paletten sind gleichwertig.
+
+---
+
+## 8. Offen
+
+- [ ] Tokens in `frontend/app/globals.css` angleichen
+- [ ] Abnahme durch Stream B und C
+- [ ] Dunkle Fassung in der App prüfen
