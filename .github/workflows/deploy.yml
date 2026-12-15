@@ -1,0 +1,60 @@
+name: Deploy Staging
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Staging ausrollen
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Ansible installieren
+        run: |
+          pip install ansible-core
+          ansible-galaxy collection install -r infra/ansible/requirements.yml
+
+      - name: Inventory schreiben
+        env:
+          STAGING_HOST: ${{ vars.STAGING_HOST }}
+        run: |
+          test -n "$STAGING_HOST"
+          mkdir -p infra/ansible
+          printf '[staging]\n%s ansible_user=root\n\n[staging:vars]\nansible_python_interpreter=/usr/bin/python3\n' \
+            "$STAGING_HOST" > infra/ansible/inventory.ini
+
+      - name: SSH-Key hinterlegen
+        env:
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          STAGING_HOST: ${{ vars.STAGING_HOST }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$STAGING_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$STAGING_HOST" >> ~/.ssh/known_hosts
+
+      - name: Ausrollen
+        working-directory: infra/ansible
+        env:
+          FIREWORKS_API_KEY: ${{ secrets.FIREWORKS_API_KEY }}
+        run: ansible-playbook playbooks/deploy.yml

@@ -11,19 +11,21 @@
   vars:
     # playbook_dir ist infra/ansible/playbooks — drei Ebenen hoch liegt das Repo.
     source_dir: "{{ playbook_dir | dirname | dirname | dirname }}"
-    fireworks_api_key: "{{ vault_fireworks_api_key }}"
+    # Lokal kommt der Key aus dem Vault, in CI aus dem GitHub-Secret.
+    fireworks_api_key: >-
+      {{ vault_fireworks_api_key | default(lookup('env', 'FIREWORKS_API_KEY'), true) }}
 
   pre_tasks:
-    - name: API-Key aus dem Vault prüfen
+    - name: API-Key prüfen
       ansible.builtin.assert:
         that:
           - fireworks_api_key is defined
           - fireworks_api_key | length > 0
           - fireworks_api_key != "CHANGE_ME"
         fail_msg: >-
-          Kein API-Key im Vault. `group_vars/staging/vault.yml` anlegen
-          (Vorlage: vault.yml.example) und das Vault-Passwort in
-          `~/.config/classarcade/vault_pass` hinterlegen.
+          Kein API-Key. Lokal: `group_vars/staging/vault.yml` anlegen
+          (Vorlage: vault.yml.example) und Vault-Passwort in
+          `~/.config/classarcade/vault_pass`. In CI: Secret FIREWORKS_API_KEY setzen.
         quiet: true
 
   tasks:

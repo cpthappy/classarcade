@@ -125,6 +125,28 @@ Der Deploy synchronisiert den **lokalen Arbeitsstand** per rsync auf den Server
 Erster Deploy dauert einige Minuten (Next.js-Build auf 2 vCPU). Danach:
 <https://playclassarcade.com>.
 
+## Automatisch deployen (GitHub Actions)
+
+`.github/workflows/deploy.yml` rollt jeden Push auf `main` nach Staging — erst nach
+grüner CI, mit `concurrency` gegen parallele Deploys. Manuell: *Actions → Deploy
+Staging → Run workflow*.
+
+Im Repo hinterlegen:
+
+| Art | Name | Inhalt |
+|---|---|---|
+| Variable | `STAGING_HOST` | IP des Servers (`2.31.124.189`) |
+| Secret | `STAGING_SSH_KEY` | privater Deploy-Key (ed25519, eigener Schlüssel nur für GitHub) |
+| Secret | `FIREWORKS_API_KEY` | Fireworks-Key |
+
+Der Workflow schreibt die Inventory aus `STAGING_HOST` und legt den Key aus dem
+Secret ab; der Fireworks-Key kommt über die Umgebung, nicht aus dem Vault (der
+bleibt lokal). Öffentlicher Gegenpart des Deploy-Keys liegt in
+`root@staging:~/.ssh/authorized_keys`.
+
+**Rotation:** neues Schlüsselpaar, Public Key auf den Server, Secret aktualisieren,
+alten Eintrag entfernen. Der persönliche SSH-Key wird für den Deploy nicht gebraucht.
+
 ---
 
 ## Was wo liegt
