@@ -67,6 +67,8 @@ sonst platzt die Demo. Die dritte ist die Erweiterung, die aus dem Tool ein Prod
 | **Kleiner VPS als Staging** | Ohne öffentliche URL funktionieren Link und QR in der Demo nicht | entschieden |
 | **Einzelspieler zuerst** | Echtzeit-Multiplayer ist ein eigenes Projekt | entschieden |
 | **Ein gemeinsames Spiel-JSON** | Hülle mit `type`-Feld, typspezifische Felder darunter — ein Renderer-Einstieg | entschieden |
+| **Sprachfelder im Spiel-JSON** | `content_language` (Spiel) getrennt von `ui_language` (Oberfläche) — Grundlage für Fremdsprachen | entschieden |
+| **Generierung Frage für Frage** | Frage 1 sofort spielbar, 2–5 parallel — statt auf das komplette JSON zu warten | entschieden |
 
 ## 8. Arbeitsteilung
 
@@ -98,12 +100,13 @@ sonst bauen zwei Streams aneinander vorbei.
 - **Login:** keins im MVP. Der Spiel-Link ist das Token; die Auswertung hängt an einem zweiten, geheimen Link.
 - **Bilder:** keine. Typografie, Farbe und CSS tragen das Spiel — der schnellste und verlässlichste Weg.
 - **Ergebnisse:** pseudonym, hängen am Spiel, verfallen nach 7 Tagen.
+- **Sprache:** Sprachauswahl von Anfang an. Zwei getrennte Felder im Spiel-JSON: `content_language` (Sprache des Spiels) und `ui_language` (Sprache der Oberfläche). Damit ist Fremdsprachenunterricht ein naheliegender Anwendungsfall und nicht später ein Umbau.
+- **Latenz:** erste spielbare Frage unter **3 Sekunden**, komplettes Spiel unter **12 Sekunden**. Erreicht durch Generierung Frage für Frage: Frage 1 sofort, 2–5 parallel im Hintergrund.
+- **Domains:** playclassarcade.com und joinclassarcade.com — Georg hat sie registriert.
 
 **Noch offen**
 
-- [ ] **Latenz-Ziel:** Wie lange darf „Thema rein → Spiel raus" dauern? Werden Fragen gestreamt?
-- [ ] **Sprache:** Deutsch zuerst, Englisch als zweite Sprache — oder sprachneutral?
-- [ ] **Name/Domains:** Class Arcade, playclassarcade.com, joinclassarcade.com — registriert?
+- [ ] **Wer schreibt das Zielbild?** Ein Absatz, den alle zitieren können — bisher steht er nur implizit in diesem Dokument.
 
 ## 11. Ideen-Parkplatz
 
@@ -113,7 +116,6 @@ Gesammelt, nicht bewertet. Alles hier ist ausdrücklich *nicht* MVP.
 - **Differenzierung** — leicht und schwer im selben Spiel, damit eine heterogene Klasse gemeinsam spielt.
 - **Hausaufgaben-Link** — spielbar bis zu einem Datum, ohne dass die Lehrkraft etwas starten muss.
 - **Fach-Vorlagen** — Biologie, Geschichte, Mathe: je eigene Frageformen und Bewertungslogik.
-- **Sprache wählen** — Deutsch zuerst, dann Englisch; für bilinguale Schulen später.
 - **Verlauf über mehrere Wochen** — welche Themen saßen, welche nicht. Macht aus dem Tool ein Werkzeug.
 - **Material hochladen** — Foto aus dem Schulbuch oder ein PDF als Grundlage statt eines Themas in Worten.
 - **Lehrplanbezug** — Thema plus Bundesland plus Klassenstufe, damit die Inhalte passen.
