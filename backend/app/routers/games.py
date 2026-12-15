@@ -11,16 +11,23 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings, get_settings
 from app.db import get_session, get_session_factory_dep
-from app.deps import get_generator, load_game, require_result_token
+from app.deps import (
+    client_ip,
+    get_generator,
+    get_rate_limiter,
+    load_game,
+    require_result_token,
+)
 from app.errors import ApiError
 from app.models import Game, GameQuestion
+from app.ratelimit import RateLimiter
 from app.services.generation import GenerationService
 from app.views import full_view, questions_from_rows, snapshot
 from schemas.api import GameCreate, GameCreated, RegenerateResponse
@@ -36,15 +43,28 @@ FINAL_STATUSES = {"ready", "partial", "failed"}
 async def create_game(
     payload: GameCreate,
     response: Response,
+    request: Request,
     session: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
     generator: GenerationService = Depends(get_generator),
+    limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> GameCreated:
     if not settings.fireworks_api_key:
         raise ApiError(
             503,
             "upstream_unavailable",
             "Die Generierung ist noch nicht konfiguriert.",
+        )
+
+    allowed, retry_after = limiter.allow(
+        f"games:{client_ip(request)}", settings.rate_limit_games_per_hour
+    )
+    if not allowed:
+        raise ApiError(
+            429,
+            "rate_limited",
+            "Zu viele Spiele in kurzer Zeit. Bitte später erneut versuchen.",
+            headers={"Retry-After": str(retry_after)},
         )
 
     now = datetime.now(UTC)
@@ -196,12 +216,26 @@ async def full(
 async def regenerate(
     game_id: UUID,
     ordinal: int,
+    request: Request,
     game: Game = Depends(require_result_token),
     session: AsyncSession = Depends(get_session),
     generator: GenerationService = Depends(get_generator),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+    settings: Settings = Depends(get_settings),
 ) -> RegenerateResponse:
     if ordinal < 1 or ordinal > game.question_count:
         raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
+
+    allowed, retry_after = limiter.allow(
+        f"regen:{game.result_token}", settings.rate_limit_regenerate_per_hour
+    )
+    if not allowed:
+        raise ApiError(
+            429,
+            "rate_limited",
+            "Zu viele Neuversuche in kurzer Zeit. Bitte später erneut versuchen.",
+            headers={"Retry-After": str(retry_after)},
+        )
 
     # Status zuerst festschreiben, dann den Task starten.
     game.status = "generating"

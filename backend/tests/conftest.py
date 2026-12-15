@@ -176,6 +176,9 @@ def test_app(tmp_path) -> Iterator[TestApp]:
         database_url=db_url,
         fireworks_api_key="test-key",
         cors_origins="http://localhost:3000",
+        rate_limit_games_per_hour=1000,
+        rate_limit_regenerate_per_hour=1000,
+        rate_limit_answers_per_hour=10_000,
     )
     fake = FakeGenerator(factory)
 
