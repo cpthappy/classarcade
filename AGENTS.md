@@ -19,6 +19,7 @@ make test          # Ruff, Pytest, Frontend-Typen und -Build
 make backend-test  # nur Pytest
 make eval          # Generierungs-Eval gegen Fireworks (kostet Tokens)
 make coverage      # Backend-Tests mit Coverage-Report
+make bench         # Backend-Benchmark (API-Latenz, SSE-Fanout; ohne Modellaufrufe)
 make infra-plan    # Terraform-Plan für Staging
 make provision     # Server vorbereiten (Ansible)
 make deploy        # Staging ausrollen

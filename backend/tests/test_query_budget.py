@@ -48,7 +48,7 @@ def test_results_ist_zwei_queries(test_app) -> None:
     assert counter["n"] == 2
 
 
-def test_answers_ist_zwei_queries(test_app) -> None:
+def test_answers_ist_drei_queries(test_app) -> None:
     game_id, _ = test_app.create_game_row(count=2)
     counter = _counter(test_app)
 
@@ -64,7 +64,7 @@ def test_answers_ist_zwei_queries(test_app) -> None:
     )
 
     assert response.status_code == 200
-    assert counter["n"] == 2
+    assert counter["n"] == 3
 
 
 def test_answers_wiederholung_ist_zwei_queries(test_app) -> None:

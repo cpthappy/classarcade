@@ -23,7 +23,10 @@ class RateLimiter:
     def allow(self, key: str, limit_per_hour: int) -> tuple[bool, int]:
         """Prüft und zählt einen Treffer. Liefert (erlaubt, retry_after_s)."""
         now = time.monotonic()
-        self._maybe_prune(now)
+        if (
+            key not in self._hits and len(self._hits) >= MAX_TRACKED_KEYS
+        ) or now - self._last_prune >= PRUNE_INTERVAL_SECONDS:
+            self._prune(now)
         window_start = now - WINDOW_SECONDS
         hits = self._hits.setdefault(key, deque())
         while hits and hits[0] <= window_start:
@@ -36,13 +39,8 @@ class RateLimiter:
         hits.append(now)
         return True, 0
 
-    def _maybe_prune(self, now: float) -> None:
-        """Entfernt leere/alte Schlüssel, damit fremde IPs den Speicher nicht füllen."""
-        if (
-            len(self._hits) < MAX_TRACKED_KEYS
-            or now - self._last_prune < PRUNE_INTERVAL_SECONDS
-        ):
-            return
+    def _prune(self, now: float) -> None:
+        """Entfernt alte Schlüssel und deckelt die Tabelle hart (älteste zuerst)."""
         self._last_prune = now
         cutoff = now - WINDOW_SECONDS
         stale = [
@@ -52,6 +50,11 @@ class RateLimiter:
         ]
         for key in stale:
             del self._hits[key]
+        excess = len(self._hits) - (MAX_TRACKED_KEYS - 1)
+        if excess > 0:
+            oldest = sorted(self._hits, key=lambda key: self._hits[key][-1])[:excess]
+            for key in oldest:
+                del self._hits[key]
 
 
 def seconds_until_midnight_utc() -> int:

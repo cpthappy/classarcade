@@ -378,18 +378,17 @@ async def _event_stream(
                     try:
                         game = await load_game_with_questions(session, game_id)
                     except ApiError as exc:
-                        if exc.code == "game_closed":
-                            yield _sse(
-                                "error",
-                                json.dumps(
-                                    {
-                                        "error": {
-                                            "code": "game_closed",
-                                            "message": exc.message,
-                                        }
+                        yield _sse(
+                            "error",
+                            json.dumps(
+                                {
+                                    "error": {
+                                        "code": exc.code,
+                                        "message": exc.message,
                                     }
-                                ),
-                            )
+                                }
+                            ),
+                        )
                         return
                     questions = questions_from_rows(list(game.questions))
                 for question in questions:

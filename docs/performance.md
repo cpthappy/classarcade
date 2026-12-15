@@ -20,7 +20,7 @@ BENCH_DATABASE_URL=postgresql+asyncpg://user@host:5432/bench python -m bench.run
 | `GET /play` (10 Fragen) | 1,3 ms | **1,4 ms** | **1** |
 | `GET /games/{id}` voll (10 Fragen) | 1,7 ms | **1,8 ms** | **1** |
 | `GET /results` (40 Spieler × 5 Antworten) | 4,9 ms | **4,4 ms** | **2** |
-| `POST /answers` (neu) | 1,8 ms | **1,8 ms** | **2** |
+| `POST /answers` (neu) | 1,8 ms | **1,8 ms** | **3** |
 | `POST /games` (ohne Generierung) | 2,1 ms | **1,9 ms** | 0 |
 | **SSE-Fanout 30 Clients, 5 Fragen** | **31 SELECTs, ~6 ms Zustellung** | — | — |
 
@@ -44,7 +44,9 @@ Die App-Flows committen in der richtigen Reihenfolge; der Seed flusht jetzt.
      Queue pro Client begrenzt (100) — langsame Clients holt der Resync ein.
    - **Ergebnis: 31 SELECTs, ~6 ms Zustellung** nach Publish.
 2. **Rate-Limiter-Speicherleck:** `_hits` wuchs pro fremder IP/Token unbegrenzt.
-   Jetzt Prune alter Schlüssel ab 4.096 Einträgen (höchstens 1×/min).
+   Jetzt werden alte Schlüssel entfernt **und** die Tabelle hart auf 4.096 Einträge
+   gedeckelt (älteste zuerst) — der Speicher ist damit echt begrenzt, nicht nur
+   zeitlich.
 3. **Index `ix_games_expires_at`** (Migration `0006`) für den Verfalls-Job.
 
 ## Runde 2 — Query-Budgets und Serialisierung
@@ -54,7 +56,7 @@ Die App-Flows committen in der richtigen Reihenfolge; der Seed flusht jetzt.
 | `GET /play` | 2 | **1** | `joinedload(Game.questions)` statt Spiel + Fragen getrennt |
 | `GET /games/{id}` voll | 2 | **1** | Token-Dependency lädt Spiel + Fragen in einer Query |
 | `GET /results` | 3 | **2** | Spiel + Fragen per JOIN, Antworten separat |
-| `POST /answers` (neu) | 5 | **2** | Spiel + Frage per Outer-Join; alle Antworten der Person (≤ 10) in einer Query → Idempotenz + Punktestand ohne zweite Summen-Query |
+| `POST /answers` (neu) | 5 | **3** | Spiel + Frage per Outer-Join; alle Antworten der Person (≤ 10) in einer Query → Idempotenz; `total_score` nach dem Commit neu gelesen (race-sicher bei zwei parallelen Antworten derselben Person) |
 | SSE-Snapshot | 2 | **1** | wie `/play` |
 | Generierung (5 Fragen) | ~13 | **~8** | Spiel einmal laden, Frage-1-Referenz einmal laden und an 2–n weitergeben |
 

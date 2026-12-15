@@ -81,6 +81,13 @@ async def _player_answers(
     )
 
 
+async def _total_score(
+    session: AsyncSession, game_id: UUID, player_id: UUID
+) -> int:
+    answers = await _player_answers(session, game_id, player_id)
+    return sum(answer.points for answer in answers)
+
+
 @router.post("/answers", response_model=AnswerFeedback)
 async def submit_answer(
     payload: AnswerSubmit,
@@ -175,4 +182,10 @@ async def submit_answer(
             "Für diese Frage liegt schon eine Antwort vor.",
         ) from None
 
-    return _feedback(question, given, prior_total + points)
+    # Nach dem Commit neu lesen: zwei parallele Antworten derselben Person
+    # (zwei Tabs) sehen so gegenseitig ihren Punktestand.
+    return _feedback(
+        question,
+        given,
+        await _total_score(session, game.id, payload.player_id),
+    )

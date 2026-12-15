@@ -57,14 +57,22 @@ def is_closed(game: Game) -> bool:
     return game.closed_at is not None
 
 
+def _ensure_usable(game: Game) -> None:
+    if is_expired(game):
+        raise ApiError(410, "game_expired", MESSAGES["game_expired"])
+    if is_closed(game):
+        raise ApiError(410, "game_closed", MESSAGES["game_closed"])
+
+
 async def load_game(session: AsyncSession, game_id: UUID, *, allow_closed: bool = False) -> Game:
     game = await session.get(Game, game_id)
     if game is None:
         raise ApiError(404, "game_not_found", MESSAGES["game_not_found"])
-    if is_expired(game):
-        raise ApiError(410, "game_expired", MESSAGES["game_expired"])
-    if not allow_closed and is_closed(game):
-        raise ApiError(410, "game_closed", MESSAGES["game_closed"])
+    if allow_closed:
+        if is_expired(game):
+            raise ApiError(410, "game_expired", MESSAGES["game_expired"])
+    else:
+        _ensure_usable(game)
     return game
 
 
@@ -80,10 +88,11 @@ async def load_game_with_questions(
     game = result.unique().scalar_one_or_none()
     if game is None:
         raise ApiError(404, "game_not_found", MESSAGES["game_not_found"])
-    if is_expired(game):
-        raise ApiError(410, "game_expired", MESSAGES["game_expired"])
-    if not allow_closed and is_closed(game):
-        raise ApiError(410, "game_closed", MESSAGES["game_closed"])
+    if allow_closed:
+        if is_expired(game):
+            raise ApiError(410, "game_expired", MESSAGES["game_expired"])
+    else:
+        _ensure_usable(game)
     return game
 
 

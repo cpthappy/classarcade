@@ -287,3 +287,18 @@ def test_event_bus_volle_queue_verliert_nichts_gefaehrlich() -> None:
     bus.publish(game_id, {"n": 2})
 
     assert queue.get_nowait() == {"n": 1}
+
+
+def test_rate_limiter_deckelt_hart(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = [1000.0]
+    monkeypatch.setattr(ratelimit.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(ratelimit, "MAX_TRACKED_KEYS", 2)
+    monkeypatch.setattr(ratelimit, "PRUNE_INTERVAL_SECONDS", 0.0)
+    limiter = ratelimit.RateLimiter()
+
+    limiter.allow("a", 1)
+    limiter.allow("b", 1)
+    limiter.allow("c", 1)
+
+    assert len(limiter._hits) <= 2
+    assert "a" not in limiter._hits

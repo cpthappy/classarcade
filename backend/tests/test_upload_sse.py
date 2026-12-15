@@ -392,3 +392,48 @@ def test_sse_stream_endet_wenn_spiel_weg_ist(test_app) -> None:
         return [chunk async for chunk in stream]
 
     assert asyncio.run(asyncio.wait_for(run(), timeout=2)) == []
+
+
+def test_sse_resync_meldet_abgelaufenes_spiel(test_app, monkeypatch) -> None:
+    monkeypatch.setattr("app.routers.games.RESYNC_SECONDS", 0.05)
+    game_id = uuid4()
+    token = f"token-{game_id}"
+
+    async def run() -> list[str]:
+        from datetime import UTC, datetime, timedelta
+
+        now = datetime.now(UTC)
+        async with test_app.factory() as session:
+            session.add(
+                Game(
+                    id=game_id,
+                    result_token=token,
+                    status="generating",
+                    type="quiz_race",
+                    title="T",
+                    topic="T",
+                    grade_level="K",
+                    content_language="de",
+                    ui_language="de",
+                    question_count=2,
+                    question_types=["single_choice"],
+                    created_at=now,
+                    expires_at=now + timedelta(days=1),
+                )
+            )
+            await session.commit()
+
+        stream = _event_stream(test_app.factory, game_id, None)
+        names = [_event_name(await anext(stream))]
+
+        async with test_app.factory() as session:
+            game = await session.get(Game, game_id)
+            assert game is not None
+            game.expires_at = now - timedelta(minutes=1)
+            await session.commit()
+
+        async for raw in stream:
+            names.append(_event_name(raw))
+        return names
+
+    assert asyncio.run(asyncio.wait_for(run(), timeout=3)) == ["snapshot", "error"]
