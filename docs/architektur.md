@@ -250,16 +250,20 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
 | **C — Sharing & Lehrkraft** | QR/Link, `/results`, Join-Flow | `result_token`-Vertrag (eine Zeile, früh fixieren) |
 | **D — Infra** | Compose, Domains, Deploy, CI | nichts — startet sofort |
 
-**Erster gemeinsamer Meilenstein:** Spiel-JSON-Schema v1 als Datei im Repo
-(`backend/schemas/game.py` + exportiertes JSON-Schema) — *bevor* Stream A und B
-parallel anfangen. Das ist die direkte Umsetzung der Risiko-Gegenmaßnahme
-„Vertrag vor dem ersten Feature festziehen".
+**Erster gemeinsamer Meilenstein:** Spiel-JSON-Schema v1 als Datei im Repo —
+`backend/schemas/game.py` (Pydantic) plus exportiertes JSON-Schema in
+`docs/schema/game.v1.json` und `docs/schema/game.v1.public.json` (ohne Lösungen) —
+*bevor* Stream A und B parallel anfangen. Das ist die direkte Umsetzung der
+Risiko-Gegenmaßnahme „Vertrag vor dem ersten Feature festziehen".
 
 ---
 
 ## 7. Offene Punkte fürs Team
 
-- [ ] Spiel-JSON-Schema v1 bestätigen (Feldnamen, `time_limit_seconds` ja/nein)
+- [x] Spiel-JSON-Schema v1 geschrieben (`backend/schemas/game.py`, Tests in
+      `backend/tests/`, JSON-Export in `docs/schema/`) — festgelegt: 2–6 Optionen,
+      `time_limit_seconds` mit Default 20 s, `explanation` Pflicht
+- [ ] Schema v1 von Stream B abnehmen (Renderer liest `game.v1.public.json`)
 - [ ] Modell-Auswahl konkret: welches Open-Weight-Modell für Fragen, welches fürs Retrying
 - [ ] Polling-Intervall / Streaming-Format fürs Nachladen der Fragen 2–n
 - [ ] Wer baut was zuerst — Reihenfolge innerhalb der Streams

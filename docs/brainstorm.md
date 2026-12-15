@@ -136,6 +136,6 @@ Gesammelt, nicht bewertet. Alles hier ist ausdrücklich *nicht* MVP.
 - [ ] Dieses Dokument im Team bestätigen (Georg, Sebastian)
 - [ ] Zielbild daraus ableiten — ein Absatz, den alle zitieren können
 - [ ] `AGENTS.md` anlegen: Stack, Konventionen, Definition of Done
-- [ ] Spiel-JSON-Schema als ersten Vertrag schreiben
+- [x] Spiel-JSON-Schema als ersten Vertrag schreiben (`backend/schemas/game.py`)
 - [ ] Repo-Grundgerüst: Next.js + FastAPI + Compose
 - [ ] Skills zusammenstellen, die die Agents im Repo brauchen

@@ -1,0 +1,104 @@
+{
+  "$defs": {
+    "PublicQuestion": {
+      "additionalProperties": false,
+      "description": "Frage ohne Lösungsfelder — die Sicht für ``/play/{id}``.",
+      "properties": {
+        "ordinal": {
+          "minimum": 1,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "prompt": {
+          "title": "Prompt",
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Options",
+          "type": "array"
+        },
+        "time_limit_seconds": {
+          "title": "Time Limit Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ordinal",
+        "prompt",
+        "options",
+        "time_limit_seconds"
+      ],
+      "title": "PublicQuestion",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Spiel ohne Lösungen — exakt das, was ``/play/{id}`` ausliefert.",
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "game_id": {
+      "format": "uuid",
+      "title": "Game Id",
+      "type": "string"
+    },
+    "type": {
+      "const": "quiz_race",
+      "default": "quiz_race",
+      "title": "Type",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "content_language": {
+      "examples": [
+        "de",
+        "en",
+        "fr-CA"
+      ],
+      "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+      "title": "Content Language",
+      "type": "string"
+    },
+    "ui_language": {
+      "examples": [
+        "de",
+        "en",
+        "fr-CA"
+      ],
+      "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+      "title": "Ui Language",
+      "type": "string"
+    },
+    "grade_level": {
+      "title": "Grade Level",
+      "type": "string"
+    },
+    "questions": {
+      "items": {
+        "$ref": "#/$defs/PublicQuestion"
+      },
+      "title": "Questions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "game_id",
+    "title",
+    "content_language",
+    "ui_language",
+    "grade_level",
+    "questions"
+  ],
+  "title": "PublicQuizRaceGame",
+  "type": "object"
+}

@@ -1,0 +1,138 @@
+{
+  "$defs": {
+    "QuizQuestion": {
+      "additionalProperties": false,
+      "description": "Eine Frage im Quiz-Rennen.",
+      "properties": {
+        "ordinal": {
+          "description": "Position im Spiel, beginnend bei 1",
+          "minimum": 1,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "prompt": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Prompt",
+          "type": "string"
+        },
+        "options": {
+          "description": "Antwortmöglichkeiten; Anzahl legt der Renderer dynamisch aus",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "minItems": 2,
+          "title": "Options",
+          "type": "array"
+        },
+        "correct_index": {
+          "description": "Index in options. Wird nie an Spieler:innen ausgeliefert.",
+          "minimum": 0,
+          "title": "Correct Index",
+          "type": "integer"
+        },
+        "explanation": {
+          "description": "Ein Satz Begründung; erscheint erst nach der Antwort",
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Explanation",
+          "type": "string"
+        },
+        "time_limit_seconds": {
+          "default": 20,
+          "maximum": 120,
+          "minimum": 5,
+          "title": "Time Limit Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ordinal",
+        "prompt",
+        "options",
+        "correct_index",
+        "explanation"
+      ],
+      "title": "QuizQuestion",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Vollständiges Spiel-JSON v1, wie es in der DB liegt und die Lehrkraft sieht.",
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "game_id": {
+      "format": "uuid",
+      "title": "Game Id",
+      "type": "string"
+    },
+    "type": {
+      "const": "quiz_race",
+      "default": "quiz_race",
+      "title": "Type",
+      "type": "string"
+    },
+    "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "content_language": {
+      "description": "Sprache des Spiels",
+      "examples": [
+        "de",
+        "en",
+        "fr-CA"
+      ],
+      "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+      "title": "Content Language",
+      "type": "string"
+    },
+    "ui_language": {
+      "description": "Sprache der Oberfläche",
+      "examples": [
+        "de",
+        "en",
+        "fr-CA"
+      ],
+      "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+      "title": "Ui Language",
+      "type": "string"
+    },
+    "grade_level": {
+      "examples": [
+        "Klasse 7"
+      ],
+      "maxLength": 50,
+      "minLength": 1,
+      "title": "Grade Level",
+      "type": "string"
+    },
+    "questions": {
+      "items": {
+        "$ref": "#/$defs/QuizQuestion"
+      },
+      "maxItems": 10,
+      "minItems": 1,
+      "title": "Questions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "game_id",
+    "title",
+    "content_language",
+    "ui_language",
+    "grade_level",
+    "questions"
+  ],
+  "title": "QuizRaceGame",
+  "type": "object"
+}
