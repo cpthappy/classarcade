@@ -81,3 +81,33 @@ def test_abgelaufen_geht_vor_beendet(test_app) -> None:
 
     assert response.status_code == 410
     assert response.json()["error"]["code"] == "game_expired"
+
+
+def test_regenerate_nach_dem_beenden_ist_410(test_app) -> None:
+    game_id, token = test_app.create_game_row(count=2)
+    test_app.client.post(f"/games/{game_id}/close", headers=_auth(token))
+
+    response = test_app.client.post(
+        f"/games/{game_id}/questions/1/regenerate", headers=_auth(token)
+    )
+
+    assert response.status_code == 410
+    assert response.json()["error"]["code"] == "game_closed"
+
+
+def test_close_unbekannte_id_ist_404(test_app) -> None:
+    response = test_app.client.post(
+        f"/games/{uuid4()}/close", headers=_auth("egal")
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "game_not_found"
+
+
+def test_close_abgelaufenes_spiel_ist_410_expired(test_app) -> None:
+    game_id, token = test_app.create_game_row(count=1, expires_days=-1)
+
+    response = test_app.client.post(f"/games/{game_id}/close", headers=_auth(token))
+
+    assert response.status_code == 410
+    assert response.json()["error"]["code"] == "game_expired"

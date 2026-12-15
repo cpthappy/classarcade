@@ -316,7 +316,8 @@ data: {"status":"partial"}
   Verbindungsabbruch ruft der Client `GET /play` und öffnet den Stream neu.
   `Last-Event-ID` wird ignoriert — der Snapshot ist die Wahrheit.
 - Ein `error`-Event (`data` im Fehlerumschlag aus §2) beendet den Stream ebenfalls.
-- Unbekannte ID → 404, abgelaufen → 410, jeweils **vor** dem Stream-Beginn.
+- Unbekannte ID → 404, abgelaufen → 410 `game_expired`, beendet → 410 `game_closed`,
+  jeweils **vor** dem Stream-Beginn.
 - Implementierungshinweis Caddy (bestehende `Caddyfile`): `handle_path /api/*`
   entfernt das Präfix, im Backend ist es also `/games/{id}/events`. `reverse_proxy`
   braucht für diese Route `flush_interval -1`, und der Pfad muss vom
@@ -539,8 +540,13 @@ Beendet ein Spiel für die Klasse (z. B. nach der Stunde).
 ```
 
 - Idempotent: ein zweiter Aufruf liefert dasselbe `closed_at`.
-- Danach antworten `/play`, `/events`, `/answers`, die Vollansicht und `regenerate`
-  mit **410 `game_closed`**; `GET /results/{token}` bleibt lesbar und zeigt `closed_at`.
+- Neue Verbindungen auf `/play`, `/events`, `/answers`, die Vollansicht und
+  `regenerate` antworten mit **410 `game_closed`**; `GET /results/{token}` bleibt
+  lesbar und zeigt `closed_at`.
+- Laufende SSE-Streams werden über den Event-Bus mit einem `error`-Event
+  (`game_closed`) beendet.
+- Eine bereits laufende Generierung kann noch Fragen ergänzen; die Auswertung
+  bleibt davon unberührt.
 - Abgelaufen geht vor: ist `expires_at` überschritten, kommt `game_expired`.
 - 401 bei fehlendem/falschem Token, 404 bei unbekannter ID.
 

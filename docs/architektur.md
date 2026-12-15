@@ -138,6 +138,7 @@ games (
   question_types  jsonb,                      -- z. B. ["single_choice", "multi_select"]
   source_text     text,                       -- extrahiertes Material (#33), max. 12.000 Zeichen
   source_kind     text,                       -- url | youtube | pdf | docx | text
+  closed_at       timestamptz,                -- Lehrkraft hat beendet (#54)
   created_at      timestamptz not null default now(),
   expires_at      timestamptz not null       -- created_at + 7 Tage
 )
