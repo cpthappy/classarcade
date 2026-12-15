@@ -1,0 +1,19 @@
+.feedback {
+  padding: 11px 13px;
+  border-radius: var(--r-sm);
+  font-size: 0.86rem;
+}
+
+.good {
+  background: var(--good-soft);
+  border-left: 3px solid var(--good);
+}
+
+.bad {
+  background: var(--bad-soft);
+  border-left: 3px solid var(--bad);
+}
+
+.feedback b {
+  font-weight: 700;
+}

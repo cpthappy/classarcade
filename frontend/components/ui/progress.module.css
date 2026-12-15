@@ -1,0 +1,32 @@
+.wrap {
+  display: grid;
+  gap: 6px;
+}
+
+.labelRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.labelRow b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--pill);
+  background: var(--line);
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--pill);
+  background: var(--primary);
+  transition: width 200ms ease;
+}
