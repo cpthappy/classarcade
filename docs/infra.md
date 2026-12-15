@@ -65,7 +65,7 @@ Prüfen mit `dig +short playclassarcade.com` — es muss die Server-IP kommen.
 direkten Zugriff für die ACME-Challenge; mit Proxy muss auf „Full (strict)"
 umgestellt werden, sonst entstehen Zertifikatsfehler.
 
-Empfohlen in `terraform.tfvars`:
+Pflicht in `terraform.tfvars` (ohne Wert bricht `terraform plan` ab):
 
 ```hcl
 ssh_allowed_cidrs = ["203.0.113.7/32"]   # eigene IP, statt SSH offen zu lassen

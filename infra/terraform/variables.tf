@@ -42,9 +42,13 @@ variable "ssh_key_name" {
 }
 
 variable "ssh_allowed_cidrs" {
-  description = "Von wo SSH erlaubt ist. Für Staging auf die eigene IP einschränken: [\"203.0.113.7/32\"]."
+  description = "Pflichtfeld: von wo SSH erlaubt ist. Die eigene IP eintragen, z. B. [\"203.0.113.7/32\"]."
   type        = list(string)
-  default     = ["0.0.0.0/0", "::/0"]
+
+  validation {
+    condition     = length(var.ssh_allowed_cidrs) > 0
+    error_message = "ssh_allowed_cidrs darf nicht leer sein. Trag die eigene IP ein, z. B. [\"203.0.113.7/32\"]."
+  }
 }
 
 variable "play_domain" {

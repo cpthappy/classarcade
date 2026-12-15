@@ -7,8 +7,8 @@
 
 # ssh_public_key_path = "~/.ssh/id_ed25519.pub"
 
-# SSH auf die eigene IP einschränken — nicht offen lassen:
-# ssh_allowed_cidrs = ["203.0.113.7/32"]
+# Pflicht: von wo SSH erlaubt ist — eigene IP, nicht offen lassen.
+ssh_allowed_cidrs = ["203.0.113.7/32"]
 
 # play_domain = "playclassarcade.com"
 # join_domain = "joinclassarcade.com"

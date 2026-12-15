@@ -9,7 +9,8 @@
   gather_facts: false
 
   vars:
-    source_dir: "{{ playbook_dir }}/../.."
+    # playbook_dir ist infra/ansible/playbooks — drei Ebenen hoch liegt das Repo.
+    source_dir: "{{ playbook_dir | dirname | dirname | dirname }}"
     fireworks_api_key: "{{ lookup('env', 'FIREWORKS_API_KEY') }}"
 
   pre_tasks:
