@@ -59,7 +59,7 @@ Vier Bereiche, damit alle drei gleichzeitig bauen können. Wer was übernimmt, i
 **Warum getrennte Container:** Die Aufteilung funktioniert nur, wenn jeder Bereich für sich
 laufen kann. Deshalb ein Container pro Service — Next.js, FastAPI, Postgres — und ein
 festgelegter API-Vertrag dazwischen. Frontend und Backend entwickeln parallel, ohne dass einer
-auf den anderen wartet; das Beispielspiel aus 0.1.0 macht das möglich.
+auf den anderen wartet; das Beispielspiel aus M0 macht das möglich.
 
 ## 3. Meilensteine
 
@@ -71,27 +71,23 @@ auf den anderen wartet; das Beispielspiel aus 0.1.0 macht das möglich.
 aber ohne alles, was nicht zum Kern gehört. Bei uns: Thema rein, gültiges Spiel raus; die Klasse
 kommt per Link rein; die Lehrkraft sieht danach, was saß. Nicht im MVP: Multiplayer, Bilder,
 Login, zweiter Spieltyp, Verlauf über Wochen, Material-Upload. Der Prototyp zeigt nur den Ablauf,
-das MVP tut es wirklich — deshalb steht 1.0.0 dafür.
+das MVP tut es wirklich — deshalb ist M4 die Abnahme.
 
-Die zweite Stelle steigt mit jedem Meilenstein, die dritte bei Korrekturen innerhalb eines
-Meilensteins. Auf 1.0.0 springen wir erst, wenn die Demo steht.
+Für den Buildathon zählen **Meilensteine, keine Versionsnummern**: M0 bis M4, wie in
+`projektplan.md` festgelegt. Versionsnummern (1.1.0, 2.0.0) gibt es erst für das, was danach
+kommt.
 
-| Version | Ziel | Ergebnis | Bereiche |
+| Meilenstein | Ziel | Ergebnis | Bereiche |
 |---|---|---|---|
-| **0.0.0** | Grundgerüst | `docker compose up` startet Next.js, FastAPI und Postgres; Staging antwortet unter einer URL | Infra |
-| **0.1.0** | Der Vertrag | Spiel-JSON steht als Schema mit Validierung, ein Beispielspiel ist fest eingebaut | Generierung, Spiel-Frontend |
-| **0.2.0** | Erzeugung | Thema, Klassenstufe und Sprache rein, gültiges Spiel raus — `POST /games` | Generierung |
-| **0.3.0** | Spielen | Quiz-Renderer, Spielfluss, Punkte, Ende — ein Spiel ist komplett durchspielbar | Spiel-Frontend |
-| **0.4.0** | Teilen | Spiel gespeichert, Link und QR, Beitritt ohne Account — ein zweites Gerät kommt rein | Teilen & Lehrkraft, Spiel-Frontend |
-| **0.5.0** | Auswertung | Ergebnisse pseudonym für 7 Tage, Übersicht mit Schwierigkeit pro Frage | Teilen & Lehrkraft |
-| **0.6.0** | Tempo | Erzeugung Frage für Frage, erste Frage unter 3 Sekunden, Retry und Fallback | Generierung, Spiel-Frontend |
-| **0.7.0** | Demo | Staging stabil, ein vorbereitetes Spiel als Notfall, Ablauf einmal komplett geprobt | alle |
-| **1.0.0** | MVP | Das, was im Video zu sehen ist — abgenommen vom Team | — |
+| **M0** | Verträge | Spiel-JSON v1, API-Vertrag v1, Architektur und Spieltypen — erledigt | Generierung, Spiel-Frontend |
+| **M1** | Skelett | Next.js, FastAPI, Compose, CI und `AGENTS.md` — erledigt | Infra |
+| **M2** | Generierung | `POST /games`, erste Frage per SSE, Retry, Eval-Suite | Generierung |
+| **M3** | Spielen | Renderer-Registry, `/play`, Antworten, Scoring | Spiel-Frontend |
+| **M4** | Teilen, Auswerten, Demo | QR und Links, Auswertung, Fallback-Spiel, Demo-Video | Teilen & Lehrkraft, alle |
 
-**Warum 0.1.0 vor 0.2.0:** Das Schema ist der Punkt, an dem Frontend und Generierung
-unabhängig voneinander arbeiten können. Mit eingebautem Beispielspiel kann das Frontend bauen,
-während das Backend noch nichts Echtes liefert. Das ist der einzige Meilenstein, der bewusst
-vor der ersten echten Funktion kommt.
+**Warum M0 vor allem anderen:** Schema und API-Vertrag sind der Punkt, an dem Frontend und
+Generierung unabhängig voneinander arbeiten können. Mit eingebautem Beispielspiel kann das
+Frontend bauen, während das Backend noch nichts Echtes liefert.
 
 ### Nach dem MVP
 
@@ -109,20 +105,80 @@ Der Sprung auf **2.0.0** ist Absicht. Live-Modus baut zwar auf derselben Generie
 der Server muss plötzlich Verbindungen halten und Zustand teilen. Das ist keine
 Feature-Erweiterung mehr, sondern ein anderer Betrieb.
 
-## 4. Was im MVP gebaut wird
+## 4. Modellwahl: Vorschlag
+
+Stand 15.12.2026, noch nicht entschieden. Alle Kandidaten haben offene Gewichte und
+laufen über Nexus Auto → Fireworks. Zwei stehen unter Community Lizenz, nicht unter
+einer OSI Lizenz, das ist der Unterschied zwischen „offen" und „Open Source".
+
+Was die Aufgabe verlangt: deutsche und spanische Inhalte, striktes JSON nach `game.v1`,
+und die erste Frage in unter 3 Sekunden.
+
+| Aufgabe | Vorschlag | Warum |
+|---|---|---|
+| Erste Frage (latenzkritisch) | **Step 3.7 Flash** oder **Qwen3 8B** | schnell genug; Flash ist 198B MoE mit 11B aktiv, die Latenz kommt aus den aktiven Experten, nicht aus der Modellgröße |
+| Fragen 2–5 (Qualität) | **Kimi K3.1 Pro**, alternativ ein offenes Qwen der mittleren Größe | mehr Sprachqualität, läuft parallel, niemand wartet darauf |
+| Erklärungen | im selben Aufruf wie die Frage | spart einen zweiten Roundtrip |
+| Retry und Reparatur | dasselbe Modell mit Fehlerfeedback, danach **MiniMax M3** | der Fehler ist meist Format, nicht Wissen |
+| Fallback Spiel | vorab mit dem Qualitätsmodell erzeugt | die Demo darf nicht am Modell hängen |
+
+**Lizenzen:** Step 3.7 Flash und Qwen3 8B sind Apache 2.0. Kimi K3.1 Pro und
+MiniMax M3 haben offene Gewichte, stehen aber unter Community Lizenz. Die
+[Kimi K3.1-Pro Lizenz](https://huggingface.co/moonshotai/Kimi-K3.1-Pro/raw/main/LICENSE)
+verlangt eine separate Vereinbarung erst dann, wenn jemand selbst ein Model as a
+Service betreibt und damit 20 Mio. $ Umsatz über 12 aufeinanderfolgende Monate macht,
+und eine Namensnennung ab 100 Mio. monatlich aktiven Nutzern oder ab 20 Mio. $
+Monatsumsatz. Für ein Schulspiel irrelevant, im Satz „alles offen" aber falsch.
+**Qwen3.7 Plus ist proprietär**, Fireworks führt es als geschlossenes Alibaba Modell
+ohne Gewichts Export, und damit ausgeschlossen.
+
+**JSON erzwingen:** Die Generierung erzeugt eine Frage pro Aufruf. Als `response_format`
+geht deshalb ein eigenes Generierungs Schema aus `backend/schemas/game.py` rein, also
+`QuizQuestion` ohne `ordinal`:
+
+```json
+{"type": "json_schema", "json_schema": {"name": "quiz_question", "schema": { ... }}}
+```
+
+Nicht das Spiel Schema `game.v1`: Titel, Sprachen, `game_id` und `ordinal` kommen aus
+dem Request und der Pipeline. Der Export für das Generierungs Schema fehlt noch und
+kommt in M2 dazu. Das Schema garantiert gültiges JSON mit den richtigen Feldern, nicht
+eine sinnvolle Frage: dass die Optionen eindeutig sind und `correct_index` in `options`
+liegt, prüfen erst die Pydantic Validatoren. Zusätzlich steht das Schema im Prompt.
+Achtung: mit `json_schema` schaltet Fireworks die Reasoning Ausgabe ab
+([Doku](https://docs.fireworks.ai/structured-responses/structured-response-formatting)),
+für uns richtig, wir wollen nur die Frage.
+
+**Woran wir es messen:** drei Testthemen (Photosynthese Klasse 7, Geschichte Klasse 9,
+Spanisch Klasse 8). Je Thema: Zeit bis Frage 1, Gesamtzeit, Anteil gültiger Ausgaben
+ohne Retry, und die fachliche Korrektheit der Fragen. Bei einem 8B Modell ist gültiges
+JSON die Untergrenze, nicht das Ziel. Damit der Vergleich zwischen Modellen
+reproduzierbar bleibt, laufen alle Aufrufe mit denselben Parametern. Vorschlagswerte,
+beim Bauen dürfen die noch kippen: `temperature 0.7`, `max_tokens 800` pro Frage,
+Timeout 20 s für Frage 1 und 60 s für die Fragen 2 bis 5, Retry Budget 1.
+
+**Keine Dopplungen:** Fragen 2–5 laufen parallel und sehen Frage 1 nicht. Deshalb geht
+Frage 1 mit in den Prompt für 2–5. Reicht das im Eval nicht, kommt eine vorab erzeugte
+Themenliste dazu, die kostet aber einen zusätzlichen Roundtrip.
+
+**Vor M2 zu klären:** exakte Modell IDs im Katalog prüfen, die Namen hier sind
+Familien, keine API IDs. Die Lizenz jedes Kandidaten mitprüfen. Und deutsche Qualität
+gegen englische testen, bevor wir uns festlegen.
+
+## 5. Was im MVP gebaut wird
 
 | Feature | Was es tut | Meilenstein |
 |---|---|---|
-| Thema → Spiel | Lehrkraft gibt Thema, Klassenstufe und Sprache ein, das Modell erzeugt Inhalt und Spiellogik | 0.2.0 |
-| Vorschau | Die Lehrkraft spielt das Spiel selbst durch und erzeugt einzelne Fragen neu | 0.3.0 |
-| Teilen | Ein Klick erzeugt Link und QR-Code | 0.4.0 |
-| Beitritt | Schüler:in öffnet den Link, gibt einen Namen ein, spielt | 0.4.0 |
-| Auswertung | Die Lehrkraft sieht Teilnahme, Punkte und welche Frage zu schwer war | 0.5.0 |
-| Spieltyp Quiz-Rennen | Multiple Choice mit Punkten und Fortschritt | 0.3.0 |
+| Thema → Spiel | Lehrkraft gibt Thema, Klassenstufe und Sprache ein, das Modell erzeugt Inhalt und Spiellogik | M2 |
+| Vorschau | Die Lehrkraft spielt das Spiel selbst durch und erzeugt einzelne Fragen neu | M3 |
+| Teilen | Ein Klick erzeugt Link und QR-Code | M4 |
+| Beitritt | Schüler:in öffnet den Link, gibt einen Namen ein, spielt | M4 |
+| Auswertung | Die Lehrkraft sieht Teilnahme, Punkte und welche Frage zu schwer war | M4 |
+| Spieltyp Quiz-Rennen | Multiple Choice mit Punkten und Fortschritt | M3 |
 
-**Optional, wenn Zeit bleibt:** Zuordnungsspiel als zweiter Spieltyp (1.1.0).
+**Optional, wenn Zeit bleibt:** Zuordnungsspiel als zweiter Spieltyp (nach M4).
 
-## 5. Ideen für später
+## 6. Ideen für später
 
 - **Escape Room** — Rätselgraph, Zustand, Balancing. Als Demo-Teaser stark, als MVP zu teuer.
 - **Live-Modus wie Kahoot** — die Lehrkraft steuert, die Klasse spielt gleichzeitig. Eigener Meilenstein nach dem MVP, baut auf der bestehenden Generierung auf.
@@ -143,9 +199,10 @@ festgelegt ist. Es geht nicht um neue Technik, sondern darum, wer was umstellen 
 - **Zielsprache erzwingen** — im Spanischunterricht legt die Lehrkraft fest, dass das Quiz auf Spanisch ist. Die Oberfläche darf deutsch bleiben, damit man an der Sprache scheitert und nicht an der Bedienung.
 - **Übersetzungsfragen** — Vokabeln in beide Richtungen (Deutsch ↔ Zielsprache) als eigener Fragetyp. Der erste Kandidat für einen dritten `type` nach dem Quiz.
 
-## 6. Offene Fragen
+## 7. Offene Fragen
 
 1. **Zielbild:** Wer schreibt den einen Absatz, den alle zitieren können?
 2. **Arbeitsteilung:** Wer übernimmt Generierung, Spiel-Frontend und Teilen & Lehrkraft?
 3. **Demo-Video:**
 4. **Öffentliches Repo:** Das Regelwerk verlangt ein öffentliches GitHub-Repo zur Bewertung.
+5. **Modellwahl:** Vorschlag steht in Abschnitt 4, bestätigen oder ändern, bevor M2 anfängt.

@@ -185,44 +185,59 @@ footer { margin-top: 52px; padding-top: 20px; border-top: 1px solid var(--line);
       </tbody>
     </table>
   </div>
-  <p class="note">Ein Container pro Service und ein festgelegter API-Vertrag dazwischen — deshalb können Frontend und Backend parallel entwickeln, ohne dass einer auf den anderen wartet. Das Beispielspiel aus 0.1.0 macht das möglich.</p>
+  <p class="note">Ein Container pro Service und ein festgelegter API-Vertrag dazwischen — deshalb können Frontend und Backend parallel entwickeln, ohne dass einer auf den anderen wartet. Das Beispielspiel aus M0 macht das möglich.</p>
 </section>
 
 <section>
   <div class="sec-head"><div class="num">05</div><h2>Meilensteine</h2></div>
-  <p class="lead">Die zweite Stelle steigt mit jedem Meilenstein, die dritte bei Korrekturen innerhalb eines Meilensteins. Auf 1.0.0 springen wir erst, wenn die Demo steht.</p>
+  <p class="lead">Für den Buildathon zählen Meilensteine, keine Versionsnummern: M0 bis M4, wie in <code>projektplan.md</code> festgelegt. Versionsnummern gibt es erst für das, was danach kommt.</p>
   <div class="ms">
-    <div class="ms-row"><span class="ms-v">0.0.0</span><span class="ms-t">Grundgerüst</span><span class="ms-d">Compose startet Next.js, FastAPI und Postgres; Staging antwortet unter einer URL.</span></div>
-    <div class="ms-row"><span class="ms-v">0.1.0</span><span class="ms-t">Der Vertrag</span><span class="ms-d">Spiel-JSON als Schema, Beispielspiel eingebaut — Frontend und Generierung können parallel bauen.</span></div>
-    <div class="ms-row"><span class="ms-v">0.2.0</span><span class="ms-t">Erzeugung</span><span class="ms-d">Thema, Klassenstufe und Sprache rein, gültiges Spiel raus.</span></div>
-    <div class="ms-row"><span class="ms-v">0.3.0</span><span class="ms-t">Spielen</span><span class="ms-d">Quiz-Renderer, Spielfluss, Punkte — ein Spiel ist durchspielbar.</span></div>
-    <div class="ms-row"><span class="ms-v">0.4.0</span><span class="ms-t">Teilen</span><span class="ms-d">Link und QR, Beitritt ohne Account — ein zweites Gerät kommt rein.</span></div>
-    <div class="ms-row"><span class="ms-v">0.5.0</span><span class="ms-t">Auswertung</span><span class="ms-d">Ergebnisse pseudonym für 7 Tage, Schwierigkeit pro Frage.</span></div>
-    <div class="ms-row"><span class="ms-v">0.6.0</span><span class="ms-t">Tempo</span><span class="ms-d">Erzeugung Frage für Frage, erste Frage unter 3 Sekunden.</span></div>
-    <div class="ms-row"><span class="ms-v">0.7.0</span><span class="ms-t">Demo</span><span class="ms-d">Staging stabil, Ablauf geprobt, ein vorbereitetes Spiel als Notfall.</span></div>
-    <div class="ms-row"><span class="ms-v">1.0.0</span><span class="ms-t">MVP</span><span class="ms-d">Das, was im Video zu sehen ist — abgenommen vom Team.</span></div>
+    <div class="ms-row"><span class="ms-v">M0</span><span class="ms-t">Verträge</span><span class="ms-d">Spiel-JSON v1, API-Vertrag v1, Architektur und Spieltypen — erledigt.</span></div>
+    <div class="ms-row"><span class="ms-v">M1</span><span class="ms-t">Skelett</span><span class="ms-d">Next.js, FastAPI, Compose, CI und AGENTS.md — erledigt.</span></div>
+    <div class="ms-row"><span class="ms-v">M2</span><span class="ms-t">Generierung</span><span class="ms-d">POST /games, erste Frage per SSE, Retry, Eval-Suite.</span></div>
+    <div class="ms-row"><span class="ms-v">M3</span><span class="ms-t">Spielen</span><span class="ms-d">Renderer-Registry, /play, Antworten, Scoring.</span></div>
+    <div class="ms-row"><span class="ms-v">M4</span><span class="ms-t">Teilen, Auswerten, Demo</span><span class="ms-d">QR und Links, Auswertung, Fallback-Spiel, Demo-Video.</span></div>
   </div>
 </section>
 
 <section>
-  <div class="sec-head"><div class="num">06</div><h2>Was im MVP gebaut wird</h2></div>
+  <div class="sec-head"><div class="num">06</div><h2>Modellwahl: Vorschlag</h2></div>
+  <p class="lead">Noch nicht entschieden. Alle Kandidaten haben offene Gewichte und laufen über Nexus Auto → Fireworks; zwei davon unter Community Lizenz statt einer OSI Lizenz. Verlangt sind deutsche und spanische Inhalte, striktes JSON und die erste Frage in unter 3 Sekunden.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Aufgabe</th><th>Vorschlag</th><th>Warum</th></tr></thead>
+      <tbody>
+        <tr><td>Erste Frage</td><td>Step 3.7 Flash oder Qwen3 8B</td><td>schnell genug, die Latenz kommt aus den aktiven Experten, nicht aus der Modellgröße</td></tr>
+        <tr><td>Fragen 2–5</td><td>Kimi K3.1 Pro, alternativ ein offenes Qwen der mittleren Größe</td><td>mehr Sprachqualität, läuft parallel, niemand wartet darauf</td></tr>
+        <tr><td>Erklärungen</td><td>im selben Aufruf wie die Frage</td><td>spart einen zweiten Roundtrip</td></tr>
+        <tr><td>Retry und Reparatur</td><td>dasselbe Modell mit Fehlerfeedback, danach MiniMax M3</td><td>der Fehler ist meist Format, nicht Wissen</td></tr>
+        <tr><td>Fallback Spiel</td><td>vorab mit dem Qualitätsmodell erzeugt</td><td>die Demo darf nicht am Modell hängen</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">Ein Aufruf erzeugt eine Frage, also geht ein eigenes Generierungs Schema als <code>response_format</code> rein, <code>QuizQuestion</code> ohne <code>ordinal</code>, nicht das Spiel Schema <code>game.v1</code>. Titel, Sprachen und <code>ordinal</code> kommen aus dem Request, der Export für das Generierungs Schema fehlt noch und kommt in M2. Das Schema garantiert gültiges JSON mit den richtigen Feldern, nicht eine sinnvolle Frage, das prüfen erst die Pydantic Validatoren. Mit <code>json_schema</code> schaltet Fireworks die Reasoning Ausgabe ab (<a href="https://docs.fireworks.ai/structured-responses/structured-response-formatting">Doku</a>). Gemessen wird an drei Testthemen: Zeit bis Frage 1, Gesamtzeit, Anteil gültiger Ausgaben ohne Retry, und die fachliche Korrektheit der Fragen. Alle Aufrufe laufen mit denselben Parametern, Vorschlagswerte: <code>temperature 0.7</code>, <code>max_tokens 800</code> pro Frage, Timeout 20 s für Frage 1 und 60 s für die Fragen 2 bis 5, Retry Budget 1.</p>
+  <p class="note">Step 3.7 Flash und Qwen3 8B sind Apache 2.0. Kimi K3.1 Pro und MiniMax M3 haben offene Gewichte unter Community Lizenz; die <a href="https://huggingface.co/moonshotai/Kimi-K3.1-Pro/raw/main/LICENSE">Kimi K3.1-Pro Lizenz</a> verlangt eine separate Vereinbarung erst, wenn jemand selbst ein Model as a Service betreibt und damit 20 Mio. $ Umsatz über 12 aufeinanderfolgende Monate macht, und eine Namensnennung ab 100 Mio. monatlich aktiven Nutzern oder 20 Mio. $ Monatsumsatz. Qwen3.7 Plus ist proprietär und damit ausgeschlossen. Fragen 2–5 bekommen Frage 1 in den Prompt, damit sie sich nicht doppeln.</p>
+</section>
+
+<section>
+  <div class="sec-head"><div class="num">07</div><h2>Was im MVP gebaut wird</h2></div>
   <div class="tbl">
     <table>
       <thead><tr><th>Feature</th><th>Was es tut</th><th>Meilenstein</th></tr></thead>
       <tbody>
-        <tr><td>Thema → Spiel</td><td>Lehrkraft gibt Thema, Klassenstufe und Sprache ein, das Modell erzeugt Inhalt und Spiellogik</td><td>0.2.0</td></tr>
-        <tr><td>Vorschau</td><td>Die Lehrkraft spielt das Spiel selbst durch und erzeugt einzelne Fragen neu</td><td>0.3.0</td></tr>
-        <tr><td>Teilen</td><td>Ein Klick erzeugt Link und QR-Code</td><td>0.4.0</td></tr>
-        <tr><td>Beitritt</td><td>Schüler:in öffnet den Link, gibt einen Namen ein, spielt</td><td>0.4.0</td></tr>
-        <tr><td>Auswertung</td><td>Die Lehrkraft sieht Teilnahme, Punkte und welche Frage zu schwer war</td><td>0.5.0</td></tr>
-        <tr><td>Quiz-Rennen</td><td>Multiple Choice mit Punkten und Fortschritt</td><td>0.3.0</td></tr>
+        <tr><td>Thema → Spiel</td><td>Lehrkraft gibt Thema, Klassenstufe und Sprache ein, das Modell erzeugt Inhalt und Spiellogik</td><td>M2</td></tr>
+        <tr><td>Vorschau</td><td>Die Lehrkraft spielt das Spiel selbst durch und erzeugt einzelne Fragen neu</td><td>M3</td></tr>
+        <tr><td>Teilen</td><td>Ein Klick erzeugt Link und QR-Code</td><td>M4</td></tr>
+        <tr><td>Beitritt</td><td>Schüler:in öffnet den Link, gibt einen Namen ein, spielt</td><td>M4</td></tr>
+        <tr><td>Auswertung</td><td>Die Lehrkraft sieht Teilnahme, Punkte und welche Frage zu schwer war</td><td>M4</td></tr>
+        <tr><td>Quiz-Rennen</td><td>Multiple Choice mit Punkten und Fortschritt</td><td>M3</td></tr>
       </tbody>
     </table>
   </div>
 </section>
 
 <section>
-  <div class="sec-head"><div class="num">07</div><h2>Offene Fragen</h2></div>
+  <div class="sec-head"><div class="num">08</div><h2>Offene Fragen</h2></div>
   <ol class="q">
     <li><b>Zielbild:</b> Wer schreibt den einen Absatz, den alle zitieren können?</li>
     <li><b>Arbeitsteilung:</b> Wer übernimmt Generierung, Spiel-Frontend und Teilen &amp; Lehrkraft?</li>

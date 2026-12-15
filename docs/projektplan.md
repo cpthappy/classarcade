@@ -53,13 +53,14 @@ Dazu gehört ein **vorab generiertes Fallback-Spiel**, falls das Modell in der D
 
 - [ ] `POST /games`: Spiel anlegen, Status `generating`, sofort ID zurück
 - [ ] Frage 1 streamen, Fragen 2–n parallel im Hintergrund
+- [ ] Frage 1 im Prompt für 2–n mitgeben, damit sich keine Fragen doppeln
 - [ ] Validierung mit einem Retry, danach `partial` statt Absturz
 - [ ] `GET /games/{id}/play` ohne Lösungsfelder (Snapshot, `api.md` §4.2)
 - [ ] `GET /games/{id}/events` als SSE: `snapshot` → `question` → `status` → `done` (§4.3)
 - [ ] Einzelne Frage neu erzeugen
-- [ ] Eval-Suite mit drei festen Testthemen
+- [ ] Eval-Suite mit drei festen Testthemen — gültiges JSON **und** fachliche Korrektheit
 
-**Abnahme:** drei Themen, je erste Frage < 3 s und komplett < 12 s, kein kaputtes JSON in der Ausgabe.
+**Abnahme:** drei Themen, je erste Frage < 3 s und komplett < 12 s, kein kaputtes JSON in der Ausgabe, keine fachlich falsche Frage.
 
 ### M3 — Spielen (Stream B)
 
