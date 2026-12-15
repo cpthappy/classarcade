@@ -6,6 +6,7 @@ ein spielbares Browser-Spiel, die Klasse kommt per Link oder QR-Code hinein.
 - **Plan:** `docs/projektplan.md`
 - **Architektur:** `docs/architektur.md`
 - **Spieltypen:** `docs/spieltypen.md`
+- **Design:** `docs/design.md`, visuell in `docs/design.html`
 - **Regeln für Agents:** `AGENTS.md`
 - **Staging:** `docs/staging.md`, Server-Setup in `docs/infra.md`
 

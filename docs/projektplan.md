@@ -33,6 +33,7 @@ Dazu gehört ein **vorab generiertes Fallback-Spiel**, falls das Modell in der D
 - [x] Spiel-JSON v1 als Pydantic-Modell + JSON-Export + Tests (`backend/schemas/`)
 - [x] Spieltypen-Entwurf, zweiter Typ konkretisiert (`spieltypen.md`)
 - [x] HTTP-API-Vertrag v1 (`api.md`): Endpunkte, Fehlerformat, SSE, `result_token`-Gating
+- [x] Designsystem v1 (`design.md`, `design.html`): helle und dunkle Palette, Bausteine, Bildschirme
 - [ ] Schema v1 von Stream B abnehmen
 - [ ] API-Vertrag v1 von Stream B und C abnehmen
 
@@ -119,6 +120,7 @@ M4 braucht M2 und M3.
 
 ## 5. Offene Entscheidungen
 
+- [x] Designrichtung festgelegt: A als Grundlage, Wärme und Antwortfarben aus B
 - [ ] Zielbild bestätigen (Georg, Sebastian) — ein Absatz, den alle zitieren
 - [ ] Schema v1 abnehmen (Stream B)
 - [ ] API-Vertrag v1 abnehmen (Stream B und C) — `api.md`
