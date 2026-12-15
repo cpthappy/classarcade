@@ -101,7 +101,9 @@ Spiels geliefert, wenn das Spiel bekannt ist, sonst Deutsch.
 | 409 | `answer_already_submitted` | für dieses Item liegt bereits eine **andere** Antwort vor |
 | 409 | `game_not_ready` | Aktion setzt `status=ready` voraus (z. B. Auswertung) |
 | 410 | `game_expired` | `expires_at` überschritten |
+| 413 | `source_too_large` | Datei oder Download über 5 MB |
 | 422 | `validation_error` | Pydantic-Validierung; `details` enthält die Feldpfade |
+| 422 | `source_unreadable` | Quelle nicht lesbar: Scan ohne Text, Seite ohne Text, kein Transkript, SSRF-Abwehr |
 | 429 | `rate_limited` | zu viele Anfragen (Rate-Limit); `Retry-After`-Header sagt, wann es wieder geht |
 | 502 | `generation_failed` | Modell liefert nach Retry kein gültiges Spiel |
 | 503 | `upstream_unavailable` | Fireworks nicht erreichbar / Timeout |
@@ -164,7 +166,8 @@ kommt über `/events` oder den Snapshot.
   "grade_level": "Klasse 7",
   "question_count": 5,
   "content_language": "de",
-  "ui_language": "de"
+  "ui_language": "de",
+  "source": { "type": "url", "url": "https://example.org/photosynthese" }
 }
 ```
 
@@ -175,6 +178,7 @@ kommt über `/events` oder den Snapshot.
 | `question_count` | ja | 1–10, MVP-Default im Frontend: 5 |
 | `content_language` | ja | Sprache der Fragen |
 | `ui_language` | ja | Sprache der Oberfläche |
+| `source` | nein | `type`: `url` oder `youtube`; `url` http(s). Das Material wird bei der Erstellung extrahiert und im Spiel gespeichert. |
 
 **Titel.** Der Request hat kein `title` Feld. Das Backend setzt `title` beim Anlegen
 aus `topic` — der Titel ist der eingegebene Themenname, ohne Zusatz. Kein zweiter
@@ -200,6 +204,27 @@ Auswertungs-Link sofort an, statt ihn „später zu besorgen".
 Ein doppelter Submit erzeugt zwei Spiele. Das ist bewusst billig zu halten:
 der Button wird nach dem ersten Klick deaktiviert; ein `Idempotency-Key` ist
 ein späterer Zusatz, kein MVP-Bedarf.
+
+---
+
+### 4.1a `POST /api/games/upload`
+
+Spiel aus einer Datei, `multipart/form-data`:
+
+| Feld | Pflicht | Regel |
+|---|---|---|
+| `file` | ja | PDF, DOCX, TXT oder MD, maximal 5 MB |
+| `topic`, `grade_level`, `question_count`, `content_language`, `ui_language` | ja | wie §4.1 |
+
+Antwort wie §4.1 (201 + `result_token`). Fehler: 413 `source_too_large`,
+422 `source_unreadable`.
+
+**Extraktion.** PDF über pypdf (erste 30 Seiten; Scans ohne Textebene werden
+abgelehnt), DOCX über python-docx, Text als UTF-8. Websites: nur `http(s)`,
+Port 80/443, private und reservierte Adressen blockiert (SSRF-Schutz), maximal
+drei Redirects, 5 MB, 10 Sekunden. YouTube: Untertitel (de/en), nur wenn ein
+Transkript verfügbar ist. Gespeichert werden höchstens 12.000 Zeichen, im Prompt
+stehen 6.000.
 
 ---
 
@@ -502,7 +527,7 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
 | Ort | Änderung |
 |---|---|
 | `answers` | zusätzliche Spalte `player_id uuid not null`, Unique-Index `(game_id, player_id, item_ref)` |
-| `games` | unverändert (`result_token`, `status`, `expires_at` sind schon da) |
+| `games` | neu in #33: `source_text` (extrahiertes Material, max. 12.000 Zeichen) und `source_kind` (`url`/`youtube`/`pdf`/`docx`/`text`); Migration `0002` |
 | `games_questions` | unverändert |
 | `backend/schemas/api.py` | **neu in M2**: Request/Response-Modelle für alle Endpunkte oben |
 | `backend/app/routers/` | **neu in M2**: `games.py`, `answers.py`, `results.py` — ohne `/api`-Präfix in `main.py` einbinden |

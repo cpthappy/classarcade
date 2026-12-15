@@ -20,12 +20,18 @@ class _ApiModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+class SourceInput(_ApiModel):
+    type: Literal["url", "youtube"]
+    url: str = Field(min_length=8, max_length=2048)
+
+
 class GameCreate(_ApiModel):
     topic: str = Field(min_length=3, max_length=200)
     grade_level: str = Field(min_length=1, max_length=50)
     question_count: int = Field(default=5, ge=1, le=10)
     content_language: LanguageCode
     ui_language: LanguageCode
+    source: SourceInput | None = None
 
 
 class GameCreated(_ApiModel):

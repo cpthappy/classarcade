@@ -9,6 +9,7 @@ FastAPI + Postgres. Der HTTP-Vertrag steht in `docs/api.md`, das Spiel-JSON in
 | `schemas/api.py` | Request/Response-Modelle für `docs/api.md` |
 | `app/routers/` | `games`, `answers`, `results` — ohne `/api`-Präfix (Caddy entfernt es) |
 | `app/services/generation.py` | Frage-für-Frage-Generierung über Fireworks |
+| `app/services/sources.py` | PDF/DOCX/Text, Website und YouTube als Spielgrundlage (SSRF-geprüft) |
 | `eval/` | Eval-Suite gegen echte Modellaufrufe (`python -m eval.run`) |
 | `app/models.py` | SQLAlchemy-Tabellen |
 | `migrations/` | Alembic; erste Revision legt alle Tabellen an |
@@ -38,6 +39,7 @@ der CI gegen den Postgres-Service.
 | Methode | Pfad | Sicht |
 |---|---|---|
 | `POST` | `/games` | Lehrkraft, startet die Generierung |
+| `POST` | `/games/upload` | Lehrkraft, Spiel aus PDF/DOCX/TXT/MD |
 | `GET` | `/games/{id}/play` | Spieler:in, ohne Lösungen |
 | `GET` | `/games/{id}/events` | SSE, ohne Lösungen |
 | `GET` | `/games/{id}` | Lehrkraft, Bearer-Token |
