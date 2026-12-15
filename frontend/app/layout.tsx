@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Manrope } from "next/font/google";
 
-import { AppHeader } from "@/components/app-header";
+import { AppSidebar } from "@/components/app-sidebar";
 import { THEME_STORAGE_KEY } from "@/lib/theme";
 
 import styles from "./layout.module.css";
@@ -42,7 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <div className={styles.shell}>
-          <AppHeader />
+          <AppSidebar />
           <main className={styles.main}>{children}</main>
         </div>
       </body>

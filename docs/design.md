@@ -118,7 +118,7 @@ dem ersten Zeichnen gesetzt (kein Aufblitzen) und gilt für beide Ansichten.
 - **Hauptaktion:** `--primary`, Text `--primary-ink`, Radius `--r-sm`. Eine pro Bildschirm.
 - **Nebenaktion:** transparent, 1 px `--line`.
 - **Chip:** Pille, `--surface`, 1 px `--line`. Gewählt: `--primary-soft`, Rahmen `--primary`, Text `--primary`.
-- **Eingabe:** `--surface`, 1,5 px `--line-strong`, Radius `--r-sm`. Label sichtbar darüber.
+- **Eingabe:** `--surface`, 1 px `--line-strong`, Radius `--r-sm`. Label sichtbar darüber.
 - **Antwort:** `--surface`, 1 px `--line`, Radius `--r-sm`, links Buchstabe in eigener Farbe. Gewählt: Ring in `--primary`. Richtig: `--good-soft` und `--good`. Falsch: `--bad-soft` und `--bad`.
 - **Rückmeldung:** Fläche `--good-soft` oder `--bad-soft`, linker Rand 3 px, immer mit Wort.
 - **Kachel:** `--surface`, Label oben, große Zahl, eine Zeile darunter.
@@ -126,7 +126,7 @@ dem ersten Zeichnen gesetzt (kein Aufblitzen) und gilt für beide Ansichten.
 - **Fortschritt:** 6 px, Fläche `--line`, Füllung `--primary`.
 - **Schrittleiste:** vier Pillen, aktueller Schritt in `--primary-soft`.
 - **Darstellung:** Umschalter mit Auto, Hell und Dunkel. Die Wahl wird gespeichert.
-- **Fokus:** `outline: 2.5px solid var(--primary); outline-offset: 2px`.
+- **Fokus:** `outline: 2px solid var(--primary); outline-offset: 2px`.
 
 ---
 
@@ -135,9 +135,13 @@ dem ersten Zeichnen gesetzt (kein Aufblitzen) und gilt für beide Ansichten.
 | Fläche | Breite |
 |---|---|
 | App Hülle | `1080px` |
+| Seitenleiste | `248px` |
 | Lesespalte | `720px` |
 | Umbruch auf eine Spalte | `860px` |
 | Handy unterste Breite | `360px` |
+
+Die Lehrkraftansicht hat links eine Seitenleiste mit Marke, Moduswahl und
+Darstellung. Unter `860px` wird daraus eine Kopfleiste, der Inhalt rutscht darunter.
 
 Trefferflächen mindestens 44 px. Kein waagerechtes Scrollen. Lehrkraft zuerst am
 Desktop, Spieleransicht zuerst am Handy.
@@ -174,8 +178,12 @@ Fehler sagen, was passiert ist und was jetzt zu tun ist.
 Gemeinsame Bausteine gehören beiden Streams. Änderungen daran gehen durch beide.
 
 Modi wie Klausurtrainer oder Hausaufgaben sind Voreinstellungen im Ablauf
-`/create`, keine eigenen Routen. Sie ändern Anzahl, Zeitlimit und Rückmeldung,
-nicht den Bildschirmaufbau.
+`/create`, keine eigenen Routen. Sie stehen in der Seitenleiste und ändern
+Anzahl, Zeitlimit und Rückmeldung, nicht den Bildschirmaufbau.
+
+Zwei Hostnamen, eine App: `playclassarcade.com` zeigt die Lehrkraftansicht mit
+Seitenleiste, `joinclassarcade.com` nur `/play/{id}`. Teilen Links und QR Codes
+zeigen immer auf `joinclassarcade.com`.
 
 ---
 

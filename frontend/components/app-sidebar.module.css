@@ -1,0 +1,162 @@
+.sidebar {
+  position: sticky;
+  top: var(--s-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  height: calc(100vh - var(--s-8));
+  padding: var(--s-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 44px;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.mark {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-xs);
+  background: var(--primary);
+  color: var(--primary-ink);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.groupLabel {
+  margin-bottom: var(--s-2);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.item:hover {
+  background: var(--surface-2);
+}
+
+.item[aria-current="page"] {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.item[aria-current="page"] .itemName {
+  color: var(--primary);
+}
+
+.item[aria-disabled="true"] {
+  opacity: 0.55;
+}
+
+.itemTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.itemName {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.itemDescription {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.soon {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.footer {
+  margin-top: auto;
+}
+
+/* Unter 860 px wird aus der Seitenleiste eine Kopfleiste. */
+@media (max-width: 860px) {
+  .sidebar {
+    position: static;
+    height: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-3);
+  }
+
+  .brand {
+    order: 1;
+  }
+
+  .footer {
+    order: 2;
+    margin-top: 0;
+    margin-left: auto;
+  }
+
+  .nav {
+    order: 3;
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding-top: var(--s-2);
+    border-top: 1px solid var(--line);
+  }
+
+  .groupLabel {
+    display: none;
+  }
+
+  .item {
+    padding: 0 14px;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .itemDescription {
+    display: none;
+  }
+}
+
+@media (max-width: 440px) {
+  .wordmark {
+    display: none;
+  }
+}
