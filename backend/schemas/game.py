@@ -35,7 +35,9 @@ LanguageCode = Annotated[
 ]
 
 GameType = Literal["quiz_race"]
-QuestionType = Literal["single_choice", "multi_select", "ordering", "anagram"]
+QuestionType = Literal[
+    "single_choice", "multi_select", "ordering", "anagram", "true_false", "cloze"
+]
 Skill = Literal["recall", "understand", "apply", "analyze"]
 
 
@@ -45,6 +47,35 @@ class _BaseModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+class ClozeBlank(_BaseModel):
+    """Eine Lücke im Lückentext mit eigenen Optionen."""
+
+    options: list[str] = Field(min_length=2, max_length=6)
+    correct_index: int = Field(ge=0)
+
+    @field_validator("options")
+    @classmethod
+    def options_are_distinct(cls, options: list[str]) -> list[str]:
+        cleaned = [option.strip() for option in options]
+        if any(not option for option in cleaned):
+            raise ValueError("Optionen dürfen nicht leer sein")
+        if len(set(cleaned)) != len(cleaned):
+            raise ValueError("Optionen müssen eindeutig sein")
+        return cleaned
+
+    @model_validator(mode="after")
+    def correct_index_in_range(self) -> ClozeBlank:
+        if self.correct_index >= len(self.options):
+            raise ValueError("correct_index liegt außerhalb der Lücken-Optionen")
+        return self
+
+
+class PublicBlank(_BaseModel):
+    """Lücke ohne Lösung — die Sicht für ``/play/{id}``."""
+
+    options: list[str]
+
+
 class _QuestionFields(_BaseModel):
     """Felder, die eine Frage unabhängig von ihrer Position beschreiben."""
 
@@ -52,7 +83,8 @@ class _QuestionFields(_BaseModel):
         default="single_choice",
         description=(
             "single_choice: genau eine Antwort; multi_select: mehrere; "
-            "ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort"
+            "ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort; "
+            "true_false: Aussage richtig/falsch; cloze: Lückentext"
         ),
     )
     prompt: str = Field(min_length=1, max_length=500)
@@ -62,8 +94,20 @@ class _QuestionFields(_BaseModel):
         max_length=6,
         description=(
             "Antwortmöglichkeiten (single/multi) bzw. Elemente in richtiger "
-            "Reihenfolge (ordering); bei anagram nicht gesetzt"
+            "Reihenfolge (ordering); bei anagram/cloze/true_false nicht gesetzt"
         ),
+    )
+    text: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=1000,
+        description="cloze: Lückentext mit Platzhaltern {{1}}, {{2}} …",
+    )
+    blanks: list[ClozeBlank] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=4,
+        description="cloze: eine Lücke pro Platzhalter",
     )
     explanation: str = Field(
         min_length=1,
@@ -154,7 +198,7 @@ def scramble_letters(game_id: UUID, ordinal: int, solution: str) -> str:
 
 
 class _AnswerFields(_QuestionFields):
-    """Lösungsfelder — je nach ``type`` Index, Indexliste, Reihenfolge oder Wort."""
+    """Lösungsfelder — je nach ``type`` Index, Indexliste, Reihenfolge, Wort, Bool oder Lücken."""
 
     correct_index: int | None = Field(
         default=None,
@@ -171,13 +215,33 @@ class _AnswerFields(_QuestionFields):
         max_length=30,
         description="anagram: Lösungswort (nur Buchstaben, 2–30 Zeichen)",
     )
+    correct_value: bool | None = Field(
+        default=None,
+        description="true_false: true = Aussage stimmt, false = stimmt nicht",
+    )
 
     @model_validator(mode="after")
     def answers_match_type(self) -> _AnswerFields:
         options = self.options or []
 
-        if self.type in {"single_choice", "multi_select", "ordering"} and len(options) < 2:
+        if (
+            self.type in {"single_choice", "multi_select", "ordering"}
+            and len(options) < 2
+        ):
             raise ValueError(f"{self.type} braucht options")
+        if self.type in {
+            "single_choice",
+            "multi_select",
+            "ordering",
+            "anagram",
+            "true_false",
+        } and (self.text is not None or self.blanks is not None):
+            raise ValueError(f"{self.type} nutzt kein text/blanks")
+        if (
+            self.type in {"single_choice", "multi_select", "ordering", "anagram", "cloze"}
+            and self.correct_value is not None
+        ):
+            raise ValueError(f"{self.type} nutzt kein correct_value")
 
         if self.type == "single_choice":
             if self.correct_index is None:
@@ -214,15 +278,51 @@ class _AnswerFields(_QuestionFields):
                 raise ValueError("ordering braucht mindestens drei Elemente")
             return self
 
-        # anagram
+        if self.type == "anagram":
+            if options:
+                raise ValueError("anagram nutzt keine options")
+            if self.correct_index is not None or self.correct_indices is not None:
+                raise ValueError("anagram nutzt kein correct_index/correct_indices")
+            if not self.solution or not re.fullmatch(r"[^\W\d_]{2,30}", self.solution):
+                raise ValueError(
+                    "anagram braucht ein Lösungswort (nur Buchstaben, 2–30)"
+                )
+            if len(set(self.solution.casefold())) < 2:
+                raise ValueError("anagram braucht mindestens zwei verschiedene Buchstaben")
+            return self
+
+        if self.type == "true_false":
+            if options:
+                raise ValueError("true_false nutzt keine options")
+            if (
+                self.correct_index is not None
+                or self.correct_indices is not None
+                or self.solution is not None
+            ):
+                raise ValueError("true_false nutzt kein correct_index/solution")
+            if self.correct_value is None:
+                raise ValueError("true_false braucht correct_value")
+            return self
+
+        # cloze
         if options:
-            raise ValueError("anagram nutzt keine options")
-        if self.correct_index is not None or self.correct_indices is not None:
-            raise ValueError("anagram nutzt kein correct_index/correct_indices")
-        if not self.solution or not re.fullmatch(r"[^\W\d_]{2,30}", self.solution):
-            raise ValueError("anagram braucht ein Lösungswort (nur Buchstaben, 2–30)")
-        if len(set(self.solution.casefold())) < 2:
-            raise ValueError("anagram braucht mindestens zwei verschiedene Buchstaben")
+            raise ValueError("cloze nutzt keine options")
+        if (
+            self.correct_index is not None
+            or self.correct_indices is not None
+            or self.solution is not None
+        ):
+            raise ValueError("cloze nutzt kein correct_index/solution")
+        blanks = self.blanks or []
+        if not blanks:
+            raise ValueError("cloze braucht blanks")
+        if not self.text:
+            raise ValueError("cloze braucht text")
+        placeholders = [int(value) for value in re.findall(r"\{\{(\d+)\}\}", self.text)]
+        if sorted(placeholders) != list(range(1, len(blanks) + 1)):
+            raise ValueError(
+                "cloze: Platzhalter {{1}}..{{n}} müssen genau zu blanks passen"
+            )
         return self
 
 
@@ -254,6 +354,12 @@ class QuizQuestion(_AnswerFields):
             return isinstance(order, list) and order == list(
                 range(len(self.options or []))
             )
+        if self.type == "true_false":
+            value = given.get("value")
+            return isinstance(value, bool) and value is self.correct_value
+        if self.type == "cloze":
+            correct = [blank.correct_index for blank in (self.blanks or [])]
+            return given.get("blanks") == correct
         text = given.get("text")
         return (
             isinstance(text, str)
@@ -264,6 +370,8 @@ class QuizQuestion(_AnswerFields):
     def to_public(self, game_id: UUID | None = None) -> PublicQuestion:
         options = list(self.options or [])
         scrambled: str | None = None
+        text: str | None = None
+        blanks: list[PublicBlank] | None = None
         if self.type == "ordering":
             if game_id is None:
                 raise ValueError("ordering braucht game_id für die Mischung")
@@ -273,12 +381,20 @@ class QuizQuestion(_AnswerFields):
             if game_id is None:
                 raise ValueError("anagram braucht game_id für die Mischung")
             scrambled = scramble_letters(game_id, self.ordinal, self.solution or "")
+        elif self.type == "cloze":
+            text = self.text
+            blanks = [
+                PublicBlank(options=list(blank.options))
+                for blank in (self.blanks or [])
+            ]
         return PublicQuestion(
             ordinal=self.ordinal,
             type=self.type,
             prompt=self.prompt,
             options=options,
             scrambled=scrambled,
+            text=text,
+            blanks=blanks,
             time_limit_seconds=self.time_limit_seconds,
             skill=self.skill,
             format=self.format,
@@ -295,6 +411,8 @@ class PublicQuestion(_BaseModel):
     prompt: str
     options: list[str] = Field(default_factory=list)
     scrambled: str | None = None
+    text: str | None = None
+    blanks: list[PublicBlank] | None = None
     time_limit_seconds: int
     skill: Skill = "understand"
     format: Literal["plain", "markdown"] = "markdown"

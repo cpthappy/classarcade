@@ -49,7 +49,7 @@ class GameCreate(_ApiModel):
     question_types: list[QuestionType] = Field(
         default_factory=lambda: ["single_choice"],
         min_length=1,
-        max_length=4,
+        max_length=6,
         description="Erlaubte Fragetypen; werden reihum auf die Fragen verteilt",
     )
 
@@ -122,7 +122,15 @@ class GivenText(_ApiModel):
     text: str = Field(min_length=1, max_length=60)
 
 
-GivenAnswer = GivenIndex | GivenIndices | GivenOrder | GivenText
+class GivenValue(_ApiModel):
+    value: bool
+
+
+class GivenBlanks(_ApiModel):
+    blanks: list[Annotated[int, Field(ge=0)]] = Field(min_length=1, max_length=4)
+
+
+GivenAnswer = GivenIndex | GivenIndices | GivenOrder | GivenText | GivenValue | GivenBlanks
 
 
 class AnswerSubmit(_ApiModel):
@@ -139,6 +147,9 @@ class AnswerFeedback(_ApiModel):
     correct_indices: list[int] | None = None
     correct_order: list[int] | None = None
     solution: str | None = None
+    correct_value: bool | None = None
+    correct_blanks: list[int] | None = None
+    blank_results: list[bool] | None = None
     explanation: str
     points: int
     total_score: int
@@ -178,6 +189,8 @@ class PlayerAnswer(_ApiModel):
     given_indices: list[int] | None = None
     given_order: list[int] | None = None
     given_text: str | None = None
+    given_value: bool | None = None
+    given_blanks: list[int] | None = None
     correct: bool
     points: int
 
@@ -201,6 +214,11 @@ class ResultQuestion(_ApiModel):
     correct_indices: list[int] | None = None
     correct_order: list[int] | None = None
     solution: str | None = None
+    text: str | None = None
+    blanks: list[list[str]] | None = None
+    correct_value: bool | None = None
+    correct_blanks: list[int] | None = None
+    blank_counts: list[list[int]] | None = None
     explanation: str
     answered: int
     correct: int

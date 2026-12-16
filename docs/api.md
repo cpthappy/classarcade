@@ -186,7 +186,7 @@ kommt über `/events` oder den Snapshot.
 | `ui_language` | ja | Sprache der Oberfläche |
 | `difficulty` | nein | `easy`, `medium` (Default) oder `hard`; steuert den Prompt (Grundlagen vs. Transfer) |
 | `compact` | nein | Kurzmodus (`true`): Prompt ≤ 90 Zeichen, Option ≤ 30 Zeichen, Erklärung ≤ 160 Zeichen, `time_limit_seconds` 10–15; Verstöße lösen den Retry aus |
-| `question_types` | nein | `single_choice`, `multi_select`, `ordering`, `anagram` (bis zu vier); wird reihum auf die Fragen verteilt. Default: `["single_choice"]` |
+| `question_types` | nein | `single_choice`, `multi_select`, `ordering`, `anagram`, `true_false`, `cloze` (bis zu sechs); wird reihum auf die Fragen verteilt. Default: `["single_choice"]` |
 | `source` | nein | `type`: `url` oder `youtube`; `url` http(s). Das Material wird bei der Erstellung extrahiert und im Spiel gespeichert. |
 
 **Titel.** Der Request hat kein `title` Feld. Das Backend setzt `title` beim Anlegen
@@ -283,12 +283,14 @@ SSE-Event kommt — ein Format, zwei Transportwege.
   bereinigtes** SVG (Allowlist, keine Skripte oder externen Referenzen) mit
   Pflicht-`alt_text`. `format` ist `markdown` (Default) oder `plain`.
 - **Fragetyp:** `type` ist `single_choice` (genau eine richtige Antwort),
-  `multi_select` (mindestens zwei), `ordering` (Elemente sortieren) oder `anagram`
-  (Lösungswort). Bei `ordering` stehen die `options` in der **richtigen Reihenfolge**;
-  die Spieler-Sicht mischt sie deterministisch (Seed `game_id` + `ordinal`), die
-  Lösung kommt erst über `POST /answers`. Bei `anagram` ist `options` leer (`[]`);
-  die Spieler-Sicht liefert `scrambled` (gemischte Buchstaben), die Lösung erst nach
-  der Antwort.
+  `multi_select` (mindestens zwei), `ordering` (Elemente sortieren), `anagram`
+  (Lösungswort), `true_false` (Aussage richtig/falsch, zwei implizite Buttons) oder
+  `cloze` (Lückentext). Bei `ordering` stehen die `options` in der **richtigen
+  Reihenfolge**; die Spieler-Sicht mischt sie deterministisch (Seed `game_id` +
+  `ordinal`), die Lösung kommt erst über `POST /answers`. Bei `anagram` ist `options`
+  leer (`[]`); die Spieler-Sicht liefert `scrambled` (gemischte Buchstaben), die Lösung
+  erst nach der Antwort. Bei `cloze` liefert die Spieler-Sicht `text` (Platzhalter
+  `{{1}}`, `{{2}}` …) und `blanks` (nur `options` je Lücke, keine `correct_index`).
 - **Kompetenzstufe:** `skill` ist `recall`, `understand`, `apply` oder `analyze`
   (Default `understand`); der Prompt wählt sie passend zur Schwierigkeitsstufe.
   `explanation` erklärt in 2–3 Sätzen zusätzlich, warum die naheliegendste falsche
@@ -438,12 +440,13 @@ schickt nie eine Bewertung.
 | `player_id` | UUIDv4, **vom Client erzeugt** und in `localStorage` gehalten. Trennt zwei „Anna" in derselben Klasse. Kein Account, kein Login. |
 | `player_name` | 1–40 Zeichen, Anzeigename. Änderbar; Ergebnisse gruppieren über `player_id`, nicht über den Namen. |
 | `item_ref` | `q<ordinal>` bei `quiz_race`. Typagnostisch wie die Antwort-Tabelle. |
-| `given` | typabhängig: `single_choice` `{"index": <int>}`, `multi_select` `{"indices": [<int>, …]}` (≥ 2, eindeutig), `ordering` `{"order": [<int>, …]}` (Permutation der öffentlichen Optionen), `anagram` `{"text": "<wort>"}` (Groß-/Kleinschreibung egal) |
+| `given` | typabhängig: `single_choice` `{"index": <int>}`, `multi_select` `{"indices": [<int>, …]}` (≥ 2, eindeutig), `ordering` `{"order": [<int>, …]}` (Permutation der öffentlichen Optionen), `anagram` `{"text": "<wort>"}` (Groß-/Kleinschreibung egal), `true_false` `{"value": true|false}`, `cloze` `{"blanks": [<int>, …]}` (eine Auswahl pro Lücke) |
 
 **Bewertung:** `single_choice` exakt ein Index; `multi_select` nur, wenn die Menge
 genau der Lösung entspricht (keine Teilpunkte in v1). `ordering` nur bei exakt
-richtiger Reihenfolge; `anagram` bei korrektem Wort (normalisiert). Reihenfolge der
-Indizes bei `multi_select` ist egal.
+richtiger Reihenfolge; `anagram` bei korrektem Wort (normalisiert); `true_false`
+bei richtiger Aussage; `cloze` nur, wenn **alle** Lücken richtig sind (1 Punkt,
+keine Teilpunkte in v1). Reihenfolge der Indizes bei `multi_select` ist egal.
 
 **Response 200**
 
@@ -454,6 +457,9 @@ Indizes bei `multi_select` ist egal.
   "correct_indices": null,
   "correct_order": null,
   "solution": null,
+  "correct_value": null,
+  "correct_blanks": null,
+  "blank_results": null,
   "explanation": "Das Blatt enthält Chloroplasten und liegt flach im Licht.",
   "points": 1,
   "total_score": 3
@@ -463,7 +469,9 @@ Indizes bei `multi_select` ist egal.
 Bei `multi_select` ist `correct_index` `null` und `correct_indices` enthält die
 Lösungsmenge. Bei `ordering` steht in `correct_order` die richtige Reihenfolge als
 Indizes in die **öffentliche** (gemischte) Optionsliste; bei `anagram` steht das
-Lösungswort in `solution`. Die jeweils anderen Felder sind `null`.
+Lösungswort in `solution`; bei `true_false` die richtige Aussage in `correct_value`;
+bei `cloze` die Lösung je Lücke in `correct_blanks` und pro Lücke, ob die gewählte
+Option stimmte, in `blank_results`. Die jeweils anderen Felder sind `null`.
 
 - `correct_index` und `explanation` kommen **erst hier** — nach der Abgabe.
   Das ist die einzige Stelle, an der Spieler:innen Lösungen sehen, und sie
@@ -552,21 +560,26 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
   die Lehrkraft je Person, welche Frage richtig und welche falsch war.
   Je Antwort: `given_index` (bei `single_choice`) **oder** `given_indices` (bei
   `multi_select`); das jeweils andere ist `null`.
-- `questions[].type` ist `single_choice`, `multi_select`, `ordering` oder `anagram`.
-  Die Lösung steht in `correct_index`, `correct_indices`, `correct_order` (bei
-  `ordering`: `options` in richtiger Reihenfolge, `correct_order = [0..n-1]`) oder
-  `solution` (bei `anagram`, `options = []`); die jeweils anderen sind `null`.
+- `questions[].type` ist `single_choice`, `multi_select`, `ordering`, `anagram`,
+  `true_false` oder `cloze`. Die Lösung steht in `correct_index`, `correct_indices`,
+  `correct_order` (bei `ordering`: `options` in richtiger Reihenfolge,
+  `correct_order = [0..n-1]`), `solution` (bei `anagram`, `options = []`),
+  `correct_value` (bei `true_false`) oder `text`/`blanks`/`correct_blanks` (bei
+  `cloze`); die jeweils anderen sind `null`.
 - `questions[].skill` ist die Kompetenzstufe der Frage (`recall`, `understand`,
   `apply`, `analyze`). `skills` fasst das Spiel nach Stufe zusammen: `questions`,
   `answered`, `correct`, `correct_rate` (oder `null` ohne Antworten), feste
   Reihenfolge `recall → understand → apply → analyze`, nur vorkommende Stufen.
 - Bei `players[].answers[]` steht je Typ `given_index`, `given_indices`,
-  `given_order` (Original-Indizes der Optionen) oder `given_text`.
+  `given_order` (Original-Indizes der Optionen), `given_text`, `given_value` oder
+  `given_blanks`.
 - `options` und `given_counts` stehen nur hier: die Verteilung „wie oft welche Antwort
   gewählt wurde" braucht die Optionen, und die gibt es sonst nirgends in der Auswertung.
   `given_counts[i]` gehört zu `options[i]`; bei `multi_select` zählt jede gewählte
   Option einzeln, die Summe kann also größer als `answered` sein. Bei `ordering`
-  zählt `given_counts[i]`, wie oft Option `i` an der richtigen Position stand.
+  zählt `given_counts[i]`, wie oft Option `i` an der richtigen Position stand; bei
+  `true_false` ist `given_counts = [falsch, richtig]`; bei `cloze` stehen die
+  Verteilungen je Lücke in `blank_counts`.
 - `correct_rate` ist `correct / answered` oder `null` bei `answered = 0` — damit
   „niemand hat geantwortet" nicht als „alle falsch" gelesen wird.
 - 404 für unbekannte Tokens, **ohne** Hinweis, ob die ID existiert; 410 abgelaufen.

@@ -24,10 +24,12 @@ from app.ratelimit import DailyBudget, RateLimiter
 from schemas.api import (
     AnswerFeedback,
     AnswerSubmit,
+    GivenBlanks,
     GivenIndex,
     GivenIndices,
     GivenOrder,
     GivenText,
+    GivenValue,
 )
 from schemas.game import QuizQuestion, correct_public_order, ordering_public_indices
 
@@ -43,6 +45,14 @@ def _feedback(
 ) -> AnswerFeedback:
     correct = question.is_correct_given(given)
     count = len(question.options or [])
+    blanks = question.blanks or []
+    blank_results: list[bool] | None = None
+    if question.type == "cloze":
+        chosen = given.get("blanks") or []
+        blank_results = [
+            index == blank.correct_index
+            for index, blank in zip(chosen, blanks, strict=False)
+        ]
     return AnswerFeedback(
         correct=correct,
         correct_index=question.correct_index
@@ -55,6 +65,13 @@ def _feedback(
         if question.type == "ordering"
         else None,
         solution=question.solution if question.type == "anagram" else None,
+        correct_value=question.correct_value
+        if question.type == "true_false"
+        else None,
+        correct_blanks=[blank.correct_index for blank in blanks]
+        if question.type == "cloze"
+        else None,
+        blank_results=blank_results,
         explanation=question.explanation,
         points=1 if correct else 0,
         total_score=total_score,
@@ -108,6 +125,30 @@ def _validated_given(
             )
         shuffled = ordering_public_indices(game_id, ordinal, count)
         return {"order": [shuffled[public_pos] for public_pos in order]}
+
+    if question.type == "true_false":
+        if not isinstance(given, GivenValue):
+            raise ApiError(
+                422, "validation_error", "Diese Frage erwartet richtig oder falsch."
+            )
+        return {"value": given.value}
+
+    if question.type == "cloze":
+        if not isinstance(given, GivenBlanks):
+            raise ApiError(
+                422, "validation_error", "Diese Frage erwartet Antworten pro Lücke."
+            )
+        blanks = question.blanks or []
+        if len(given.blanks) != len(blanks):
+            raise ApiError(
+                422, "validation_error", "Es müssen alle Lücken beantwortet werden."
+            )
+        for value, blank in zip(given.blanks, blanks, strict=True):
+            if value >= len(blank.options):
+                raise ApiError(
+                    422, "validation_error", "Diese Antwortmöglichkeit gibt es nicht."
+                )
+        return {"blanks": list(given.blanks)}
 
     if not isinstance(given, GivenText):
         raise ApiError(

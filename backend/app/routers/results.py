@@ -56,6 +56,16 @@ def _given_order_text(answer: Answer) -> tuple[list[int] | None, str | None]:
     return None, None
 
 
+def _given_value_blanks(answer: Answer) -> tuple[bool | None, list[int] | None]:
+    value = answer.given.get("value")
+    if isinstance(value, bool):
+        return value, None
+    blanks = answer.given.get("blanks")
+    if isinstance(blanks, list):
+        return None, [index for index in blanks if isinstance(index, int)]
+    return None, None
+
+
 @router.get("/results/{token}", response_model=ResultsView)
 async def results(token: str, session: AsyncSession = Depends(get_session)) -> Response:
     result = await session.execute(
@@ -99,6 +109,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
         player.score += answer.points
         given_index, given_indices = _given_fields(answer)
         given_order, given_text = _given_order_text(answer)
+        given_value, given_blanks = _given_value_blanks(answer)
         player.answers.append(
             PlayerAnswer(
                 ordinal=int(answer.item_ref[1:]),
@@ -106,6 +117,8 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
                 given_indices=given_indices,
                 given_order=given_order,
                 given_text=given_text,
+                given_value=given_value,
+                given_blanks=given_blanks,
                 correct=answer.correct,
                 points=answer.points,
             )
@@ -119,7 +132,9 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
     for question in questions:
         given = per_question.get(question.ordinal, [])
         options = list(question.options or [])
+        blanks = question.blanks or []
         counts = [0] * len(options)
+        blank_counts: list[list[int]] | None = None
         if question.type == "ordering":
             # Zählt, wie oft die Option an der richtigen Position stand.
             for answer in given:
@@ -133,6 +148,26 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
                         and option_index == position
                     ):
                         counts[option_index] += 1
+        elif question.type == "true_false":
+            counts = [0, 0]  # [falsch, richtig]
+            for answer in given:
+                value = answer.given.get("value")
+                if isinstance(value, bool):
+                    counts[1 if value else 0] += 1
+        elif question.type == "cloze":
+            counts = []
+            blank_counts = [[0] * len(blank.options) for blank in blanks]
+            for answer in given:
+                chosen = answer.given.get("blanks")
+                if not isinstance(chosen, list):
+                    continue
+                for position, value in enumerate(chosen):
+                    if (
+                        isinstance(value, int)
+                        and position < len(blank_counts)
+                        and 0 <= value < len(blank_counts[position])
+                    ):
+                        blank_counts[position][value] += 1
         else:
             for answer in given:
                 for index in _given_indices(answer):
@@ -153,6 +188,17 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
                 if question.type == "ordering"
                 else None,
                 solution=question.solution if question.type == "anagram" else None,
+                text=question.text if question.type == "cloze" else None,
+                blanks=[list(blank.options) for blank in blanks]
+                if question.type == "cloze"
+                else None,
+                correct_value=question.correct_value
+                if question.type == "true_false"
+                else None,
+                correct_blanks=[blank.correct_index for blank in blanks]
+                if question.type == "cloze"
+                else None,
+                blank_counts=blank_counts,
                 explanation=question.explanation,
                 answered=answered,
                 correct=correct,
