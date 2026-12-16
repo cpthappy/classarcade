@@ -250,6 +250,16 @@ class _QuestionFields(_BaseModel):
         max_length=300,
         description="Alternativtext; Pflicht, sobald diagram_svg gesetzt ist",
     )
+    image_url: str | None = Field(
+        default=None,
+        max_length=500,
+        description="Serverseitig gesetzt: URL eines hochgeladenen Bildes; vom Modell weglassen",
+    )
+    image_alt: str | None = Field(
+        default=None,
+        max_length=300,
+        description="Alternativtext zum hochgeladenen Bild",
+    )
 
     @field_validator("diagram_svg")
     @classmethod
@@ -526,6 +536,8 @@ class QuizQuestion(_AnswerFields):
             format=self.format,
             diagram_svg=self.diagram_svg,
             alt_text=self.alt_text,
+            image_url=self.image_url,
+            image_alt=self.image_alt,
         )
 
 
@@ -545,6 +557,8 @@ class PublicQuestion(_BaseModel):
     format: Literal["plain", "markdown"] = "markdown"
     diagram_svg: str | None = None
     alt_text: str | None = None
+    image_url: str | None = None
+    image_alt: str | None = None
 
 
 class QuizRaceGame(_BaseModel):

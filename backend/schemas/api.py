@@ -217,6 +217,15 @@ class CloseResponse(_ApiModel):
     closed_at: datetime
 
 
+class QuestionImageResponse(_ApiModel):
+    game_id: UUID
+    ordinal: int
+    image_url: str
+    content_type: str
+    size_bytes: int
+    alt_text: str | None = None
+
+
 class ResultGame(_ApiModel):
     game_id: UUID
     type: str = "quiz_race"

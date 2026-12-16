@@ -156,13 +156,24 @@ games_questions (
   primary key (game_id, ordinal)
 )
 
+question_images (
+  game_id      uuid references games(id) on delete cascade,
+  ordinal      int not null,
+  content_type text not null,                -- image/jpeg | image/png | image/webp
+  data         bytea not null,               -- max. 2 MB, Magic-Byte-geprüft (#56)
+  alt_text     text,
+  updated_at   timestamptz not null default now(),
+  primary key (game_id, ordinal)
+)
+
 answers (
   game_id     uuid references games(id) on delete cascade,
   player_id   uuid not null,                 -- vom Client erzeugt, trennt Namensvettern
   item_ref    text not null,                 -- 'q1' bei quiz_race, 'p3' bei match_pairs
   player_name text not null,                 -- pseudonym, kein Account
   score       int not null,
-  given       jsonb not null,                -- typabhängig: {"index": 2} oder {"pairs": {...}}
+  given       jsonb not null,                -- typabhängig: {"index": 2} oder {"right_id": "r3"}
+  attempts    int not null default 1,        -- match_pairs: Fehlversuche zählen (#82)
   created_at  timestamptz not null default now(),
   unique (game_id, player_id, item_ref)      -- erste Antwort zählt, Retry ist idempotent
 )

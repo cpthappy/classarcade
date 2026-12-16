@@ -33,10 +33,11 @@ from app.deps import (
     require_result_token_with_questions,
 )
 from app.errors import ApiError
-from app.models import Game, GameQuestion
+from app.models import Game, GameQuestion, QuestionImage
 from app.ratelimit import DailyBudget, RateLimiter, StreamLimiter
 from app.services.events import EventBus
 from app.services.generation import PASSAGE_MAX_CHARS, GenerationService
+from app.services.images import MAX_IMAGE_BYTES, detect_image_type
 from app.services.sources import (
     MAX_UPLOAD_BYTES,
     SourceError,
@@ -46,7 +47,13 @@ from app.services.sources import (
     extract_youtube,
 )
 from app.views import full_view, questions_from_rows, snapshot, utc
-from schemas.api import CloseResponse, GameCreate, GameCreated, RegenerateResponse
+from schemas.api import (
+    CloseResponse,
+    GameCreate,
+    GameCreated,
+    QuestionImageResponse,
+    RegenerateResponse,
+)
 from schemas.game import Passage, QuizQuestion
 
 router = APIRouter(tags=["games"])
@@ -267,6 +274,89 @@ async def close_game(
         game_id=game.id,
         status="closed",
         closed_at=utc(game.closed_at),
+    )
+
+
+@router.post(
+    "/games/{game_id}/questions/{ordinal}/image",
+    response_model=QuestionImageResponse,
+)
+async def upload_question_image(
+    game_id: UUID,
+    ordinal: int,
+    file: UploadFile = File(...),
+    alt_text: str | None = Form(None, max_length=300),
+    game: Game = Depends(require_result_token),
+    session: AsyncSession = Depends(get_session),
+) -> QuestionImageResponse:
+    if ordinal < 1 or ordinal > game.question_count:
+        raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
+    row = await session.get(GameQuestion, (game.id, ordinal))
+    if row is None:
+        raise ApiError(
+            409, "game_not_ready", "Diese Frage wird noch erzeugt."
+        )
+    data = await file.read(MAX_IMAGE_BYTES + 1)
+    if len(data) > MAX_IMAGE_BYTES:
+        raise ApiError(
+            413, "image_too_large", "Das Bild ist zu groß (maximal 2 MB)."
+        )
+    content_type = detect_image_type(data)
+    if content_type is None:
+        raise ApiError(
+            422,
+            "image_invalid",
+            "Nur JPEG, PNG oder WebP werden unterstützt.",
+        )
+    image_url = f"/api/media/questions/{game.id}/{ordinal}"
+    question = QuizQuestion.model_validate(row.payload)
+    row.payload = question.model_copy(
+        update={"image_url": image_url, "image_alt": alt_text or None}
+    ).model_dump(mode="json")
+    image = await session.get(QuestionImage, (game.id, ordinal))
+    if image is None:
+        session.add(
+            QuestionImage(
+                game_id=game.id,
+                ordinal=ordinal,
+                content_type=content_type,
+                data=data,
+                alt_text=alt_text or None,
+            )
+        )
+    else:
+        image.content_type = content_type
+        image.data = data
+        image.alt_text = alt_text or None
+        image.updated_at = datetime.now(UTC)
+    await session.commit()
+    return QuestionImageResponse(
+        game_id=game.id,
+        ordinal=ordinal,
+        image_url=image_url,
+        content_type=content_type,
+        size_bytes=len(data),
+        alt_text=alt_text or None,
+    )
+
+
+@router.get("/media/questions/{game_id}/{ordinal}")
+async def question_image(
+    game_id: UUID,
+    ordinal: int,
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    await load_game(session, game_id)
+    image = await session.get(QuestionImage, (game_id, ordinal))
+    if image is None:
+        raise ApiError(404, "image_not_found", "Dieses Bild gibt es nicht.")
+    return Response(
+        content=image.data,
+        media_type=image.content_type,
+        headers={
+            "Cache-Control": "public, max-age=3600",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 
