@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     )
 
     database_url: str = "postgresql+asyncpg://classarcade@localhost:5432/classarcade"
+    # Pre-Ping kostet pro Checkout eine Extra-Query; bei Bedarf per Env abschaltbar.
+    db_pool_pre_ping: bool = True
     fireworks_api_key: str = ""
     fireworks_base_url: str = "https://api.fireworks.ai/inference/v1"
     cors_origins: str = "http://localhost:3000"
@@ -39,10 +41,20 @@ class Settings(BaseSettings):
     # In-Memory-Rate-Limit pro Stunde (docs/api.md §9, entschieden 15.12.2026).
     rate_limit_games_per_hour: int = 5
     rate_limit_regenerate_per_hour: int = 20
-    rate_limit_answers_per_hour: int = 200
+    # 30 Schüler:innen hinter einem Schul-NAT erzeugen leicht > 200 Antworten/Stunde.
+    rate_limit_answers_per_hour: int = 2000
+
+    # DoS-Schutz (global/per IP, In-Memory).
+    rate_limit_requests_per_minute: int = 600
+    rate_limit_sse_streams_per_ip: int = 60
+    rate_limit_sse_streams_global: int = 500
+    sse_max_stream_seconds: float = 300.0
+    max_request_bytes: int = 6 * 1024 * 1024
+    model_max_concurrency: int = 10
 
     # Globales Tagesbudget gegen verteilte Angriffe (#32).
     budget_games_per_day: int = 200
+    budget_answers_per_day: int = 50_000
 
     # Verfalls-Job (#15): wie oft abgelaufene Spiele/Antworten gelöscht werden.
     cleanup_interval_seconds: float = 21600.0

@@ -194,3 +194,17 @@ def test_json_schema_ist_renderer_vertrag() -> None:
     public_props = PublicQuizRaceGame.model_json_schema()["$defs"]["PublicQuestion"]["properties"]
     assert "correct_index" not in public_props
     assert "explanation" not in public_props
+
+
+def test_skill_default_und_validierung() -> None:
+    data = payload()
+    game = QuizRaceGame.model_validate(data)
+    assert game.questions[0].skill == "understand"
+    assert game.to_public().model_dump(mode="json")["questions"][0]["skill"] == "understand"
+
+    data["questions"][0]["skill"] = "apply"
+    assert QuizRaceGame.model_validate(data).questions[0].skill == "apply"
+
+    data["questions"][0]["skill"] = "trivia"
+    with pytest.raises(ValidationError):
+        QuizRaceGame.model_validate(data)
