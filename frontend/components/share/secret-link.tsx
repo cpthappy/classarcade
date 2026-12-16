@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
@@ -15,12 +15,32 @@ type SecretLinkProps = {
 export function SecretLink({ url }: SecretLinkProps) {
   const [revealed, setRevealed] = useState(false);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const copyTimer = useRef<number | null>(null);
+
+  // Neuer Link, neuer Zustand: Der nächste geheime Link darf nicht schon
+  // sichtbar sein, nur weil der vorige es war.
+  useEffect(() => {
+    setRevealed(false);
+    setCopyState("idle");
+    return () => {
+      if (copyTimer.current !== null) {
+        window.clearTimeout(copyTimer.current);
+        copyTimer.current = null;
+      }
+    };
+  }, [url]);
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
       setCopyState("copied");
-      window.setTimeout(() => setCopyState("idle"), 2000);
+      if (copyTimer.current !== null) {
+        window.clearTimeout(copyTimer.current);
+      }
+      copyTimer.current = window.setTimeout(() => {
+        copyTimer.current = null;
+        setCopyState("idle");
+      }, 2000);
     } catch {
       setCopyState("failed");
     }
@@ -35,6 +55,7 @@ export function SecretLink({ url }: SecretLinkProps) {
       <p
         className={`${styles.url} ${revealed ? "" : styles.blurred}`}
         data-revealed={revealed ? "true" : "false"}
+        aria-hidden={!revealed}
       >
         {url}
       </p>
