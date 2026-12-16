@@ -208,7 +208,7 @@ export function CreateForm({ mode }: CreateFormProps) {
 
               <Input
                 id="source-url"
-                label="Quelle (optional)"
+                label="5 · Quelle (optional)"
                 value={sourceUrl}
                 onChange={(event) => setSourceUrl(event.target.value)}
                 placeholder="https://… oder YouTube Link"
