@@ -1,17 +1,45 @@
 {
   "$defs": {
+    "ClozeBlank": {
+      "additionalProperties": false,
+      "description": "Eine Lücke im Lückentext mit eigenen Optionen.",
+      "properties": {
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "minItems": 2,
+          "title": "Options",
+          "type": "array"
+        },
+        "correct_index": {
+          "minimum": 0,
+          "title": "Correct Index",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "options",
+        "correct_index"
+      ],
+      "title": "ClozeBlank",
+      "type": "object"
+    },
     "QuizQuestion": {
       "additionalProperties": false,
       "description": "Eine Frage im Quiz-Rennen.",
       "properties": {
         "type": {
           "default": "single_choice",
-          "description": "single_choice: genau eine Antwort; multi_select: mehrere; ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort",
+          "description": "single_choice: genau eine Antwort; multi_select: mehrere; ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort; true_false: Aussage richtig/falsch; cloze: Lückentext",
           "enum": [
             "single_choice",
             "multi_select",
             "ordering",
-            "anagram"
+            "anagram",
+            "true_false",
+            "cloze"
           ],
           "title": "Type",
           "type": "string"
@@ -37,8 +65,41 @@
             }
           ],
           "default": null,
-          "description": "Antwortmöglichkeiten (single/multi) bzw. Elemente in richtiger Reihenfolge (ordering); bei anagram nicht gesetzt",
+          "description": "Antwortmöglichkeiten (single/multi) bzw. Elemente in richtiger Reihenfolge (ordering); bei anagram/cloze/true_false nicht gesetzt",
           "title": "Options"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "cloze: Lückentext mit Platzhaltern {{1}}, {{2}} …",
+          "title": "Text"
+        },
+        "blanks": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/ClozeBlank"
+              },
+              "maxItems": 4,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "cloze: eine Lücke pro Platzhalter",
+          "title": "Blanks"
         },
         "explanation": {
           "description": "2 bis 3 Sätze: warum die richtige Antwort stimmt und warum die naheliegendste falsche nicht; erscheint erst nach der Antwort",
@@ -148,6 +209,19 @@
           "default": null,
           "description": "anagram: Lösungswort (nur Buchstaben, 2–30 Zeichen)",
           "title": "Solution"
+        },
+        "correct_value": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "true_false: true = Aussage stimmt, false = stimmt nicht",
+          "title": "Correct Value"
         },
         "ordinal": {
           "description": "Position im Spiel, beginnend bei 1",

@@ -74,6 +74,32 @@ def anagram_question_payload(ordinal: int) -> dict[str, Any]:
     }
 
 
+def true_false_question_payload(ordinal: int) -> dict[str, Any]:
+    return {
+        "ordinal": ordinal,
+        "type": "true_false",
+        "prompt": f"Aussage {ordinal}: Pflanzen betreiben Photosynthese.",
+        "correct_value": True,
+        "explanation": f"Erklärung zu Frage {ordinal} (richtig/falsch).",
+        "time_limit_seconds": 20,
+    }
+
+
+def cloze_question_payload(ordinal: int) -> dict[str, Any]:
+    return {
+        "ordinal": ordinal,
+        "type": "cloze",
+        "prompt": f"Frage {ordinal}: Ergänze die Lücken.",
+        "text": "Pflanzen brauchen {{1}} und {{2}}.",
+        "blanks": [
+            {"options": ["Licht", "Sand"], "correct_index": 0},
+            {"options": ["Wasser", "Stein"], "correct_index": 0},
+        ],
+        "explanation": f"Erklärung zu Frage {ordinal} (Lückentext).",
+        "time_limit_seconds": 20,
+    }
+
+
 def payload_for(ordinal: int, question_type: str) -> dict[str, Any]:
     if question_type == "multi_select":
         return multi_question_payload(ordinal)
@@ -81,6 +107,10 @@ def payload_for(ordinal: int, question_type: str) -> dict[str, Any]:
         return ordering_question_payload(ordinal)
     if question_type == "anagram":
         return anagram_question_payload(ordinal)
+    if question_type == "true_false":
+        return true_false_question_payload(ordinal)
+    if question_type == "cloze":
+        return cloze_question_payload(ordinal)
     return question_payload(ordinal)
 
 

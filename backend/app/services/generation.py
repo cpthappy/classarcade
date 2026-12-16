@@ -99,6 +99,14 @@ def validate_compact(question: QuizQuestion) -> None:
     for option in question.options or []:
         if len(option) > COMPACT_MAX_OPTION:
             raise ValueError(f"Kurzmodus: Option länger als {COMPACT_MAX_OPTION} Zeichen")
+    for blank in question.blanks or []:
+        for option in blank.options:
+            if len(option) > COMPACT_MAX_OPTION:
+                raise ValueError(
+                    f"Kurzmodus: Lücken-Option länger als {COMPACT_MAX_OPTION} Zeichen"
+                )
+    if question.text and len(question.text) > COMPACT_MAX_EXPLANATION:
+        raise ValueError("Kurzmodus: Lückentext zu lang")
     if len(question.explanation) > COMPACT_MAX_EXPLANATION:
         raise ValueError(
             f"Kurzmodus: explanation länger als {COMPACT_MAX_EXPLANATION} Zeichen"
@@ -142,12 +150,18 @@ def build_prompt(
                 f"Erklärung: ein Satz mit höchstens {COMPACT_MAX_EXPLANATION} Zeichen, "
                 "warum die richtige Antwort stimmt."
             )
-        lines.append(
+        compact_line = (
             f"Kurzmodus: prompt höchstens {COMPACT_MAX_PROMPT} Zeichen, jede Option "
             f"höchstens {COMPACT_MAX_OPTION} Zeichen (max. drei Wörter), "
             "time_limit_seconds 10–15. Wenn ein Diagramm hilft, nutze es statt "
             "langer Beschreibung."
         )
+        if question_type == "cloze":
+            compact_line += (
+                f" Lückentext höchstens {COMPACT_MAX_EXPLANATION} Zeichen, "
+                f"Optionen je Lücke höchstens {COMPACT_MAX_OPTION} Zeichen."
+            )
+        lines.append(compact_line)
     elif question_type in {"ordering", "anagram"}:
         lines.append(
             "Erklärung: 2–3 Sätze. Erkläre, warum die Lösung stimmt und welche Regel "
@@ -175,6 +189,18 @@ def build_prompt(
             "Fragetyp: anagram. solution ist EIN Wort (nur Buchstaben, 2–30 Zeichen, "
             "ohne Leerzeichen); der Prompt gibt einen Hinweis auf das Wort. "
             "Keine options, kein correct_index."
+        )
+    elif question_type == "true_false":
+        lines.append(
+            "Fragetyp: true_false. prompt ist eine kurze, eindeutige Aussage; setze "
+            "correct_value (true/false). Keine options, kein correct_index/solution."
+        )
+    elif question_type == "cloze":
+        lines.append(
+            "Fragetyp: cloze. text ist ein kurzer Lückentext mit Platzhaltern "
+            "{{1}}, {{2}} … (1–4 Lücken); blanks enthält pro Lücke options (2–6) "
+            "und correct_index; prompt ist die Aufgabenstellung (z. B. „Ergänze "
+            "die Lücken.“). Kein options-Feld, kein correct_index/solution."
         )
     else:
         lines.append(
