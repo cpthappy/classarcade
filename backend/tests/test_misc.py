@@ -113,16 +113,58 @@ def test_full_view_mit_luecke() -> None:
     assert body["game"]["questions"][0]["ordinal"] == 2
 
 
-def test_export_schreibt_drei_schemata(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_export_schreibt_vier_schemata(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(export, "SCHEMA_DIR", tmp_path)
 
     export.main()
 
     names = sorted(path.name for path in tmp_path.iterdir())
-    assert names == ["game.v1.json", "game.v1.public.json", "question.v1.json"]
-    question_schema = json.loads((tmp_path / "question.v1.json").read_text())
+    assert names == [
+        "api.v1.json",
+        "game.v1.json",
+        "game.v1.public.json",
+        "question.v1.json",
+    ]
+    question_schema = json.loads((tmp_path / "question.v1.json").read_text(encoding="utf-8"))
     assert "ordinal" not in question_schema["properties"]
+    assert question_schema["required"] == ["prompt", "explanation"]
     assert "diagram_svg" in question_schema["properties"]
+
+    api_schema = json.loads((tmp_path / "api.v1.json").read_text(encoding="utf-8"))
+    defs = api_schema["$defs"]
+    assert {model.__name__ for model in export.API_MODELS} <= set(defs)
+    game_create = defs["GameCreate"]
+    assert game_create["additionalProperties"] is False
+    assert set(game_create["required"]) == {
+        "topic",
+        "grade_level",
+        "content_language",
+        "ui_language",
+    }
+    assert "question_types" in game_create["properties"]
+    given_refs = {entry["$ref"] for entry in defs["AnswerSubmit"]["properties"]["given"]["anyOf"]}
+    assert given_refs == {
+        "#/$defs/GivenIndex",
+        "#/$defs/GivenIndices",
+        "#/$defs/GivenOrder",
+        "#/$defs/GivenText",
+        "#/$defs/GivenValue",
+        "#/$defs/GivenBlanks",
+    }
+    assert "correct_index" in defs["ResultQuestion"]["properties"]
+    assert "correct_index" not in defs["PublicQuestion"]["properties"]
+
+
+def test_export_im_repo_ist_aktuell(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    committed = {
+        path.name: path.read_text(encoding="utf-8") for path in export.SCHEMA_DIR.iterdir()
+    }
+    monkeypatch.setattr(export, "SCHEMA_DIR", tmp_path)
+
+    export.main()
+
+    fresh = {path.name: path.read_text(encoding="utf-8") for path in tmp_path.iterdir()}
+    assert fresh == committed
 
 
 def test_rate_limiter_fenster_laeuft_ab(monkeypatch: pytest.MonkeyPatch) -> None:

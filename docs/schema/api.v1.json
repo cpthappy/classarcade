@@ -1,0 +1,1697 @@
+{
+  "title": "Class Arcade API v1",
+  "description": "Request- und Response-Modelle aus backend/schemas/api.py.",
+  "$defs": {
+    "AnswerFeedback": {
+      "additionalProperties": false,
+      "properties": {
+        "correct": {
+          "title": "Correct",
+          "type": "boolean"
+        },
+        "correct_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correct Index"
+        },
+        "correct_indices": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correct Indices"
+        },
+        "correct_order": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correct Order"
+        },
+        "solution": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Solution"
+        },
+        "correct_value": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correct Value"
+        },
+        "correct_blanks": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correct Blanks"
+        },
+        "blank_results": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blank Results"
+        },
+        "explanation": {
+          "title": "Explanation",
+          "type": "string"
+        },
+        "points": {
+          "title": "Points",
+          "type": "integer"
+        },
+        "total_score": {
+          "title": "Total Score",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "correct",
+        "explanation",
+        "points",
+        "total_score"
+      ],
+      "title": "AnswerFeedback",
+      "type": "object"
+    },
+    "AnswerSubmit": {
+      "additionalProperties": false,
+      "properties": {
+        "game_id": {
+          "format": "uuid",
+          "title": "Game Id",
+          "type": "string"
+        },
+        "player_id": {
+          "format": "uuid",
+          "title": "Player Id",
+          "type": "string"
+        },
+        "player_name": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Player Name",
+          "type": "string"
+        },
+        "item_ref": {
+          "pattern": "^q[1-9][0-9]*$",
+          "title": "Item Ref",
+          "type": "string"
+        },
+        "given": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GivenIndex"
+            },
+            {
+              "$ref": "#/$defs/GivenIndices"
+            },
+            {
+              "$ref": "#/$defs/GivenOrder"
+            },
+            {
+              "$ref": "#/$defs/GivenText"
+            },
+            {
+              "$ref": "#/$defs/GivenValue"
+            },
+            {
+              "$ref": "#/$defs/GivenBlanks"
+            }
+          ],
+          "title": "Given"
+        }
+      },
+      "required": [
+        "game_id",
+        "player_id",
+        "player_name",
+        "item_ref",
+        "given"
+      ],
+      "title": "AnswerSubmit",
+      "type": "object"
+    },
+    "CloseResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "game_id": {
+          "format": "uuid",
+          "title": "Game Id",
+          "type": "string"
+        },
+        "status": {
+          "const": "closed",
+          "title": "Status",
+          "type": "string"
+        },
+        "closed_at": {
+          "format": "date-time",
+          "title": "Closed At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "game_id",
+        "status",
+        "closed_at"
+      ],
+      "title": "CloseResponse",
+      "type": "object"
+    },
+    "ClozeBlank": {
+      "additionalProperties": false,
+      "description": "Eine Lücke im Lückentext mit eigenen Optionen.",
+      "properties": {
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "minItems": 2,
+          "title": "Options",
+          "type": "array"
+        },
+        "correct_index": {
+          "minimum": 0,
+          "title": "Correct Index",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "options",
+        "correct_index"
+      ],
+      "title": "ClozeBlank",
+      "type": "object"
+    },
+    "ErrorBody": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "details": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Details"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ErrorBody",
+      "type": "object"
+    },
+    "ErrorEnvelope": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "$ref": "#/$defs/ErrorBody"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "title": "ErrorEnvelope",
+      "type": "object"
+    },
+    "FullGameView": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "expected_question_count": {
+          "title": "Expected Question Count",
+          "type": "integer"
+        },
+        "missing_ordinals": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Missing Ordinals",
+          "type": "array"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "game": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GameView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "expected_question_count",
+        "missing_ordinals",
+        "created_at",
+        "expires_at",
+        "game"
+      ],
+      "title": "FullGameView",
+      "type": "object"
+    },
+    "GameCreate": {
+      "additionalProperties": false,
+      "properties": {
+        "topic": {
+          "maxLength": 200,
+          "minLength": 3,
+          "title": "Topic",
+          "type": "string"
+        },
+        "grade_level": {
+          "maxLength": 50,
+          "minLength": 1,
+          "title": "Grade Level",
+          "type": "string"
+        },
+        "question_count": {
+          "default": 5,
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Question Count",
+          "type": "integer"
+        },
+        "content_language": {
+          "examples": [
+            "de",
+            "en",
+            "fr-CA"
+          ],
+          "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+          "title": "Content Language",
+          "type": "string"
+        },
+        "ui_language": {
+          "examples": [
+            "de",
+            "en",
+            "fr-CA"
+          ],
+          "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+          "title": "Ui Language",
+          "type": "string"
+        },
+        "difficulty": {
+          "default": "medium",
+          "enum": [
+            "easy",
+            "medium",
+            "hard"
+          ],
+          "title": "Difficulty",
+          "type": "string"
+        },
+        "compact": {
+          "default": false,
+          "description": "Kurzmodus: kurze Fragen/Optionen/Erklärungen, knappes Zeitlimit",
+          "title": "Compact",
+          "type": "boolean"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceInput"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "question_types": {
+          "description": "Erlaubte Fragetypen; werden reihum auf die Fragen verteilt",
+          "items": {
+            "enum": [
+              "single_choice",
+              "multi_select",
+              "ordering",
+              "anagram",
+              "true_false",
+              "cloze"
+            ],
+            "type": "string"
+          },
+          "maxItems": 6,
+          "minItems": 1,
+          "title": "Question Types",
+          "type": "array"
+        }
+      },
+      "required": [
+        "topic",
+        "grade_level",
+        "content_language",
+        "ui_language"
+      ],
+      "title": "GameCreate",
+      "type": "object"
+    },
+    "GameCreated": {
+      "additionalProperties": false,
+      "properties": {
+        "game_id": {
+          "format": "uuid",
+          "title": "Game Id",
+          "type": "string"
+        },
+        "status": {
+          "const": "generating",
+          "title": "Status",
+          "type": "string"
+        },
+        "result_token": {
+          "title": "Result Token",
+          "type": "string"
+        },
+        "expected_question_count": {
+          "title": "Expected Question Count",
+          "type": "integer"
+        },
+        "difficulty": {
+          "default": "medium",
+          "enum": [
+            "easy",
+            "medium",
+            "hard"
+          ],
+          "title": "Difficulty",
+          "type": "string"
+        },
+        "compact": {
+          "default": false,
+          "title": "Compact",
+          "type": "boolean"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "game_id",
+        "status",
+        "result_token",
+        "expected_question_count",
+        "created_at",
+        "expires_at"
+      ],
+      "title": "GameCreated",
+      "type": "object"
+    },
+    "GameView": {
+      "additionalProperties": false,
+      "description": "Vollansicht. Bewusst ohne die Lückenlosigkeit von ``QuizRaceGame``.\n\nWährend ``generating`` oder ``partial`` fehlen Fragen; die Ordinalzahlen\nsagen welche. Ist das Spiel vollständig, entspricht die Form ``game.v1``.",
+      "properties": {
+        "schema_version": {
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "game_id": {
+          "format": "uuid",
+          "title": "Game Id",
+          "type": "string"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "content_language": {
+          "title": "Content Language",
+          "type": "string"
+        },
+        "ui_language": {
+          "title": "Ui Language",
+          "type": "string"
+        },
+        "grade_level": {
+          "title": "Grade Level",
+          "type": "string"
+        },
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/QuizQuestion"
+          },
+          "title": "Questions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "game_id",
+        "type",
+        "title",
+        "content_language",
+        "ui_language",
+        "grade_level",
+        "questions"
+      ],
+      "title": "GameView",
+      "type": "object"
+    },
+    "GivenBlanks": {
+      "additionalProperties": false,
+      "properties": {
+        "blanks": {
+          "items": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Blanks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "blanks"
+      ],
+      "title": "GivenBlanks",
+      "type": "object"
+    },
+    "GivenIndex": {
+      "additionalProperties": false,
+      "properties": {
+        "index": {
+          "minimum": 0,
+          "title": "Index",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "index"
+      ],
+      "title": "GivenIndex",
+      "type": "object"
+    },
+    "GivenIndices": {
+      "additionalProperties": false,
+      "properties": {
+        "indices": {
+          "items": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 6,
+          "minItems": 2,
+          "title": "Indices",
+          "type": "array"
+        }
+      },
+      "required": [
+        "indices"
+      ],
+      "title": "GivenIndices",
+      "type": "object"
+    },
+    "GivenOrder": {
+      "additionalProperties": false,
+      "properties": {
+        "order": {
+          "items": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 6,
+          "minItems": 2,
+          "title": "Order",
+          "type": "array"
+        }
+      },
+      "required": [
+        "order"
+      ],
+      "title": "GivenOrder",
+      "type": "object"
+    },
+    "GivenText": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "GivenText",
+      "type": "object"
+    },
+    "GivenValue": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "title": "Value",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "title": "GivenValue",
+      "type": "object"
+    },
+    "PlaySnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "expected_question_count": {
+          "title": "Expected Question Count",
+          "type": "integer"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "game": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicQuizRaceGame"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "expected_question_count",
+        "created_at",
+        "expires_at",
+        "game"
+      ],
+      "title": "PlaySnapshot",
+      "type": "object"
+    },
+    "PlayerAnswer": {
+      "additionalProperties": false,
+      "description": "Eine gegebene Antwort, aus Sicht der Auswertung.",
+      "properties": {
+        "ordinal": {
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "given_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Given Index"
+        },
+        "given_indices": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Given Indices"
+        },
+        "given_order": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Given Order"
+        },
+        "given_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Given Text"
+        },
+        "given_value": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Given Value"
+        },
+        "given_blanks": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Given Blanks"
+        },
+        "correct": {
+          "title": "Correct",
+          "type": "boolean"
+        },
+        "points": {
+          "title": "Points",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ordinal",
+        "correct",
+        "points"
+      ],
+      "title": "PlayerAnswer",
+      "type": "object"
+    },
+    "PublicBlank": {
+      "additionalProperties": false,
+      "description": "Lücke ohne Lösung — die Sicht für ``/play/{id}``.",
+      "properties": {
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Options",
+          "type": "array"
+        }
+      },
+      "required": [
+        "options"
+      ],
+      "title": "PublicBlank",
+      "type": "object"
+    },
+    "PublicQuestion": {
+      "additionalProperties": false,
+      "description": "Frage ohne Lösungsfelder — die Sicht für ``/play/{id}``.",
+      "properties": {
+        "ordinal": {
+          "minimum": 1,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "type": {
+          "default": "single_choice",
+          "enum": [
+            "single_choice",
+            "multi_select",
+            "ordering",
+            "anagram",
+            "true_false",
+            "cloze"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "prompt": {
+          "title": "Prompt",
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Options",
+          "type": "array"
+        },
+        "scrambled": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scrambled"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
+        },
+        "blanks": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/PublicBlank"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blanks"
+        },
+        "time_limit_seconds": {
+          "title": "Time Limit Seconds",
+          "type": "integer"
+        },
+        "skill": {
+          "default": "understand",
+          "enum": [
+            "recall",
+            "understand",
+            "apply",
+            "analyze"
+          ],
+          "title": "Skill",
+          "type": "string"
+        },
+        "format": {
+          "default": "markdown",
+          "enum": [
+            "plain",
+            "markdown"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "diagram_svg": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Diagram Svg"
+        },
+        "alt_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alt Text"
+        }
+      },
+      "required": [
+        "ordinal",
+        "prompt",
+        "time_limit_seconds"
+      ],
+      "title": "PublicQuestion",
+      "type": "object"
+    },
+    "PublicQuizRaceGame": {
+      "additionalProperties": false,
+      "description": "Spiel ohne Lösungen — exakt das, was ``/play/{id}`` ausliefert.",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "game_id": {
+          "format": "uuid",
+          "title": "Game Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "quiz_race",
+          "default": "quiz_race",
+          "title": "Type",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "content_language": {
+          "examples": [
+            "de",
+            "en",
+            "fr-CA"
+          ],
+          "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+          "title": "Content Language",
+          "type": "string"
+        },
+        "ui_language": {
+          "examples": [
+            "de",
+            "en",
+            "fr-CA"
+          ],
+          "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+          "title": "Ui Language",
+          "type": "string"
+        },
+        "grade_level": {
+          "title": "Grade Level",
+          "type": "string"
+        },
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/PublicQuestion"
+          },
+          "title": "Questions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "game_id",
+        "title",
+        "content_language",
+        "ui_language",
+        "grade_level",
+        "questions"
+      ],
+      "title": "PublicQuizRaceGame",
+      "type": "object"
+    },
+    "QuizQuestion": {
+      "additionalProperties": false,
+      "description": "Eine Frage im Quiz-Rennen.",
+      "properties": {
+        "type": {
+          "default": "single_choice",
+          "description": "single_choice: genau eine Antwort; multi_select: mehrere; ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort; true_false: Aussage richtig/falsch; cloze: Lückentext",
+          "enum": [
+            "single_choice",
+            "multi_select",
+            "ordering",
+            "anagram",
+            "true_false",
+            "cloze"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "prompt": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Prompt",
+          "type": "string"
+        },
+        "options": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 6,
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Antwortmöglichkeiten (single/multi) bzw. Elemente in richtiger Reihenfolge (ordering); bei anagram/cloze/true_false nicht gesetzt",
+          "title": "Options"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "cloze: Lückentext mit Platzhaltern {{1}}, {{2}} …",
+          "title": "Text"
+        },
+        "blanks": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/ClozeBlank"
+              },
+              "maxItems": 4,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "cloze: eine Lücke pro Platzhalter",
+          "title": "Blanks"
+        },
+        "explanation": {
+          "description": "2 bis 3 Sätze: warum die richtige Antwort stimmt und warum die naheliegendste falsche nicht; erscheint erst nach der Antwort",
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Explanation",
+          "type": "string"
+        },
+        "time_limit_seconds": {
+          "default": 20,
+          "maximum": 120,
+          "minimum": 5,
+          "title": "Time Limit Seconds",
+          "type": "integer"
+        },
+        "skill": {
+          "default": "understand",
+          "description": "Kognitive Stufe: recall, understand, apply, analyze",
+          "enum": [
+            "recall",
+            "understand",
+            "apply",
+            "analyze"
+          ],
+          "title": "Skill",
+          "type": "string"
+        },
+        "format": {
+          "default": "markdown",
+          "description": "markdown: **fett**, Listen und Formeln in $...$ / $$...$$",
+          "enum": [
+            "plain",
+            "markdown"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "diagram_svg": {
+          "anyOf": [
+            {
+              "maxLength": 20000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optionales, serverseitig bereinigtes SVG-Diagramm",
+          "title": "Diagram Svg"
+        },
+        "alt_text": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Alternativtext; Pflicht, sobald diagram_svg gesetzt ist",
+          "title": "Alt Text"
+        },
+        "correct_index": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "single_choice: Index in options; nie an Spieler:innen ausliefern",
+          "title": "Correct Index"
+        },
+        "correct_indices": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "multi_select: mindestens zwei Indizes in options",
+          "title": "Correct Indices"
+        },
+        "solution": {
+          "anyOf": [
+            {
+              "maxLength": 30,
+              "minLength": 2,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "anagram: Lösungswort (nur Buchstaben, 2–30 Zeichen)",
+          "title": "Solution"
+        },
+        "correct_value": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "true_false: true = Aussage stimmt, false = stimmt nicht",
+          "title": "Correct Value"
+        },
+        "ordinal": {
+          "description": "Position im Spiel, beginnend bei 1",
+          "minimum": 1,
+          "title": "Ordinal",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "prompt",
+        "explanation",
+        "ordinal"
+      ],
+      "title": "QuizQuestion",
+      "type": "object"
+    },
+    "RegenerateResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "ordinal": {
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "status": {
+          "const": "generating",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ordinal",
+        "status"
+      ],
+      "title": "RegenerateResponse",
+      "type": "object"
+    },
+    "ResultGame": {
+      "additionalProperties": false,
+      "properties": {
+        "game_id": {
+          "format": "uuid",
+          "title": "Game Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "topic": {
+          "title": "Topic",
+          "type": "string"
+        },
+        "grade_level": {
+          "title": "Grade Level",
+          "type": "string"
+        },
+        "content_language": {
+          "title": "Content Language",
+          "type": "string"
+        },
+        "ui_language": {
+          "title": "Ui Language",
+          "type": "string"
+        },
+        "difficulty": {
+          "default": "medium",
+          "enum": [
+            "easy",
+            "medium",
+            "hard"
+          ],
+          "title": "Difficulty",
+          "type": "string"
+        },
+        "compact": {
+          "default": false,
+          "title": "Compact",
+          "type": "boolean"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "closed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Closed At"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "game_id",
+        "title",
+        "topic",
+        "grade_level",
+        "content_language",
+        "ui_language",
+        "status",
+        "created_at",
+        "expires_at"
+      ],
+      "title": "ResultGame",
+      "type": "object"
+    },
+    "ResultPlayer": {
+      "additionalProperties": false,
+      "properties": {
+        "player_id": {
+          "format": "uuid",
+          "title": "Player Id",
+          "type": "string"
+        },
+        "player_name": {
+          "title": "Player Name",
+          "type": "string"
+        },
+        "answered": {
+          "title": "Answered",
+          "type": "integer"
+        },
+        "correct": {
+          "title": "Correct",
+          "type": "integer"
+        },
+        "score": {
+          "title": "Score",
+          "type": "integer"
+        },
+        "answers": {
+          "items": {
+            "$ref": "#/$defs/PlayerAnswer"
+          },
+          "title": "Answers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "player_id",
+        "player_name",
+        "answered",
+        "correct",
+        "score"
+      ],
+      "title": "ResultPlayer",
+      "type": "object"
+    },
+    "ResultQuestion": {
+      "additionalProperties": false,
+      "properties": {
+        "ordinal": {
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "type": {
+          "default": "single_choice",
+          "enum": [
+            "single_choice",
+            "multi_select",
+            "ordering",
+            "anagram",
+            "true_false",
+            "cloze"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "skill": {
+          "default": "understand",
+          "enum": [
+            "recall",
+            "understand",
+            "apply",
+            "analyze"
+          ],
+          "title": "Skill",
+          "type": "string"
+        },
+        "prompt": {
+          "title": "Prompt",
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Options",
+          "type": "array"
+        },
+        "correct_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correct Index"
+        },
+        "correct_indices": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correct Indices"
+        },
+        "correct_order": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correct Order"
+        },
+        "solution": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Solution"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
+        },
+        "blanks": {
+          "anyOf": [
+            {
+              "items": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blanks"
+        },
+        "correct_value": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correct Value"
+        },
+        "correct_blanks": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correct Blanks"
+        },
+        "blank_counts": {
+          "anyOf": [
+            {
+              "items": {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blank Counts"
+        },
+        "explanation": {
+          "title": "Explanation",
+          "type": "string"
+        },
+        "answered": {
+          "title": "Answered",
+          "type": "integer"
+        },
+        "correct": {
+          "title": "Correct",
+          "type": "integer"
+        },
+        "correct_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Correct Rate"
+        },
+        "given_counts": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Given Counts",
+          "type": "array"
+        }
+      },
+      "required": [
+        "ordinal",
+        "prompt",
+        "explanation",
+        "answered",
+        "correct",
+        "correct_rate"
+      ],
+      "title": "ResultQuestion",
+      "type": "object"
+    },
+    "ResultsView": {
+      "additionalProperties": false,
+      "properties": {
+        "game": {
+          "$ref": "#/$defs/ResultGame"
+        },
+        "players": {
+          "items": {
+            "$ref": "#/$defs/ResultPlayer"
+          },
+          "title": "Players",
+          "type": "array"
+        },
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/ResultQuestion"
+          },
+          "title": "Questions",
+          "type": "array"
+        },
+        "skills": {
+          "items": {
+            "$ref": "#/$defs/SkillSummary"
+          },
+          "title": "Skills",
+          "type": "array"
+        }
+      },
+      "required": [
+        "game",
+        "players",
+        "questions"
+      ],
+      "title": "ResultsView",
+      "type": "object"
+    },
+    "SkillSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "skill": {
+          "enum": [
+            "recall",
+            "understand",
+            "apply",
+            "analyze"
+          ],
+          "title": "Skill",
+          "type": "string"
+        },
+        "questions": {
+          "title": "Questions",
+          "type": "integer"
+        },
+        "answered": {
+          "title": "Answered",
+          "type": "integer"
+        },
+        "correct": {
+          "title": "Correct",
+          "type": "integer"
+        },
+        "correct_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Correct Rate"
+        }
+      },
+      "required": [
+        "skill",
+        "questions",
+        "answered",
+        "correct",
+        "correct_rate"
+      ],
+      "title": "SkillSummary",
+      "type": "object"
+    },
+    "SourceInput": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "url",
+            "youtube"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "url": {
+          "maxLength": 2048,
+          "minLength": 8,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "title": "SourceInput",
+      "type": "object"
+    }
+  }
+}
