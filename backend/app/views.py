@@ -31,7 +31,7 @@ def public_game(game: Game, questions: list[QuizQuestion]) -> PublicQuizRaceGame
         content_language=game.content_language,
         ui_language=game.ui_language,
         grade_level=game.grade_level,
-        questions=[question.to_public() for question in questions],
+        questions=[question.to_public(game.id) for question in questions],
     )
 
 

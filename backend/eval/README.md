@@ -24,6 +24,7 @@ Code 2 ab.
 | gültig | Fragen, die das Schema bestehen (Ziel: alle) |
 | ohne Retry | Fragen, die im ersten Versuch gültig waren |
 | doppelt | Anteil der Fragen, die in einem doppelten Paar stecken — fast identischer Prompt (Jaccard ≥ 0,85) **oder** gleiche richtige Antwort (≥ 0,6). Anteil statt Paarzahl, damit Läufe mit unterschiedlicher Fragenzahl vergleichbar sind |
+| skills | Verteilung der Kompetenzstufen (`recall`/`understand`/`apply`/`analyze`) im JSON (`skill_counts`) |
 
 Die drei Themen stehen in `run.py`: Photosynthese (7), Französische Revolution (9),
 La familia y la casa (8, Spanisch). Sie sind bewusst fest — nur so sind Läufe

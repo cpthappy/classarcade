@@ -3,18 +3,28 @@
 from __future__ import annotations
 
 import secrets
+from typing import get_args
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from app.db import get_session
 from app.deps import is_expired
 from app.errors import ApiError
-from app.models import Answer, Game, GameQuestion
+from app.models import Answer, Game
 from app.views import questions_from_rows, utc
-from schemas.api import PlayerAnswer, ResultGame, ResultPlayer, ResultQuestion, ResultsView
+from schemas.api import (
+    PlayerAnswer,
+    ResultGame,
+    ResultPlayer,
+    ResultQuestion,
+    ResultsView,
+    SkillSummary,
+)
+from schemas.game import Skill
 
 router = APIRouter(tags=["results"])
 
@@ -36,11 +46,34 @@ def _given_indices(answer: Answer) -> list[int]:
     return indices or []
 
 
+def _given_order_text(answer: Answer) -> tuple[list[int] | None, str | None]:
+    order = answer.given.get("order")
+    if isinstance(order, list):
+        return [value for value in order if isinstance(value, int)], None
+    text = answer.given.get("text")
+    if isinstance(text, str):
+        return None, text
+    return None, None
+
+
+def _given_value_blanks(answer: Answer) -> tuple[bool | None, list[int] | None]:
+    value = answer.given.get("value")
+    if isinstance(value, bool):
+        return value, None
+    blanks = answer.given.get("blanks")
+    if isinstance(blanks, list):
+        return None, [index for index in blanks if isinstance(index, int)]
+    return None, None
+
+
 @router.get("/results/{token}", response_model=ResultsView)
-async def results(token: str, session: AsyncSession = Depends(get_session)) -> ResultsView:
-    game = (
-        await session.execute(select(Game).where(Game.result_token == token))
-    ).scalar_one_or_none()
+async def results(token: str, session: AsyncSession = Depends(get_session)) -> Response:
+    result = await session.execute(
+        select(Game)
+        .options(joinedload(Game.questions))
+        .where(Game.result_token == token)
+    )
+    game = result.unique().scalar_one_or_none()
 
     # Unbekannter Token und falscher Token sehen gleich aus.
     if game is None or not secrets.compare_digest(
@@ -56,14 +89,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
         )
     ).scalars().all()
 
-    rows = (
-        await session.execute(
-            select(GameQuestion)
-            .where(GameQuestion.game_id == game.id)
-            .order_by(GameQuestion.ordinal)
-        )
-    ).scalars().all()
-    questions = questions_from_rows(list(rows))
+    questions = questions_from_rows(list(game.questions))
 
     players: dict[UUID, ResultPlayer] = {}
     for answer in answers:
@@ -82,11 +108,17 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
         player.correct += 1 if answer.correct else 0
         player.score += answer.points
         given_index, given_indices = _given_fields(answer)
+        given_order, given_text = _given_order_text(answer)
+        given_value, given_blanks = _given_value_blanks(answer)
         player.answers.append(
             PlayerAnswer(
                 ordinal=int(answer.item_ref[1:]),
                 given_index=given_index,
                 given_indices=given_indices,
+                given_order=given_order,
+                given_text=given_text,
+                given_value=given_value,
+                given_blanks=given_blanks,
                 correct=answer.correct,
                 points=answer.points,
             )
@@ -99,21 +131,74 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
     question_rows = []
     for question in questions:
         given = per_question.get(question.ordinal, [])
-        counts = [0] * len(question.options)
-        for answer in given:
-            for index in _given_indices(answer):
-                if 0 <= index < len(counts):
-                    counts[index] += 1
+        options = list(question.options or [])
+        blanks = question.blanks or []
+        counts = [0] * len(options)
+        blank_counts: list[list[int]] | None = None
+        if question.type == "ordering":
+            # Zählt, wie oft die Option an der richtigen Position stand.
+            for answer in given:
+                order = answer.given.get("order")
+                if not isinstance(order, list):
+                    continue
+                for position, option_index in enumerate(order):
+                    if (
+                        isinstance(option_index, int)
+                        and 0 <= option_index < len(counts)
+                        and option_index == position
+                    ):
+                        counts[option_index] += 1
+        elif question.type == "true_false":
+            counts = [0, 0]  # [falsch, richtig]
+            for answer in given:
+                value = answer.given.get("value")
+                if isinstance(value, bool):
+                    counts[1 if value else 0] += 1
+        elif question.type == "cloze":
+            counts = []
+            blank_counts = [[0] * len(blank.options) for blank in blanks]
+            for answer in given:
+                chosen = answer.given.get("blanks")
+                if not isinstance(chosen, list):
+                    continue
+                for position, value in enumerate(chosen):
+                    if (
+                        isinstance(value, int)
+                        and position < len(blank_counts)
+                        and 0 <= value < len(blank_counts[position])
+                    ):
+                        blank_counts[position][value] += 1
+        else:
+            for answer in given:
+                for index in _given_indices(answer):
+                    if 0 <= index < len(counts):
+                        counts[index] += 1
         answered = len(given)
         correct = sum(1 for answer in given if answer.correct)
         question_rows.append(
             ResultQuestion(
                 ordinal=question.ordinal,
                 type=question.type,
+                skill=question.skill,
                 prompt=question.prompt,
-                options=list(question.options),
+                options=options,
                 correct_index=question.correct_index,
                 correct_indices=question.correct_indices,
+                correct_order=list(range(len(options)))
+                if question.type == "ordering"
+                else None,
+                solution=question.solution if question.type == "anagram" else None,
+                text=question.text if question.type == "cloze" else None,
+                blanks=[list(blank.options) for blank in blanks]
+                if question.type == "cloze"
+                else None,
+                correct_value=question.correct_value
+                if question.type == "true_false"
+                else None,
+                correct_blanks=[blank.correct_index for blank in blanks]
+                if question.type == "cloze"
+                else None,
+                blank_counts=blank_counts,
                 explanation=question.explanation,
                 answered=answered,
                 correct=correct,
@@ -122,10 +207,35 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
             )
         )
 
+    skill_order = list(get_args(Skill))
+    skill_totals: dict[str, dict[str, int]] = {}
+    for row in question_rows:
+        totals = skill_totals.setdefault(
+            row.skill, {"questions": 0, "answered": 0, "correct": 0}
+        )
+        totals["questions"] += 1
+        totals["answered"] += row.answered
+        totals["correct"] += row.correct
+    skill_rows = [
+        SkillSummary(
+            skill=skill,
+            questions=skill_totals[skill]["questions"],
+            answered=skill_totals[skill]["answered"],
+            correct=skill_totals[skill]["correct"],
+            correct_rate=(
+                skill_totals[skill]["correct"] / skill_totals[skill]["answered"]
+                if skill_totals[skill]["answered"]
+                else None
+            ),
+        )
+        for skill in skill_order
+        if skill in skill_totals
+    ]
+
     for player in players.values():
         player.answers.sort(key=lambda entry: entry.ordinal)
 
-    return ResultsView(
+    view = ResultsView(
         game=ResultGame(
             game_id=game.id,
             title=game.title,
@@ -134,10 +244,14 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
             content_language=game.content_language,
             ui_language=game.ui_language,
             difficulty=game.difficulty or "medium",
+            compact=bool(game.compact),
             status=game.status,
+            closed_at=utc(game.closed_at) if game.closed_at else None,
             created_at=utc(game.created_at),
             expires_at=utc(game.expires_at),
         ),
         players=sorted(players.values(), key=lambda p: (-p.score, p.player_name)),
         questions=question_rows,
+        skills=skill_rows,
     )
+    return Response(content=view.model_dump_json(), media_type="application/json")

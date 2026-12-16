@@ -15,11 +15,11 @@
 |---|---|---|---|---|
 | **Quiz-Rennen** (`quiz_race`) | **implementiert** (Schema v1) | — | — | hoch |
 | **Zuordnungsspiel** (`match_pairs`) | im Brainstorming vorgesehen, zweiter Typ | klein | **groß** (Drag & Drop, Touch) | hoch |
-| **Lückentext** (`cloze`) | neue Idee, nicht im Brainstorming | klein | klein | mittel |
+| **Lückentext** (`cloze`) | **implementiert als Fragetyp** im Quiz-Rennen (#48); Renderer offen | — | klein | mittel |
 | **Escape Room** | Stretch, bewusst nicht MVP | groß | groß | Teaser |
 
-Empfehlung am Ende: Quiz fertigstellen, dann `match_pairs`, `cloze` als günstiger
-dritter Typ, Escape Room parken.
+Empfehlung am Ende: Quiz fertigstellen, dann `match_pairs` als zweiter Spieltyp;
+`cloze` ist als Fragetyp bereits umgesetzt, Escape Room parken.
 
 ---
 
@@ -85,28 +85,30 @@ nicht die Generierung.
 
 ---
 
-## 4. Lückentext (`cloze`) — günstiger Kandidat
+## 4. Lückentext (`cloze`) — als Fragetyp umgesetzt
 
-Nicht im Brainstorming, aber der billigste zweite Typ: derselbe Antwortmechanismus
-wie das Quiz, nur im Satz statt als Frage.
+Ursprünglich als eigener Spieltyp gedacht, ist `cloze` inzwischen als Fragetyp im
+Quiz-Rennen umgesetzt (#48, Vertrag in `docs/api.md` §4.2/§4.6/§4.7). Der frühere
+Entwurf mit `id`/`explanation` je Lücke und `{{b1}}`-Platzhaltern wurde verworfen.
 
 ```jsonc
 {
-  "schema_version": 1,
   "type": "cloze",
-  "title": "Photosynthese — Lückentext",
-  "content_language": "de",
-  "ui_language": "de",
-  "grade_level": "Klasse 7",
-  "text": "Die Pflanze nimmt {{b1}} aus der Luft auf und gibt {{b2}} ab.",
+  "prompt": "Ergänze die Lücken.",
+  "text": "Die Pflanze nimmt {{1}} aus der Luft auf und gibt {{2}} ab.",
   "blanks": [
-    { "id": "b1", "options": ["CO2", "O2", "N2"], "correct_index": 0, "explanation": "…" },
-    { "id": "b2", "options": ["CO2", "O2", "N2"], "correct_index": 1, "explanation": "…" }
-  ]
+    { "options": ["CO2", "O2", "N2"], "correct_index": 0 },
+    { "options": ["CO2", "O2", "N2"], "correct_index": 1 }
+  ],
+  "explanation": "Pflanzen nehmen CO2 auf und geben O2 ab."
 }
 ```
 
-- Antwortmodell identisch zum Quiz (`{"index": 1}`), Scoring fast geschenkt.
+- Platzhalter `{{1}}`…`{{n}}` müssen exakt zu `blanks` passen (1–4 Lücken, je 2–6
+  Optionen); `to_public()` liefert nur `text` und die Optionen je Lücke.
+- Antwort `given: {"blanks": [0, 1]}` (eine Auswahl pro Lücke); Bewertung in v1
+  all-or-nothing (1 Punkt nur wenn alle Lücken stimmen), Feedback enthält
+  `correct_blanks` und `blank_results` je Lücke.
 - Der Renderer ist der Quiz-Renderer mit anderem Layout — deutlich weniger Arbeit
   als `match_pairs`, aber auch weniger „Wow" in der Demo.
 - Ehrlicher Hinweis: es ist eine Variation des Quiz, kein neues Spielgefühl.
@@ -150,7 +152,8 @@ zweiten Typ einen Umbau. Mehr Vorbereitung braucht es nicht.
 1. **Quiz-Rennen fertig und poliert** — das ist die Demo.
 2. **`match_pairs` als zweiter Typ**, sobald der Kern steht. Er zeigt sichtbar,
    dass Class Arcade ein Generator ist und kein einzelnes Quiz.
-3. **`cloze`** nur, wenn danach noch Zeit ist — billig, aber kein neues Gefühl.
+3. **`cloze`** ist als Fragetyp bereits umgesetzt; offen ist nur noch der
+   Frontend-Renderer.
 4. **Escape Room** bleibt Parkplatz, mit eigener Zustands-Tabelle als Bedingung.
 
 Entscheidung offen fürs Team: Reihenfolge 2/3 und ob `match_pairs` noch ins
