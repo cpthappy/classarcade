@@ -172,6 +172,7 @@ kommt über `/events` oder den Snapshot.
   "ui_language": "de",
   "difficulty": "medium",
   "compact": false,
+  "stimulus": false,
   "time_limit_seconds": 20,
   "question_types": ["single_choice", "multi_select"],
   "source": { "type": "url", "url": "https://example.org/photosynthese" }
@@ -187,6 +188,7 @@ kommt über `/events` oder den Snapshot.
 | `ui_language` | ja | Sprache der Oberfläche |
 | `difficulty` | nein | `easy`, `medium` (Default) oder `hard`; steuert den Prompt (Grundlagen vs. Transfer) |
 | `compact` | nein | Kurzmodus (`true`): Prompt ≤ 90 Zeichen, Option ≤ 30 Zeichen, Erklärung ≤ 160 Zeichen, `time_limit_seconds` 10–15; Verstöße lösen den Retry aus |
+| `stimulus` | nein | Gemeinsame Passage (`true`): erzeugt eine Passage (oder nutzt das Quellmaterial, wenn `source` gesetzt ist) und verweist alle Fragen mit `passage_id` darauf |
 | `time_limit_seconds` | nein | 5–120, Default 20. Spielweite Vorgabe für das Zeitlimit aller Fragen; der Prompt nennt sie, das Modell darf pro Frage abweichen. Im Kurzmodus gilt weiterhin 10–15. |
 | `question_types` | nein | `single_choice`, `multi_select`, `ordering`, `anagram`, `true_false`, `cloze` (bis zu sechs); wird reihum auf die Fragen verteilt. Default: `["single_choice"]` |
 | `source` | nein | `type`: `url` oder `youtube`; `url` http(s). Das Material wird bei der Erstellung extrahiert und im Spiel gespeichert. |
@@ -206,6 +208,7 @@ Zeichen. Ein eigener Titel der Lehrkraft wäre eine Vertragsänderung an dieser 
   "expected_question_count": 5,
   "difficulty": "medium",
   "compact": false,
+  "stimulus": false,
   "time_limit_seconds": 20,
   "created_at": "2026-12-15T11:50:00Z",
   "expires_at": "2026-12-22T11:50:00Z"
@@ -228,7 +231,7 @@ Spiel aus einer Datei, `multipart/form-data`:
 | Feld | Pflicht | Regel |
 |---|---|---|
 | `file` | ja | PDF, DOCX, TXT oder MD, maximal 5 MB |
-| `topic`, `grade_level`, `question_count`, `content_language`, `ui_language` | ja | wie §4.1 (inkl. optional `difficulty`, `compact`, `time_limit_seconds`, `question_types`) |
+| `topic`, `grade_level`, `question_count`, `content_language`, `ui_language` | ja | wie §4.1 (inkl. optional `difficulty`, `compact`, `stimulus`, `time_limit_seconds`, `question_types`) |
 
 Antwort wie §4.1 (201 + `result_token`). Fehler: 413 `source_too_large`,
 422 `source_unreadable`.
@@ -264,11 +267,23 @@ SSE-Event kommt — ein Format, zwei Transportwege.
     "content_language": "de",
     "ui_language": "de",
     "grade_level": "Klasse 7",
+    "passages": [
+      {
+        "id": "p1",
+        "title": "Photosynthese",
+        "text": "Pflanzen brauchen Licht und Wasser, um Glucose herzustellen.",
+        "format": "markdown",
+        "diagram_svg": null,
+        "alt_text": null
+      }
+    ],
     "questions": [
       {
         "ordinal": 1,
+        "type": "single_choice",
         "prompt": "Welcher Teil der Pflanze fängt Licht ein?",
         "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
+        "passage_id": "p1",
         "time_limit_seconds": 20,
         "skill": "understand"
       }
@@ -295,6 +310,10 @@ SSE-Event kommt — ein Format, zwei Transportwege.
   leer (`[]`); die Spieler-Sicht liefert `scrambled` (gemischte Buchstaben), die Lösung
   erst nach der Antwort. Bei `cloze` liefert die Spieler-Sicht `text` (Platzhalter
   `{{1}}`, `{{2}}` …) und `blanks` (nur `options` je Lücke, keine `correct_index`).
+- **Gemeinsame Passage:** Bei `stimulus=true` liefert `game.passages` die Passagen
+  (`id`, optional `title`, `text`, `format`, optional `diagram_svg`/`alt_text`) in der
+  Spieler-Sicht mit; Fragen verweisen über `passage_id` darauf. Passagen enthalten
+  keine Lösungen. Ohne `stimulus` ist `passages` leer.
 - **Kompetenzstufe:** `skill` ist `recall`, `understand`, `apply` oder `analyze`
   (Default `understand`); der Prompt wählt sie passend zur Schwierigkeitsstufe.
   `explanation` erklärt in 2–3 Sätzen zusätzlich, warum die naheliegendste falsche
@@ -363,6 +382,7 @@ Vollansicht für die Lehrkraft: Vorschau, Regenerate-Buttons, Lösungen.
 {
   "status": "partial",
   "expected_question_count": 5,
+  "stimulus": false,
   "time_limit_seconds": 20,
   "missing_ordinals": [4],
   "created_at": "2026-12-15T11:50:00Z",
@@ -375,11 +395,13 @@ Vollansicht für die Lehrkraft: Vorschau, Regenerate-Buttons, Lösungen.
     "content_language": "de",
     "ui_language": "de",
     "grade_level": "Klasse 7",
+    "passages": [],
     "questions": [
       {
         "ordinal": 1,
         "prompt": "Welcher Teil der Pflanze fängt Licht ein?",
         "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
+        "passage_id": null,
         "correct_index": 2,
         "explanation": "Das Blatt enthält Chloroplasten und liegt flach im Licht.",
         "time_limit_seconds": 20
@@ -515,6 +537,7 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
     "ui_language": "de",
     "difficulty": "medium",
     "compact": false,
+    "stimulus": false,
     "time_limit_seconds": 20,
     "status": "ready",
     "closed_at": null,
@@ -539,6 +562,7 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
       "ordinal": 1,
       "prompt": "Welcher Teil der Pflanze fängt Licht ein?",
       "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
+      "passage_id": null,
       "correct_index": 2,
       "skill": "understand",
       "explanation": "Das Blatt enthält Chloroplasten und liegt flach im Licht.",
@@ -551,6 +575,16 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
   "skills": [
     {
       "skill": "understand",
+      "questions": 1,
+      "answered": 3,
+      "correct": 2,
+      "correct_rate": 0.667
+    }
+  ],
+  "passages": [
+    {
+      "id": "p1",
+      "title": "Photosynthese",
       "questions": 1,
       "answered": 3,
       "correct": 2,
@@ -576,6 +610,9 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
   `apply`, `analyze`). `skills` fasst das Spiel nach Stufe zusammen: `questions`,
   `answered`, `correct`, `correct_rate` (oder `null` ohne Antworten), feste
   Reihenfolge `recall → understand → apply → analyze`, nur vorkommende Stufen.
+- `questions[].passage_id` verweist auf eine Passage aus `passages`; `passages`
+  fasst Treffer je Passage zusammen (`id`, `title`, `questions`, `answered`,
+  `correct`, `correct_rate`). Ohne Stimulus ist `passages` leer.
 - Bei `players[].answers[]` steht je Typ `given_index`, `given_indices`,
   `given_order` (Original-Indizes der Optionen), `given_text`, `given_value` oder
   `given_blanks`.
@@ -660,7 +697,7 @@ Beendet ein Spiel für die Klasse (z. B. nach der Stunde).
 | Ort | Änderung |
 |---|---|
 | `answers` | zusätzliche Spalte `player_id uuid not null`, Unique-Index `(game_id, player_id, item_ref)` |
-| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47), `difficulty` (#52), `closed_at` (#54), `compact` (Kurzmodus), `time_limit_seconds` (#55); Migrationen `0002`–`0008` |
+| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47), `difficulty` (#52), `closed_at` (#54), `compact` (Kurzmodus), `time_limit_seconds` (#55), `stimulus`/`passages` (#63); Migrationen `0002`–`0009` |
 | `games_questions` | unverändert |
 | `backend/schemas/api.py` | **neu in M2**: Request/Response-Modelle für alle Endpunkte oben |
 | `backend/app/routers/` | **neu in M2**: `games.py`, `answers.py`, `results.py` — ohne `/api`-Präfix in `main.py` einbinden |

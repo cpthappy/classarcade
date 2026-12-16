@@ -76,6 +76,49 @@ class PublicBlank(_BaseModel):
     options: list[str]
 
 
+class _PassageFields(_BaseModel):
+    """Gemeinsamer Stimulus: Lesetext, Quelle oder Fallbeispiel."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    text: str = Field(min_length=1, max_length=3000)
+    format: Literal["plain", "markdown"] = "markdown"
+    diagram_svg: str | None = Field(default=None, max_length=MAX_SVG_CHARS)
+    alt_text: str | None = Field(default=None, max_length=300)
+
+    @field_validator("diagram_svg")
+    @classmethod
+    def passage_diagram_is_safe_svg(cls, value: str | None) -> str | None:
+        if not value:
+            return None
+        try:
+            return sanitize_svg(value)
+        except ValueError as exc:
+            raise ValueError(f"diagram_svg ist ungültig: {exc}") from exc
+
+    @model_validator(mode="after")
+    def passage_diagram_has_alt_text(self) -> _PassageFields:
+        if self.diagram_svg and not self.alt_text:
+            raise ValueError("diagram_svg braucht einen alt_text")
+        return self
+
+
+class Passage(_PassageFields):
+    """Passage in der Lehrkraft-/DB-Sicht."""
+
+    id: str = Field(pattern=r"^p[1-9]\d*$", max_length=10)
+
+
+class PublicPassage(_BaseModel):
+    """Passage in der Spieler-Sicht — enthält keine Lösungen."""
+
+    id: str = Field(pattern=r"^p[1-9]\d*$", max_length=10)
+    title: str | None = None
+    text: str
+    format: Literal["plain", "markdown"] = "markdown"
+    diagram_svg: str | None = None
+    alt_text: str | None = None
+
+
 class _QuestionFields(_BaseModel):
     """Felder, die eine Frage unabhängig von ihrer Position beschreiben."""
 
@@ -108,6 +151,12 @@ class _QuestionFields(_BaseModel):
         min_length=1,
         max_length=4,
         description="cloze: eine Lücke pro Platzhalter",
+    )
+    passage_id: str | None = Field(
+        default=None,
+        pattern=r"^p[1-9]\d*$",
+        max_length=10,
+        description="Optionaler Verweis auf eine gemeinsame Passage am Spiel",
     )
     explanation: str = Field(
         min_length=1,
@@ -334,6 +383,17 @@ class GeneratedQuestion(_AnswerFields):
     """
 
 
+class GeneratedPassage(_PassageFields):
+    """Passage, wie das Modell sie für den ersten Stimulus-Aufruf liefert."""
+
+
+class GeneratedStimulus(_BaseModel):
+    """Antwort des ersten Aufrufs bei ``stimulus=true``: Passage plus Frage 1."""
+
+    passage: GeneratedPassage
+    question: GeneratedQuestion
+
+
 class QuizQuestion(_AnswerFields):
     """Eine Frage im Quiz-Rennen."""
 
@@ -395,6 +455,7 @@ class QuizQuestion(_AnswerFields):
             scrambled=scrambled,
             text=text,
             blanks=blanks,
+            passage_id=self.passage_id,
             time_limit_seconds=self.time_limit_seconds,
             skill=self.skill,
             format=self.format,
@@ -413,6 +474,7 @@ class PublicQuestion(_BaseModel):
     scrambled: str | None = None
     text: str | None = None
     blanks: list[PublicBlank] | None = None
+    passage_id: str | None = None
     time_limit_seconds: int
     skill: Skill = "understand"
     format: Literal["plain", "markdown"] = "markdown"
@@ -430,6 +492,7 @@ class QuizRaceGame(_BaseModel):
     content_language: LanguageCode = Field(description="Sprache des Spiels")
     ui_language: LanguageCode = Field(description="Sprache der Oberfläche")
     grade_level: str = Field(min_length=1, max_length=50, examples=["Klasse 7"])
+    passages: list[Passage] = Field(default_factory=list, max_length=3)
     questions: list[QuizQuestion] = Field(min_length=1, max_length=10)
 
     @model_validator(mode="after")
@@ -439,6 +502,16 @@ class QuizRaceGame(_BaseModel):
             raise ValueError("ordinal muss innerhalb eines Spiels eindeutig sein")
         if sorted(ordinals) != list(range(1, len(ordinals) + 1)):
             raise ValueError("ordinal muss lückenlos bei 1 beginnen")
+        passage_ids = [passage.id for passage in self.passages]
+        if len(set(passage_ids)) != len(passage_ids):
+            raise ValueError("passage id muss innerhalb eines Spiels eindeutig sein")
+        known = set(passage_ids)
+        for question in self.questions:
+            if question.passage_id is not None and question.passage_id not in known:
+                raise ValueError(
+                    f"Frage {question.ordinal} verweist auf unbekannte Passage "
+                    f"{question.passage_id}"
+                )
         return self
 
     def question(self, ordinal: int) -> QuizQuestion:
@@ -456,6 +529,17 @@ class QuizRaceGame(_BaseModel):
             content_language=self.content_language,
             ui_language=self.ui_language,
             grade_level=self.grade_level,
+            passages=[
+                PublicPassage(
+                    id=passage.id,
+                    title=passage.title,
+                    text=passage.text,
+                    format=passage.format,
+                    diagram_svg=passage.diagram_svg,
+                    alt_text=passage.alt_text,
+                )
+                for passage in self.passages
+            ],
             questions=[question.to_public(self.game_id) for question in self.questions],
         )
 
@@ -470,6 +554,7 @@ class PublicQuizRaceGame(_BaseModel):
     content_language: LanguageCode
     ui_language: LanguageCode
     grade_level: str
+    passages: list[PublicPassage] = Field(default_factory=list)
     questions: list[PublicQuestion]
 
 
