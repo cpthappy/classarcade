@@ -6,7 +6,15 @@ from datetime import UTC, datetime
 
 from app.models import Game, GameQuestion
 from schemas.api import FullGameView, GameView, PlaySnapshot
-from schemas.game import Passage, PublicPassage, PublicQuizRaceGame, QuizQuestion
+from schemas.game import (
+    MatchPair,
+    MatchPairsGame,
+    Passage,
+    PublicMatchPairsGame,
+    PublicPassage,
+    PublicQuizRaceGame,
+    QuizQuestion,
+)
 
 
 def utc(value: datetime) -> datetime:
@@ -24,7 +32,32 @@ def game_passages(game: Game) -> list[Passage]:
     return [Passage.model_validate(item) for item in (game.passages or [])]
 
 
-def public_game(game: Game, questions: list[QuizQuestion]) -> PublicQuizRaceGame | None:
+def match_pairs_of(game: Game) -> list[MatchPair]:
+    return [MatchPair.model_validate(item) for item in (game.pairs or [])]
+
+
+def match_pairs_game(game: Game) -> MatchPairsGame:
+    return MatchPairsGame(
+        schema_version=1,
+        game_id=game.id,
+        type="match_pairs",
+        title=game.title,
+        content_language=game.content_language,
+        ui_language=game.ui_language,
+        grade_level=game.grade_level,
+        pairs=match_pairs_of(game),
+        extra_right=list(game.extra_right or []),
+        time_limit_seconds=game.time_limit_seconds or 120,
+    )
+
+
+def public_game(
+    game: Game, questions: list[QuizQuestion]
+) -> PublicQuizRaceGame | PublicMatchPairsGame | None:
+    if game.type == "match_pairs":
+        if not game.pairs:
+            return None
+        return match_pairs_game(game).to_public()
     if not questions:
         return None
     passages = game_passages(game)
@@ -67,15 +100,27 @@ def snapshot(game: Game, questions: list[QuizQuestion]) -> dict:
 def full_view(game: Game, questions: list[QuizQuestion]) -> dict:
     present = {question.ordinal for question in questions}
     missing = [ordinal for ordinal in range(1, game.question_count + 1) if ordinal not in present]
-    view = FullGameView(
-        status=game.status,
-        expected_question_count=game.question_count,
-        stimulus=bool(game.stimulus) or bool(game.passages),
-        time_limit_seconds=game.time_limit_seconds or 20,
-        missing_ordinals=missing,
-        created_at=utc(game.created_at),
-        expires_at=utc(game.expires_at),
-        game=(
+    if game.type == "match_pairs":
+        missing = []
+        has_content = bool(game.pairs)
+        game_view = (
+            GameView(
+                schema_version=1,
+                game_id=game.id,
+                type=game.type,
+                title=game.title,
+                content_language=game.content_language,
+                ui_language=game.ui_language,
+                grade_level=game.grade_level,
+                pairs=match_pairs_of(game),
+                extra_right=list(game.extra_right or []),
+                time_limit_seconds=game.time_limit_seconds or 120,
+            )
+            if has_content
+            else None
+        )
+    else:
+        game_view = (
             GameView(
                 schema_version=1,
                 game_id=game.id,
@@ -89,6 +134,15 @@ def full_view(game: Game, questions: list[QuizQuestion]) -> dict:
             )
             if questions
             else None
-        ),
+        )
+    view = FullGameView(
+        status=game.status,
+        expected_question_count=game.question_count,
+        stimulus=bool(game.stimulus) or bool(game.passages),
+        time_limit_seconds=game.time_limit_seconds or 20,
+        missing_ordinals=missing,
+        created_at=utc(game.created_at),
+        expires_at=utc(game.expires_at),
+        game=game_view,
     )
     return view.model_dump(mode="json")

@@ -98,6 +98,7 @@ Spiels geliefert, wenn das Spiel bekannt ist, sonst Deutsch.
 | 401 | `invalid_token` | `result_token` fehlt oder passt nicht |
 | 404 | `game_not_found` | unbekannte `game_id` oder unbekannter Token — **nie** unterscheiden |
 | 404 | `question_not_found` | `ordinal` außerhalb von `1..expected_question_count` |
+| 404 | `pair_not_found` | `item_ref` verweist auf kein Paar (nur `match_pairs`) |
 | 409 | `answer_already_submitted` | für dieses Item liegt bereits eine **andere** Antwort vor |
 | 409 | `game_not_ready` | Aktion setzt `status=ready` voraus (z. B. Auswertung) |
 | 410 | `game_expired` | `expires_at` überschritten |
@@ -165,6 +166,7 @@ kommt über `/events` oder den Snapshot.
 
 ```json
 {
+  "type": "quiz_race",
   "topic": "Photosynthese",
   "grade_level": "Klasse 7",
   "question_count": 5,
@@ -181,6 +183,7 @@ kommt über `/events` oder den Snapshot.
 
 | Feld | Pflicht | Regel |
 |---|---|---|
+| `type` | nein | `quiz_race` (Default) oder `match_pairs` (Zuordnungsspiel) |
 | `topic` | ja | 3–200 Zeichen |
 | `grade_level` | ja | 1–50 Zeichen, freier Text („Klasse 7", „Jgst. 9") |
 | `question_count` | ja | 1–10, MVP-Default im Frontend: 5 |
@@ -203,6 +206,7 @@ Zeichen. Ein eigener Titel der Lehrkraft wäre eine Vertragsänderung an dieser 
 ```json
 {
   "game_id": "3f2a9c1e-7b4d-4e2f-9a10-5c8d6e7f8a90",
+  "type": "quiz_race",
   "status": "generating",
   "result_token": "rq8V2mZ1tK4pX9sL0aB7nC3dE5fG6hJ2kM4nP6qR8s",
   "expected_question_count": 5,
@@ -231,7 +235,7 @@ Spiel aus einer Datei, `multipart/form-data`:
 | Feld | Pflicht | Regel |
 |---|---|---|
 | `file` | ja | PDF, DOCX, TXT oder MD, maximal 5 MB |
-| `topic`, `grade_level`, `question_count`, `content_language`, `ui_language` | ja | wie §4.1 (inkl. optional `difficulty`, `compact`, `stimulus`, `time_limit_seconds`, `question_types`) |
+| `type`, `topic`, `grade_level`, `question_count`, `content_language`, `ui_language` | ja | wie §4.1 (inkl. optional `type`, `difficulty`, `compact`, `stimulus`, `time_limit_seconds`, `question_types`) |
 
 Antwort wie §4.1 (201 + `result_token`). Fehler: 413 `source_too_large`,
 422 `source_unreadable`.
@@ -315,6 +319,11 @@ SSE-Event kommt — ein Format, zwei Transportwege.
   Spieler-Sicht mit; Fragen verweisen über `passage_id` darauf. Passagen enthalten
   keine Lösungen. Ohne `stimulus` ist `passages` leer. Stammt die Passage aus einer
   Quelle, werden die ersten 1500 Zeichen des extrahierten Materials übernommen.
+- **Zuordnungsspiel (`type: "match_pairs"`):** Die Spieler-Sicht hat statt
+  `questions` die Listen `left` (`{id: "p1", text}`) und `right`
+  (`{id: "r1", text}`), `time_limit_seconds`. Die rechte Seite ist deterministisch
+  gemischt und enthält optionale Ablenker; die öffentlichen `r`-IDs verraten die
+  Paarung nicht. `question_count` ist bei diesem Typ die Anzahl der Paare (3–6).
 - **Kompetenzstufe:** `skill` ist `recall`, `understand`, `apply` oder `analyze`
   (Default `understand`); der Prompt wählt sie passend zur Schwierigkeitsstufe.
   `explanation` erklärt in 2–3 Sätzen zusätzlich, warum die naheliegendste falsche
@@ -467,14 +476,18 @@ schickt nie eine Bewertung.
 |---|---|
 | `player_id` | UUIDv4, **vom Client erzeugt** und in `localStorage` gehalten. Trennt zwei „Anna" in derselben Klasse. Kein Account, kein Login. |
 | `player_name` | 1–40 Zeichen, Anzeigename. Änderbar; Ergebnisse gruppieren über `player_id`, nicht über den Namen. |
-| `item_ref` | `q<ordinal>` bei `quiz_race`. Typagnostisch wie die Antwort-Tabelle. |
-| `given` | typabhängig: `single_choice` `{"index": <int>}`, `multi_select` `{"indices": [<int>, …]}` (≥ 2, eindeutig), `ordering` `{"order": [<int>, …]}` (Permutation der öffentlichen Optionen), `anagram` `{"text": "<wort>"}` (Groß-/Kleinschreibung egal), `true_false` `{"value": true|false}`, `cloze` `{"blanks": [<int>, …]}` (eine Auswahl pro Lücke) |
+| `item_ref` | `q<ordinal>` bei `quiz_race`, `p<ordinal>` beim Zuordnungsspiel `match_pairs` (Paar-ID). Typagnostisch wie die Antwort-Tabelle. |
+| `given` | typabhängig: `single_choice` `{"index": <int>}`, `multi_select` `{"indices": [<int>, …]}` (≥ 2, eindeutig), `ordering` `{"order": [<int>, …]}` (Permutation der öffentlichen Optionen), `anagram` `{"text": "<wort>"}` (Groß-/Kleinschreibung egal), `true_false` `{"value": true|false}`, `cloze` `{"blanks": [<int>, …]}` (eine Auswahl pro Lücke), `match_pairs` `{"right_id": "r<nummer>"}` (öffentliche ID der rechten Seite) |
 
 **Bewertung:** `single_choice` exakt ein Index; `multi_select` nur, wenn die Menge
 genau der Lösung entspricht (keine Teilpunkte in v1). `ordering` nur bei exakt
 richtiger Reihenfolge; `anagram` bei korrektem Wort (normalisiert); `true_false`
 bei richtiger Aussage; `cloze` nur, wenn **alle** Lücken richtig sind (1 Punkt,
-keine Teilpunkte in v1). Reihenfolge der Indizes bei `multi_select` ist egal.
+keine Teilpunkte in v1); `match_pairs` ein Punkt pro korrekt zugeordnetem Paar.
+Beim Zuordnungsspiel darf eine falsche Zuordnung mit einer anderen `right_id`
+wiederholt werden; die Antwort wird überschrieben, `attempts` zählt mit, eine
+bereits richtige Zuordnung bleibt gesperrt (409). Reihenfolge der Indizes bei
+`multi_select` ist egal.
 
 **Response 200**
 
@@ -488,6 +501,7 @@ keine Teilpunkte in v1). Reihenfolge der Indizes bei `multi_select` ist egal.
   "correct_value": null,
   "correct_blanks": null,
   "blank_results": null,
+  "correct_right_id": null,
   "explanation": "Das Blatt enthält Chloroplasten und liegt flach im Licht.",
   "points": 1,
   "total_score": 3
@@ -614,6 +628,11 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
 - `questions[].passage_id` verweist auf eine Passage aus `passages`; `passages`
   fasst Treffer je Passage zusammen (`id`, `title`, `questions`, `answered`,
   `correct`, `correct_rate`). Ohne Stimulus ist `passages` leer.
+- Bei `match_pairs` ist `questions` leer und `pairs` enthält je Paar `id`, `left`,
+  `right`, `rights` (öffentliche rechte Texte in gemischter Reihenfolge),
+  `answered`, `correct`, `correct_rate`, `attempts` (Summe der Versuche) und
+  `given_counts` (Verteilung über `rights`). `players[].answers[]` hat dort
+  `pair_id`, `given_right_id` und `attempts`.
 - Bei `players[].answers[]` steht je Typ `given_index`, `given_indices`,
   `given_order` (Original-Indizes der Optionen), `given_text`, `given_value` oder
   `given_blanks`.
@@ -698,7 +717,8 @@ Beendet ein Spiel für die Klasse (z. B. nach der Stunde).
 | Ort | Änderung |
 |---|---|
 | `answers` | zusätzliche Spalte `player_id uuid not null`, Unique-Index `(game_id, player_id, item_ref)` |
-| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47), `difficulty` (#52), `closed_at` (#54), `compact` (Kurzmodus), `time_limit_seconds` (#55), `stimulus`/`passages` (#63); Migrationen `0002`–`0009` |
+| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47), `difficulty` (#52), `closed_at` (#54), `compact` (Kurzmodus), `time_limit_seconds` (#55), `stimulus`/`passages` (#63), `pairs`/`extra_right` (#82); Migrationen `0002`–`0010` |
+| `answers` | zusätzlich `attempts int not null default 1` (#82) |
 | `games_questions` | unverändert |
 | `backend/schemas/api.py` | **neu in M2**: Request/Response-Modelle für alle Endpunkte oben |
 | `backend/app/routers/` | **neu in M2**: `games.py`, `answers.py`, `results.py` — ohne `/api`-Präfix in `main.py` einbinden |

@@ -34,7 +34,7 @@ LanguageCode = Annotated[
     Field(pattern=LANGUAGE_PATTERN, examples=["de", "en", "fr-CA"]),
 ]
 
-GameType = Literal["quiz_race"]
+GameType = Literal["quiz_race", "match_pairs"]
 QuestionType = Literal[
     "single_choice", "multi_select", "ordering", "anagram", "true_false", "cloze"
 ]
@@ -117,6 +117,71 @@ class PublicPassage(_BaseModel):
     format: Literal["plain", "markdown"] = "markdown"
     diagram_svg: str | None = None
     alt_text: str | None = None
+
+
+class MatchPair(_BaseModel):
+    """Ein Begriff-Definition-Paar im Zuordnungsspiel."""
+
+    id: str = Field(pattern=r"^p[1-9]\d*$", max_length=10)
+    left: str = Field(min_length=1, max_length=120)
+    right: str = Field(min_length=1, max_length=200)
+
+
+class GeneratedMatchPairs(_BaseModel):
+    """Was das Modell für ein Zuordnungsspiel liefert."""
+
+    pairs: list[MatchPair] = Field(min_length=3, max_length=6)
+    extra_right: list[str] = Field(default_factory=list, max_length=2)
+
+    @model_validator(mode="after")
+    def pairs_are_valid(self) -> GeneratedMatchPairs:
+        ids = [pair.id for pair in self.pairs]
+        if ids != [f"p{index}" for index in range(1, len(self.pairs) + 1)]:
+            raise ValueError("pair ids müssen p1..pN in Reihenfolge sein")
+        lefts = [pair.left.casefold() for pair in self.pairs]
+        rights = [pair.right.casefold() for pair in self.pairs]
+        if len(set(lefts)) != len(lefts):
+            raise ValueError("linke Begriffe müssen eindeutig sein")
+        if len(set(rights)) != len(rights):
+            raise ValueError("rechte Begriffe müssen eindeutig sein")
+        extras = [value.strip() for value in self.extra_right]
+        if any(not value for value in extras):
+            raise ValueError("extra_right darf nicht leer sein")
+        if any(value.casefold() in set(rights) | set(lefts) for value in extras):
+            raise ValueError("extra_right darf keine Paar-Antwort wiederholen")
+        if len({value.casefold() for value in extras}) != len(extras):
+            raise ValueError("extra_right müssen eindeutig sein")
+        self.extra_right = extras
+        return self
+
+
+class PublicMatchRight(_BaseModel):
+    id: str = Field(pattern=r"^r[1-9]\d*$", max_length=10)
+    text: str
+
+
+class PublicMatchLeft(_BaseModel):
+    id: str = Field(pattern=r"^p[1-9]\d*$", max_length=10)
+    text: str
+
+
+def match_pairs_public_rights(
+    game_id: UUID, pairs: list[MatchPair], extra_right: list[str]
+) -> list[tuple[str, str, int | None]]:
+    """Deterministisch gemischte rechte Seite als (public_id, text, pair_index)."""
+    items: list[tuple[str, int | None]] = [
+        (pair.right, index) for index, pair in enumerate(pairs)
+    ] + [(text, None) for text in extra_right]
+    rng = random.Random(f"match:{game_id}")
+    original = list(range(len(items)))
+    order = list(original)
+    if len(order) > 1:
+        while order == original:
+            rng.shuffle(order)
+    return [
+        (f"r{public_pos + 1}", items[item_index][0], items[item_index][1])
+        for public_pos, item_index in enumerate(order)
+    ]
 
 
 class _QuestionFields(_BaseModel):
@@ -487,7 +552,7 @@ class QuizRaceGame(_BaseModel):
 
     schema_version: Literal[1] = SCHEMA_VERSION
     game_id: UUID
-    type: GameType = "quiz_race"
+    type: Literal["quiz_race"] = "quiz_race"
     title: str = Field(min_length=1, max_length=200)
     content_language: LanguageCode = Field(description="Sprache des Spiels")
     ui_language: LanguageCode = Field(description="Sprache der Oberfläche")
@@ -549,7 +614,7 @@ class PublicQuizRaceGame(_BaseModel):
 
     schema_version: Literal[1] = SCHEMA_VERSION
     game_id: UUID
-    type: GameType = "quiz_race"
+    type: Literal["quiz_race"] = "quiz_race"
     title: str
     content_language: LanguageCode
     ui_language: LanguageCode
@@ -558,6 +623,62 @@ class PublicQuizRaceGame(_BaseModel):
     questions: list[PublicQuestion]
 
 
+class MatchPairsGame(_BaseModel):
+    """Vollständiges Spiel-JSON v1 für das Zuordnungsspiel."""
+
+    schema_version: Literal[1] = SCHEMA_VERSION
+    game_id: UUID
+    type: Literal["match_pairs"] = "match_pairs"
+    title: str = Field(min_length=1, max_length=200)
+    content_language: LanguageCode = Field(description="Sprache des Spiels")
+    ui_language: LanguageCode = Field(description="Sprache der Oberfläche")
+    grade_level: str = Field(min_length=1, max_length=50, examples=["Klasse 7"])
+    pairs: list[MatchPair] = Field(min_length=3, max_length=6)
+    extra_right: list[str] = Field(default_factory=list, max_length=2)
+    time_limit_seconds: int = Field(default=120, ge=5, le=120)
+
+    @model_validator(mode="after")
+    def pairs_are_valid(self) -> MatchPairsGame:
+        validated = GeneratedMatchPairs(pairs=self.pairs, extra_right=self.extra_right)
+        self.extra_right = validated.extra_right
+        return self
+
+    def to_public(self) -> PublicMatchPairsGame:
+        rights = match_pairs_public_rights(self.game_id, self.pairs, self.extra_right)
+        return PublicMatchPairsGame(
+            schema_version=self.schema_version,
+            game_id=self.game_id,
+            type=self.type,
+            title=self.title,
+            content_language=self.content_language,
+            ui_language=self.ui_language,
+            grade_level=self.grade_level,
+            left=[
+                PublicMatchLeft(id=pair.id, text=pair.left) for pair in self.pairs
+            ],
+            right=[
+                PublicMatchRight(id=public_id, text=text)
+                for public_id, text, _ in rights
+            ],
+            time_limit_seconds=self.time_limit_seconds,
+        )
+
+
+class PublicMatchPairsGame(_BaseModel):
+    """Spieler-Sicht des Zuordnungsspiels: gemischte rechte Seite, keine Lösung."""
+
+    schema_version: Literal[1] = SCHEMA_VERSION
+    game_id: UUID
+    type: Literal["match_pairs"] = "match_pairs"
+    title: str
+    content_language: LanguageCode
+    ui_language: LanguageCode
+    grade_level: str
+    left: list[PublicMatchLeft]
+    right: list[PublicMatchRight]
+    time_limit_seconds: int
+
+
 # Erweiterungspunkt: neue Spieltypen kommen als weitere Modelle mit eigenem
 # ``type``-Literal in diese Union. Der Renderer verzweigt über ``type``.
-Game = Annotated[QuizRaceGame, Field(discriminator="type")]
+Game = Annotated[QuizRaceGame | MatchPairsGame, Field(discriminator="type")]

@@ -88,6 +88,7 @@ async def create_game_from_upload(
     response: Response,
     request: Request,
     file: UploadFile = File(...),
+    type: str = Form("quiz_race"),
     topic: str = Form(..., min_length=3, max_length=200),
     grade_level: str = Form(..., min_length=1, max_length=50),
     question_count: int = Form(5, ge=1, le=10),
@@ -106,6 +107,7 @@ async def create_game_from_upload(
 ) -> GameCreated:
     try:
         payload = GameCreate(
+            type=type,
             topic=topic,
             grade_level=grade_level,
             question_count=question_count,
@@ -191,7 +193,7 @@ async def _create_game_record(
         id=uuid4(),
         result_token=secrets.token_urlsafe(32),
         status="generating",
-        type="quiz_race",
+        type=payload.type,
         title=payload.topic,
         topic=payload.topic,
         grade_level=payload.grade_level,
@@ -203,7 +205,9 @@ async def _create_game_record(
         stimulus=payload.stimulus,
         passages=passages or None,
         time_limit_seconds=payload.time_limit_seconds,
-        question_types=list(payload.question_types),
+        question_types=(
+            list(payload.question_types) if payload.type == "quiz_race" else None
+        ),
         source_text=source.text if source else None,
         source_kind=source.kind if source else None,
         created_at=now,
@@ -216,6 +220,7 @@ async def _create_game_record(
     response.headers["Location"] = f"/api/games/{game.id}/play"
     return GameCreated(
         game_id=game.id,
+        type=game.type,
         status="generating",
         result_token=game.result_token,
         expected_question_count=game.question_count,
