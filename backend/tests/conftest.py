@@ -52,9 +52,35 @@ def multi_question_payload(ordinal: int) -> dict[str, Any]:
     }
 
 
+def ordering_question_payload(ordinal: int) -> dict[str, Any]:
+    return {
+        "ordinal": ordinal,
+        "type": "ordering",
+        "prompt": f"Frage {ordinal}: Bringe die Schritte in die richtige Reihenfolge.",
+        "options": ["Licht", "Wasser", "Glucose"],
+        "explanation": f"Erklärung zu Frage {ordinal} (Reihenfolge).",
+        "time_limit_seconds": 20,
+    }
+
+
+def anagram_question_payload(ordinal: int) -> dict[str, Any]:
+    return {
+        "ordinal": ordinal,
+        "type": "anagram",
+        "prompt": f"Frage {ordinal}: Welches Wort wird hier gesucht?",
+        "solution": "Photosynthese",
+        "explanation": f"Erklärung zu Frage {ordinal} (Anagramm).",
+        "time_limit_seconds": 20,
+    }
+
+
 def payload_for(ordinal: int, question_type: str) -> dict[str, Any]:
     if question_type == "multi_select":
         return multi_question_payload(ordinal)
+    if question_type == "ordering":
+        return ordering_question_payload(ordinal)
+    if question_type == "anagram":
+        return anagram_question_payload(ordinal)
     return question_payload(ordinal)
 
 

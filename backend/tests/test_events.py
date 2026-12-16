@@ -50,4 +50,4 @@ def test_fingerprint_erkennt_neue_frage_unter_derselben_ordinalzahl() -> None:
     old = QuizQuestion.model_validate(question_payload(1))
     new = QuizQuestion.model_validate({**question_payload(1), "prompt": "Neu?"})
 
-    assert _fingerprint(old) != _fingerprint(new)
+    assert _fingerprint(old, uuid4()) != _fingerprint(new, uuid4())

@@ -6,10 +6,12 @@
       "properties": {
         "type": {
           "default": "single_choice",
-          "description": "single_choice: genau eine Antwort; multi_select: mehrere",
+          "description": "single_choice: genau eine Antwort; multi_select: mehrere; ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort",
           "enum": [
             "single_choice",
-            "multi_select"
+            "multi_select",
+            "ordering",
+            "anagram"
           ],
           "title": "Type",
           "type": "string"
@@ -21,14 +23,22 @@
           "type": "string"
         },
         "options": {
-          "description": "Antwortmöglichkeiten; Anzahl legt der Renderer dynamisch aus",
-          "items": {
-            "type": "string"
-          },
-          "maxItems": 6,
-          "minItems": 2,
-          "title": "Options",
-          "type": "array"
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 6,
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Antwortmöglichkeiten (single/multi) bzw. Elemente in richtiger Reihenfolge (ordering); bei anagram nicht gesetzt",
+          "title": "Options"
         },
         "explanation": {
           "description": "2 bis 3 Sätze: warum die richtige Antwort stimmt und warum die naheliegendste falsche nicht; erscheint erst nach der Antwort",
@@ -124,6 +134,21 @@
           "description": "multi_select: mindestens zwei Indizes in options",
           "title": "Correct Indices"
         },
+        "solution": {
+          "anyOf": [
+            {
+              "maxLength": 30,
+              "minLength": 2,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "anagram: Lösungswort (nur Buchstaben, 2–30 Zeichen)",
+          "title": "Solution"
+        },
         "ordinal": {
           "description": "Position im Spiel, beginnend bei 1",
           "minimum": 1,
@@ -133,7 +158,6 @@
       },
       "required": [
         "prompt",
-        "options",
         "explanation",
         "ordinal"
       ],

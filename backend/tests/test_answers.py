@@ -28,6 +28,8 @@ def test_richtige_antwort_liefert_feedback(test_app) -> None:
         "correct": True,
         "correct_index": 2,
         "correct_indices": None,
+        "correct_order": None,
+        "solution": None,
         "explanation": "Erklärung zu Frage 1.",
         "points": 1,
         "total_score": 1,

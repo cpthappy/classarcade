@@ -400,3 +400,16 @@ def test_upload_unbekannter_kurzmodus_422(test_app) -> None:
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_ordering_und_anagram_ueber_die_api(test_app) -> None:
+    response = _create(
+        test_app.client,
+        question_count=2,
+        question_types=["ordering", "anagram"],
+    )
+
+    assert response.status_code == 201
+    snapshot = test_app.wait_status(response.json()["game_id"])
+    types = [question["type"] for question in snapshot["game"]["questions"]]
+    assert types == ["ordering", "anagram"]

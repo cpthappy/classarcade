@@ -96,7 +96,7 @@ def validate_compact(question: QuizQuestion) -> None:
     """Kurzmodus: erzwingt die Längengrenzen; Verstoß löst den Retry aus."""
     if len(question.prompt) > COMPACT_MAX_PROMPT:
         raise ValueError(f"Kurzmodus: prompt länger als {COMPACT_MAX_PROMPT} Zeichen")
-    for option in question.options:
+    for option in question.options or []:
         if len(option) > COMPACT_MAX_OPTION:
             raise ValueError(f"Kurzmodus: Option länger als {COMPACT_MAX_OPTION} Zeichen")
     if len(question.explanation) > COMPACT_MAX_EXPLANATION:
@@ -118,7 +118,6 @@ def build_prompt(
         f"Sprache der Frage: {context.content_language}",
         f"Erzeuge Frage {ordinal} von {context.question_count}.",
         f"Schwierigkeit: {DIFFICULTY_HINTS.get(context.difficulty, DIFFICULTY_HINTS['medium'])}",
-        "Die Optionen müssen eindeutig sein und sich klar unterscheiden.",
         "Format: Markdown. Formeln in $...$ (inline) oder $$...$$ (Block).",
         "Kognitive Stufe (skill): Wähle passend zur Schwierigkeit — easy: recall oder "
         "understand; medium: understand oder apply; hard: apply oder analyze. "
@@ -128,27 +127,54 @@ def build_prompt(
         "(reines SVG ohne Skripte und ohne externe Bilder) und einen alt_text. "
         "Sonst diagram_svg weglassen.",
     ]
+    question_type = question_type_for(context, ordinal)
+    has_options = question_type in {"single_choice", "multi_select", "ordering"}
+    if has_options:
+        lines.append("Die Optionen müssen eindeutig sein und sich klar unterscheiden.")
     if context.compact:
-        lines.append(
-            f"Erklärung: ein Satz mit höchstens {COMPACT_MAX_EXPLANATION} Zeichen, "
-            "warum die richtige Antwort stimmt."
-        )
+        if question_type in {"ordering", "anagram"}:
+            lines.append(
+                f"Erklärung: ein Satz mit höchstens {COMPACT_MAX_EXPLANATION} Zeichen, "
+                "warum die Lösung stimmt."
+            )
+        else:
+            lines.append(
+                f"Erklärung: ein Satz mit höchstens {COMPACT_MAX_EXPLANATION} Zeichen, "
+                "warum die richtige Antwort stimmt."
+            )
         lines.append(
             f"Kurzmodus: prompt höchstens {COMPACT_MAX_PROMPT} Zeichen, jede Option "
             f"höchstens {COMPACT_MAX_OPTION} Zeichen (max. drei Wörter), "
             "time_limit_seconds 10–15. Wenn ein Diagramm hilft, nutze es statt "
             "langer Beschreibung."
         )
+    elif question_type in {"ordering", "anagram"}:
+        lines.append(
+            "Erklärung: 2–3 Sätze. Erkläre, warum die Lösung stimmt und welche Regel "
+            "oder Merkhilfe dahintersteht. Keine Fangfragen."
+        )
     else:
         lines.append(
             "Erklärung: 2–3 Sätze. Erkläre, warum die richtige Antwort stimmt und warum "
             "die naheliegendste falsche Antwort nicht stimmt. Keine Fangfragen."
         )
-    if question_type_for(context, ordinal) == "multi_select":
+    if question_type == "multi_select":
         lines.append(
             "Fragetyp: multi_select. Vier Antwortmöglichkeiten, mindestens zwei sind "
             "richtig, eine kurze Begründung. Setze correct_indices als Liste, "
             "kein correct_index."
+        )
+    elif question_type == "ordering":
+        lines.append(
+            "Fragetyp: ordering. Die options sind 3–6 kurze Elemente in der "
+            "RICHTIGEN Reihenfolge (z. B. Zeitleiste, Rechenweg, Satzbau); der "
+            "Prompt fordert zum Sortieren auf. Kein correct_index, kein solution."
+        )
+    elif question_type == "anagram":
+        lines.append(
+            "Fragetyp: anagram. solution ist EIN Wort (nur Buchstaben, 2–30 Zeichen, "
+            "ohne Leerzeichen); der Prompt gibt einen Hinweis auf das Wort. "
+            "Keine options, kein correct_index."
         )
     else:
         lines.append(
@@ -392,7 +418,7 @@ class GenerationService:
                     game_id,
                     {
                         "type": "question",
-                        "question": question.to_public().model_dump(mode="json"),
+                        "question": question.to_public(game_id).model_dump(mode="json"),
                     },
                 )
         except GenerationError as exc:
