@@ -220,9 +220,11 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
 - **Fragetypen:** `questions[].type` ist `single_choice` (Default, `correct_index`),
   `multi_select` (`correct_indices`, mindestens zwei), `ordering` (Elemente sortieren,
   `options` in richtiger Reihenfolge, öffentlich gemischt), `anagram` (Lösungswort,
-  öffentlich `scrambled`), `true_false` (`correct_value`) oder `cloze` (`text` mit
-  `{{1}}`…-Platzhaltern, `blanks` mit Optionen/Lösung je Lücke). Die Typen werden
-  reihum auf die Fragen verteilt (`question_types` am Spiel).
+  öffentlich `scrambled`), `true_false` (`correct_value`), `cloze` (`text` mit
+  `{{1}}`…-Platzhaltern, `blanks` mit Optionen/Lösung je Lücke), `short_answer`
+  (`accepted_answers`, Vergleich ohne Groß und Kleinschreibung) oder `numeric`
+  (`correct_value` und `tolerance`). Die Typen werden reihum auf die Fragen verteilt
+  (`question_types` am Spiel).
 
 ---
 

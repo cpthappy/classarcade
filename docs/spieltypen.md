@@ -16,6 +16,8 @@
 | **Quiz-Rennen** (`quiz_race`) | **implementiert** (Schema v1) | — | — | hoch |
 | **Zuordnungsspiel** (`match_pairs`) | im Brainstorming vorgesehen, zweiter Typ | klein | **groß** (Drag & Drop, Touch) | hoch |
 | **Lückentext** (`cloze`) | **implementiert als Fragetyp** im Quiz-Rennen (#48); Renderer offen | — | klein | mittel |
+| **Kurzantwort** (`short_answer`) | **implementiert als Fragetyp** im Quiz-Rennen (#70); Renderer offen | — | klein | hoch (Vokabeln) |
+| **Zahl** (`numeric`) | **implementiert als Fragetyp** im Quiz-Rennen (#70); Renderer offen | — | klein | hoch (Rechnen) |
 | **Escape Room** | Stretch, bewusst nicht MVP | groß | groß | Teaser |
 
 Empfehlung am Ende: Quiz fertigstellen, dann `match_pairs` als zweiter Spieltyp;
@@ -113,6 +115,43 @@ Entwurf mit `id`/`explanation` je Lücke und `{{b1}}`-Platzhaltern wurde verworf
   als `match_pairs`, aber auch weniger „Wow" in der Demo.
 - Ehrlicher Hinweis: es ist eine Variation des Quiz, kein neues Spielgefühl.
   Wenn die Demo „mehr als Quiz" zeigen soll, trägt `match_pairs` das besser.
+
+### Kurzantwort (`short_answer`) und Zahl (`numeric`)
+
+Beide sind als Fragetypen im Quiz-Rennen umgesetzt (#70, Vertrag in `docs/api.md`
+§4.2/§4.6/§4.7); offen ist jeweils der Renderer im Frontend.
+
+```jsonc
+{
+  "type": "short_answer",
+  "prompt": "Welches Wort beschreibt die Lichtreaktion?",
+  "accepted_answers": ["Photosynthese", "Fotosynthese"],
+  "explanation": "Pflanzen wandeln mit Licht Energie um."
+}
+```
+
+```jsonc
+{
+  "type": "numeric",
+  "prompt": "Berechne 6 mal 7.",
+  "correct_value": 42,
+  "tolerance": 0.5,
+  "explanation": "6 mal 7 sind 42."
+}
+```
+
+- `short_answer` eignet sich für Vokabeln und kurze Begriffe: `accepted_answers`
+  enthält 1 bis 6 akzeptierte Schreibweisen (erste ist die Lösung), verglichen wird
+  ohne Groß und Kleinschreibung und mit zusammengefasstem Leerraum. Antwort
+  `given: {"text": "<antwort>"}`; Feedback liefert `accepted_answers`.
+- `numeric` eignet sich für Rechenergebnisse und Messwerte: `correct_value` ist die
+  Zahl, `tolerance` die erlaubte Abweichung (≥ 0, inklusive Grenze, dezimal exakt
+  verglichen). Antwort `given: {"value": <zahl>}`; Feedback liefert `correct_value`
+  und `tolerance`.
+- In der Spieler-Sicht sind beide `options = []`; `accepted_answers`,
+  `correct_value` und `tolerance` bleiben im Backend, bis geantwortet wurde.
+- Der Renderer braucht ein Texteingabefeld (Kurzantwort) bzw. ein Zahlenfeld
+  (Zahl), jeweils mit Senden und demselben Feedback wie die übrigen Typen.
 
 ---
 
