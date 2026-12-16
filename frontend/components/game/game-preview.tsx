@@ -97,6 +97,15 @@ export function GamePreview({ gameId }: GamePreviewProps) {
               : "Die Vorschau konnte nicht geladen werden."),
           terminal,
         });
+
+        // Bei einem terminalen Fehler ist die alte Vorschau ungültig. Sie wird
+        // verworfen, damit Polling und Stream keine weiteren Anfragen schicken.
+        if (terminal) {
+          setView(null);
+          setRegenerating([]);
+          setStreamError(null);
+          setStalled(false);
+        }
         return;
       }
 
