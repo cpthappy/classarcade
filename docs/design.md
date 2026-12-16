@@ -123,7 +123,7 @@ beide Ansichten.
 - **Chip:** Pille, `--surface`, 1 px `--line`. Gewählt: `--primary-soft`, Rahmen `--primary`, Text `--primary`.
 - **Klassenstufe:** Kacheln als Radiogruppe, neun in einer Reihe, auf dem Handy drei mal drei. Trefferfläche mindestens 44 px. Gewählt: Fläche `--primary`, Text `--primary-ink`.
 - **Symbol:** eigene Linienzeichnung, 20 px, `currentColor`. Kein Iconpaket.
-- **Materialien:** gestrichelte Fläche in `--surface-2`, Dateien auswählen, Liste der Namen, ehrlicher Hinweis auf den fehlenden Upload.
+- **Materialien:** gestrichelte Fläche in `--surface-2`, eine Datei auswählen (PDF, DOCX, TXT, MD, maximal 5 MB), gewählte Datei mit Name und Größe, dazu ein Linkfeld für Website oder YouTube. Eine gewählte Datei hat Vorrang vor dem Link.
 - **Teilen:** Linkfeld mit Kopierknopf, QR Platzhalter mit Beschriftung.
 - **Schritte:** nummerierte Abschnitte im Formular. Quiz: `1 · Thema`, `2 · Klassenstufe`, `3 · Anzahl Fragen`, `4 · Modus`. Probeklausuren: `1 · Thema`, `2 · Klassenstufe`, `3 · Materialien`.
 - **Anzahl Fragen:** Zähler mit 1 bis 10, Vorgabe aus dem Modus, Trefferfläche 44 px.
