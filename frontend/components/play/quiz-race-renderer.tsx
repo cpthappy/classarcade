@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { RichText } from "@/components/content/rich-text";
 import { Answer, type AnswerState } from "@/components/ui/answer";
 import { Button } from "@/components/ui/button";
 import { Feedback } from "@/components/ui/feedback";
@@ -79,7 +80,7 @@ export function QuizRaceRenderer({
   return (
     <section ref={quiz} className={styles.quiz} aria-labelledby="play-question">
       <h2 id="play-question" ref={heading} tabIndex={-1} className={styles.prompt}>
-        {question.prompt}
+        <RichText text={question.prompt} format={question.format} inline />
       </h2>
 
       <div className={styles.options} role="group" aria-label="Antwortmöglichkeiten">
@@ -105,7 +106,7 @@ export function QuizRaceRenderer({
               aria-pressed={selected === index}
               onClick={() => choose(index)}
             >
-              {option}
+              <RichText text={option} format={question.format} inline />
             </Answer>
           );
         })}
@@ -124,7 +125,7 @@ export function QuizRaceRenderer({
               tone={feedback.correct ? "good" : "bad"}
               title={feedback.correct ? "Richtig!" : "Leider falsch."}
             >
-              {feedback.explanation}
+              <RichText text={feedback.explanation} format={question.format} />
             </Feedback>
             <div className={styles.scoreRow}>
               <span>

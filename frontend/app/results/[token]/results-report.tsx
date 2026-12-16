@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { RichText } from "@/components/content/rich-text";
 import { PageHead } from "@/components/page-head";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -43,6 +44,7 @@ type ResultQuestion = {
   options: string[];
   correct_index: number;
   explanation: string;
+  format?: "markdown" | "plain";
   answered: number;
   correct: number;
   correct_rate: number | null;
@@ -483,11 +485,19 @@ export function ResultsReport({ token }: ResultsReportProps) {
                     </span>
                   </div>
 
-                  <h3 className={styles.prompt}>{question.prompt}</h3>
+                  <h3 className={styles.prompt}>
+                    <RichText text={question.prompt} format={question.format} inline />
+                  </h3>
 
                   <p className={styles.correct}>
                     <span className={styles.correctLabel}>Richtige Antwort</span>
-                    <span>{correctAnswerText(question)}</span>
+                    <span>
+                      <RichText
+                        text={correctAnswerText(question)}
+                        format={question.format}
+                        inline
+                      />
+                    </span>
                   </p>
 
                   {question.answered > 0 ? (
@@ -517,7 +527,11 @@ export function ResultsReport({ token }: ResultsReportProps) {
                                     <span className={styles.optionLetter}>
                                       {optionLetter(index)}
                                     </span>
-                                    {option}
+                                    <RichText
+                                      text={option}
+                                      format={question.format}
+                                      inline
+                                    />
                                     {isCorrect ? (
                                       <span className={styles.correctTag}>richtig</span>
                                     ) : null}
@@ -582,9 +596,10 @@ export function ResultsReport({ token }: ResultsReportProps) {
                   )}
 
                   {question.explanation ? (
-                    <p className={styles.explanation}>
-                      <b>Erklärung.</b> {question.explanation}
-                    </p>
+                    <div className={styles.explanation}>
+                      <b>Erklärung.</b>{" "}
+                      <RichText text={question.explanation} format={question.format} />
+                    </div>
                   ) : null}
                 </Card>
               );

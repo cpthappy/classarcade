@@ -3,11 +3,14 @@
 
 export type GameStatus = "generating" | "ready" | "partial" | "failed";
 
+export type ContentFormat = "markdown" | "plain";
+
 export type PublicQuestion = {
   ordinal: number;
   prompt: string;
   options: string[];
   time_limit_seconds: number;
+  format?: ContentFormat;
 };
 
 export type PublicGame = {
