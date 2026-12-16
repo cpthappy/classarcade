@@ -1,0 +1,111 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import { QuizRaceRenderer } from "@/components/play/quiz-race-renderer";
+import type { AnswerFeedback, PublicGame, PublicQuestion } from "@/lib/play-types";
+
+const GAME: PublicGame = {
+  schema_version: 1,
+  game_id: "123e4567-e89b-12d3-a456-426614174000",
+  type: "quiz_race",
+  title: "Photosynthese Quiz",
+  content_language: "de",
+  ui_language: "de",
+  grade_level: "Klasse 7",
+  questions: [],
+};
+
+const QUESTION: PublicQuestion = {
+  ordinal: 1,
+  prompt: "Welcher Teil der Pflanze fängt Licht ein?",
+  options: ["Wurzel", "Stängel", "Blatt", "Blüte"],
+  time_limit_seconds: 20,
+};
+
+const FEEDBACK: AnswerFeedback = {
+  correct: true,
+  correct_index: 2,
+  explanation: "Das Blatt enthält Chloroplasten.",
+  points: 1,
+  total_score: 3,
+};
+
+function renderQuiz(overrides: Partial<Parameters<typeof QuizRaceRenderer>[0]> = {}) {
+  const onSubmit = vi.fn();
+  const onContinue = vi.fn();
+
+  render(
+    <QuizRaceRenderer
+      game={GAME}
+      question={QUESTION}
+      given={null}
+      feedback={null}
+      pending={false}
+      error={null}
+      onSubmit={onSubmit}
+      onContinue={onContinue}
+      {...overrides}
+    />,
+  );
+
+  return { onSubmit, onContinue };
+}
+
+describe("QuizRaceRenderer", () => {
+  it("zeigt Frage und Antwortoptionen", () => {
+    renderQuiz();
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Welcher Teil der Pflanze fängt Licht ein?",
+      }),
+    ).toBeInTheDocument();
+    for (const option of QUESTION.options) {
+      expect(screen.getByRole("button", { name: option })).toBeInTheDocument();
+    }
+  });
+
+  it("meldet die gewählte Antwort mit Index", async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderQuiz();
+
+    await user.click(screen.getByRole("button", { name: "Blatt" }));
+
+    expect(onSubmit).toHaveBeenCalledWith({ index: 2 });
+  });
+
+  it("wählt auch per Tastatur", async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderQuiz();
+
+    await user.keyboard("c");
+
+    expect(onSubmit).toHaveBeenCalledWith({ index: 2 });
+  });
+
+  it("zeigt Feedback und Erklärung nach der Antwort", () => {
+    renderQuiz({ given: { index: 2 }, feedback: FEEDBACK });
+
+    expect(screen.getByText("Richtig!")).toBeInTheDocument();
+    expect(screen.getByText("Das Blatt enthält Chloroplasten.")).toBeInTheDocument();
+    expect(screen.getByText("Ein Punkt für diese Frage")).toBeInTheDocument();
+    expect(screen.getByText("Gesamt: 3")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Blatt" })).toBeDisabled();
+  });
+
+  it("ruft Weiter auf", async () => {
+    const user = userEvent.setup();
+    const { onContinue } = renderQuiz({ given: { index: 2 }, feedback: FEEDBACK });
+
+    await user.click(screen.getByRole("button", { name: "Weiter" }));
+
+    expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it("zeigt einen Fehler an", () => {
+    renderQuiz({ error: "Die Antwort kam nicht an." });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Die Antwort kam nicht an.");
+  });
+});
