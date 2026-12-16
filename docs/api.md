@@ -495,6 +495,7 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
       "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
       "correct_index": 2,
       "explanation": "Das Blatt enthält Chloroplasten und liegt flach im Licht.",
+      "format": "markdown",
       "answered": 3,
       "correct": 2,
       "correct_rate": 0.667,
@@ -512,6 +513,9 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
   `multi_select`); das jeweils andere ist `null`.
 - `questions[].type` ist `single_choice` oder `multi_select`. Die Lösung steht in
   `correct_index` **oder** `correct_indices` (das andere `null`).
+- `questions[].format` ist `markdown` (Default) oder `plain` und gilt für `prompt`,
+  `options` und `explanation`; die Auswertung rendert die Texte entsprechend
+  (Abschnitt 4.2, reiche Inhalte).
 - `options` und `given_counts` stehen nur hier: die Verteilung „wie oft welche Antwort
   gewählt wurde" braucht die Optionen, und die gibt es sonst nirgends in der Auswertung.
   `given_counts[i]` gehört zu `options[i]`; bei `multi_select` zählt jede gewählte

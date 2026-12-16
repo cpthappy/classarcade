@@ -168,6 +168,7 @@ class ResultQuestion(_ApiModel):
     correct_index: int | None = None
     correct_indices: list[int] | None = None
     explanation: str
+    format: Literal["plain", "markdown"] = "markdown"
     answered: int
     correct: int
     correct_rate: float | None

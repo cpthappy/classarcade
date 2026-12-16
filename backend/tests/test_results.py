@@ -38,6 +38,7 @@ def test_auswertung_aggregiert_pro_person_und_frage(test_app) -> None:
     assert body["questions"][0]["correct"] == 1
     assert body["questions"][0]["correct_rate"] == 0.5
     assert "correct_index" in body["questions"][0]
+    assert body["questions"][0]["format"] == "markdown"
 
 
 def test_auswertung_zeigt_verteilung_und_einzelantworten(test_app) -> None:

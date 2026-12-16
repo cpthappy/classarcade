@@ -115,6 +115,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
                 correct_index=question.correct_index,
                 correct_indices=question.correct_indices,
                 explanation=question.explanation,
+                format=question.format,
                 answered=answered,
                 correct=correct,
                 correct_rate=(correct / answered) if answered else None,
