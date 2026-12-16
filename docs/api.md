@@ -99,13 +99,16 @@ Spiels geliefert, wenn das Spiel bekannt ist, sonst Deutsch.
 | 404 | `game_not_found` | unbekannte `game_id` oder unbekannter Token — **nie** unterscheiden |
 | 404 | `question_not_found` | `ordinal` außerhalb von `1..expected_question_count` |
 | 404 | `pair_not_found` | `item_ref` verweist auf kein Paar (nur `match_pairs`) |
+| 404 | `image_not_found` | kein Bild zu dieser Frage hochgeladen |
 | 409 | `answer_already_submitted` | für dieses Item liegt bereits eine **andere** Antwort vor |
 | 409 | `game_not_ready` | Aktion setzt `status=ready` voraus (z. B. Auswertung) |
 | 410 | `game_expired` | `expires_at` überschritten |
 | 410 | `game_closed` | Lehrkraft hat das Spiel beendet (`closed_at`) |
 | 413 | `source_too_large` | Datei oder Download über 5 MB |
 | 413 | `request_too_large` | Request-Body über 6 MB (DoS-Schutz, Middleware) |
+| 413 | `image_too_large` | Bild-Upload über 2 MB |
 | 422 | `validation_error` | Pydantic-Validierung; `details` enthält die Feldpfade |
+| 422 | `image_invalid` | kein JPEG/PNG/WebP (SVG wird abgelehnt) |
 | 422 | `source_unreadable` | Quelle nicht lesbar: Scan ohne Text, Seite ohne Text, kein Transkript, SSRF-Abwehr |
 | 429 | `rate_limited` | zu viele Anfragen (Rate-Limit); `Retry-After`-Header sagt, wann es wieder geht |
 | 502 | `generation_failed` | Modell liefert nach Retry kein gültiges Spiel |
@@ -145,6 +148,8 @@ damit Compose-Healthcheck und Deploy-Skripte nicht angefasst werden müssen.
 | `GET` | `/api/games/{id}/events` | beide | SSE: neue Fragen und Statuswechsel live |
 | `GET` | `/api/games/{id}` | Lehrkraft 🔒 | Vollansicht inkl. Lösungen, `missing_ordinals` |
 | `POST` | `/api/games/{id}/questions/{ordinal}/regenerate` | Lehrkraft 🔒 | eine Frage neu erzeugen |
+| `POST` | `/api/games/{id}/questions/{ordinal}/image` | Lehrkraft 🔒 | eigenes Bild (JPEG/PNG/WebP, ≤ 2 MB) an eine Frage hängen |
+| `GET` | `/api/media/questions/{id}/{ordinal}` | Spieler:in | hochgeladenes Bild, tokenfrei mit Cache-Header |
 | `POST` | `/api/answers` | Spieler:in | Antwort abgeben, sofortiges Feedback |
 | `GET` | `/api/results/{token}` | Lehrkraft 🔒 | Auswertung pro Frage und pro Person |
 | `POST` | `/api/games/{id}/close` | Lehrkraft 🔒 | Spiel beenden; danach 410 `game_closed`, Auswertung bleibt lesbar |
@@ -314,6 +319,8 @@ SSE-Event kommt — ein Format, zwei Transportwege.
   leer (`[]`); die Spieler-Sicht liefert `scrambled` (gemischte Buchstaben), die Lösung
   erst nach der Antwort. Bei `cloze` liefert die Spieler-Sicht `text` (Platzhalter
   `{{1}}`, `{{2}}` …) und `blanks` (nur `options` je Lücke, keine `correct_index`).
+- **Bild:** Hochgeladene Bilder erscheinen als `image_url` (`/api/media/questions/{id}/{ordinal}`)
+  und optional `image_alt` direkt an der Frage; das Modell setzt diese Felder nie.
 - **Gemeinsame Passage:** Bei `stimulus=true` liefert `game.passages` die Passagen
   (`id`, optional `title`, `text`, `format`, optional `diagram_svg`/`alt_text`) in der
   Spieler-Sicht mit; Fragen verweisen über `passage_id` darauf. Passagen enthalten
@@ -452,6 +459,36 @@ Erzeugt genau eine Frage neu — derselbe Pfad wie Frage 1, nur gezielt.
   `message` „Frage wird bereits neu erzeugt".
 - Der Endpunkt kostet einen Modellaufruf. Rate-Limit ist offen (§9), aber die
   Token-Pflicht ist die erste Hürde: ohne `result_token` kein Regenerate.
+
+---
+
+### 4.5a `POST /api/games/{id}/questions/{ordinal}/image` 🔒 und `GET /api/media/questions/{id}/{ordinal}`
+
+Lehrkraft hängt ein eigenes Bild an eine Frage. `multipart/form-data` mit `file`
+(JPEG, PNG oder WebP, maximal 2 MB) und optional `alt_text` (max. 300 Zeichen).
+SVG wird abgelehnt; generierte Diagramme laufen weiter über `diagram_svg`.
+
+**Response 200**
+
+```json
+{
+  "game_id": "3f2a9c1e-7b4d-4e2f-9a10-5c8d6e7f8a90",
+  "ordinal": 1,
+  "image_url": "/api/media/questions/3f2a9c1e-7b4d-4e2f-9a10-5c8d6e7f8a90/1",
+  "content_type": "image/png",
+  "size_bytes": 12345,
+  "alt_text": "Skizze eines Blattes"
+}
+```
+
+- Die Antwortfelder `image_url`/`image_alt` der Frage werden gesetzt; erneutes
+  Hochladen ersetzt das Bild. Die Antwort der Frage bleibt unberührt.
+- Token-Pflicht (401), Frage muss existieren (404 `question_not_found` bzw. 409
+  `game_not_ready`), zu groß → 413 `image_too_large`, falscher Typ → 422
+  `image_invalid`.
+- `GET /api/media/questions/{id}/{ordinal}` liefert die Bytes ohne Token mit
+  `Content-Type`, `Cache-Control: public, max-age=3600` und `nosniff`; 404
+  `image_not_found`, abgelaufen/beendet → 410 wie beim Spiel.
 
 ---
 
@@ -719,6 +756,7 @@ Beendet ein Spiel für die Klasse (z. B. nach der Stunde).
 | `answers` | zusätzliche Spalte `player_id uuid not null`, Unique-Index `(game_id, player_id, item_ref)` |
 | `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47), `difficulty` (#52), `closed_at` (#54), `compact` (Kurzmodus), `time_limit_seconds` (#55), `stimulus`/`passages` (#63), `pairs`/`extra_right` (#82); Migrationen `0002`–`0010` |
 | `answers` | zusätzlich `attempts int not null default 1` (#82) |
+| `question_images` | neu: `game_id`, `ordinal`, `content_type`, `data bytea`, `alt_text`, `updated_at` (#56), Cascade mit dem Spiel |
 | `games_questions` | unverändert |
 | `backend/schemas/api.py` | **neu in M2**: Request/Response-Modelle für alle Endpunkte oben |
 | `backend/app/routers/` | **neu in M2**: `games.py`, `answers.py`, `results.py` — ohne `/api`-Präfix in `main.py` einbinden |

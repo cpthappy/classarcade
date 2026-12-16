@@ -253,6 +253,34 @@
           "description": "Alternativtext; Pflicht, sobald diagram_svg gesetzt ist",
           "title": "Alt Text"
         },
+        "image_url": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Serverseitig gesetzt: URL eines hochgeladenen Bildes; vom Modell weglassen",
+          "title": "Image Url"
+        },
+        "image_alt": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Alternativtext zum hochgeladenen Bild",
+          "title": "Image Alt"
+        },
         "correct_index": {
           "anyOf": [
             {

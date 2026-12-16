@@ -434,6 +434,8 @@ async def generate_question(
             if "time_limit_seconds" not in generated.model_fields_set:
                 data["time_limit_seconds"] = default_time_limit(context)
             data["passage_id"] = context.passage_id
+            data["image_url"] = None
+            data["image_alt"] = None
             question = QuizQuestion(ordinal=ordinal, **data)
             if context.compact:
                 validate_compact(question)
@@ -484,6 +486,8 @@ async def generate_stimulus_question(
             if "time_limit_seconds" not in generated.question.model_fields_set:
                 data["time_limit_seconds"] = default_time_limit(context)
             data["passage_id"] = "p1"
+            data["image_url"] = None
+            data["image_alt"] = None
             question = QuizQuestion(ordinal=1, **data)
             if context.compact:
                 validate_compact(question)
@@ -720,6 +724,9 @@ class GenerationService:
                 if row is None:
                     session.add(GameQuestion(game_id=game_id, ordinal=ordinal, payload=payload))
                 else:
+                    if row.payload.get("image_url"):
+                        payload["image_url"] = row.payload["image_url"]
+                        payload["image_alt"] = row.payload.get("image_alt")
                     row.payload = payload
                 await session.commit()
             if self._events is not None:

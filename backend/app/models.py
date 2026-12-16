@@ -10,6 +10,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -80,6 +81,21 @@ class GameQuestion(Base):
     payload: Mapped[dict] = mapped_column(JSONType, nullable=False)
 
     game: Mapped[Game] = relationship(back_populates="questions")
+
+
+class QuestionImage(Base):
+    __tablename__ = "question_images"
+
+    game_id: Mapped[UUID] = mapped_column(
+        ForeignKey("games.id", ondelete="CASCADE"), primary_key=True
+    )
+    ordinal: Mapped[int] = mapped_column(Integer, primary_key=True)
+    content_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    alt_text: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
 
 
 class Answer(Base):
