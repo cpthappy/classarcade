@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings
 from app.models import Game, GameQuestion
+from app.services.events import EventBus
 from schemas.game import GeneratedQuestion, QuizQuestion
 
 logger = logging.getLogger(__name__)
@@ -225,9 +226,11 @@ class GenerationService:
         self,
         session_factory: async_sessionmaker[AsyncSession],
         settings: Settings,
+        event_bus: EventBus | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._settings = settings
+        self._events = event_bus
         self._running: set[tuple[UUID, int]] = set()
         self._tasks: set[asyncio.Task] = set()
 
@@ -240,6 +243,8 @@ class GenerationService:
         key = (game_id, ordinal)
         if key in self._running:
             return False
+        # Sofort reservieren: sonst können zwei Aufrufe vor dem Task-Start beide True sehen.
+        self._running.add(key)
         self._spawn(self._regenerate(game_id, ordinal))
         return True
 
@@ -254,14 +259,22 @@ class GenerationService:
         try:
             async with self._session_factory() as session:
                 game = await session.get(Game, game_id)
-                if game is None:
+                if game is None or game.closed_at is not None:
                     return
                 count = game.question_count
+                context = context_from_game(game)
 
-            await self._generate_question(game_id, 1)
+            await self._generate_question(game_id, 1, context=context)
             if count > 1:
+                async with self._session_factory() as session:
+                    reference = await self._reference_prompt(session, game_id)
                 await asyncio.gather(
-                    *(self._generate_question(game_id, ordinal) for ordinal in range(2, count + 1)),
+                    *(
+                        self._generate_question(
+                            game_id, ordinal, context=context, reference=reference
+                        )
+                        for ordinal in range(2, count + 1)
+                    ),
                     return_exceptions=True,
                 )
         except Exception:
@@ -271,7 +284,7 @@ class GenerationService:
 
     async def _regenerate(self, game_id: UUID, ordinal: int) -> None:
         try:
-            await self._generate_question(game_id, ordinal)
+            await self._generate_question(game_id, ordinal, reserved=True)
         except Exception:
             logger.exception("Regenerierung von Frage %s in %s abgebrochen", ordinal, game_id)
         finally:
@@ -283,18 +296,28 @@ class GenerationService:
         except Exception:
             logger.exception("Status für Spiel %s konnte nicht gesetzt werden", game_id)
 
-    async def _generate_question(self, game_id: UUID, ordinal: int) -> None:
+    async def _generate_question(
+        self,
+        game_id: UUID,
+        ordinal: int,
+        *,
+        reserved: bool = False,
+        context: GameContext | None = None,
+        reference: str | None = None,
+    ) -> None:
         key = (game_id, ordinal)
-        if key in self._running:
-            return
-        self._running.add(key)
+        if not reserved:
+            if key in self._running:
+                return
+            self._running.add(key)
         try:
-            async with self._session_factory() as session:
-                game = await session.get(Game, game_id)
-                if game is None:
-                    return
-                reference = await self._reference_prompt(session, game_id)
-                context = context_from_game(game)
+            if context is None:
+                async with self._session_factory() as session:
+                    game = await session.get(Game, game_id)
+                    if game is None or game.closed_at is not None:
+                        return
+                    reference = await self._reference_prompt(session, game_id)
+                    context = context_from_game(game)
 
             question, attempts = await generate_question(
                 self._settings, context, ordinal, reference
@@ -308,6 +331,9 @@ class GenerationService:
                 )
 
             async with self._session_factory() as session:
+                game = await session.get(Game, game_id)
+                if game is None or game.closed_at is not None:
+                    return
                 row = await session.get(GameQuestion, (game_id, ordinal))
                 payload = question.model_dump(mode="json")
                 if row is None:
@@ -315,6 +341,14 @@ class GenerationService:
                 else:
                     row.payload = payload
                 await session.commit()
+            if self._events is not None:
+                self._events.publish(
+                    game_id,
+                    {
+                        "type": "question",
+                        "question": question.to_public().model_dump(mode="json"),
+                    },
+                )
         except GenerationError as exc:
             logger.warning("Frage %s für Spiel %s bleibt offen: %s", ordinal, game_id, exc)
         finally:
@@ -329,7 +363,7 @@ class GenerationService:
     async def _finalize(self, game_id: UUID) -> None:
         async with self._session_factory() as session:
             game = await session.get(Game, game_id)
-            if game is None:
+            if game is None or game.closed_at is not None:
                 return
             rows = (
                 await session.execute(
@@ -344,6 +378,17 @@ class GenerationService:
             else:
                 game.status = "partial"
             await session.commit()
+            count = game.question_count
+            status = game.status
+        if self._events is not None:
+            self._events.publish(
+                game_id,
+                {"type": "status", "status": status, "expected_question_count": count},
+            )
+            self._events.publish(
+                game_id,
+                {"type": "done", "status": status, "expected_question_count": count},
+            )
 
     async def shutdown(self) -> None:
         """Offene Generierungs-Tasks beim Herunterfahren abbrechen."""

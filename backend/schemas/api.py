@@ -128,6 +128,12 @@ class RegenerateResponse(_ApiModel):
     status: Literal["generating"]
 
 
+class CloseResponse(_ApiModel):
+    game_id: UUID
+    status: Literal["closed"]
+    closed_at: datetime
+
+
 class ResultGame(_ApiModel):
     game_id: UUID
     title: str
@@ -137,6 +143,7 @@ class ResultGame(_ApiModel):
     ui_language: str
     difficulty: Difficulty = "medium"
     status: str
+    closed_at: datetime | None = None
     created_at: datetime
     expires_at: datetime
 

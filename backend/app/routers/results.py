@@ -5,14 +5,15 @@ from __future__ import annotations
 import secrets
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from app.db import get_session
 from app.deps import is_expired
 from app.errors import ApiError
-from app.models import Answer, Game, GameQuestion
+from app.models import Answer, Game
 from app.views import questions_from_rows, utc
 from schemas.api import PlayerAnswer, ResultGame, ResultPlayer, ResultQuestion, ResultsView
 
@@ -37,10 +38,13 @@ def _given_indices(answer: Answer) -> list[int]:
 
 
 @router.get("/results/{token}", response_model=ResultsView)
-async def results(token: str, session: AsyncSession = Depends(get_session)) -> ResultsView:
-    game = (
-        await session.execute(select(Game).where(Game.result_token == token))
-    ).scalar_one_or_none()
+async def results(token: str, session: AsyncSession = Depends(get_session)) -> Response:
+    result = await session.execute(
+        select(Game)
+        .options(joinedload(Game.questions))
+        .where(Game.result_token == token)
+    )
+    game = result.unique().scalar_one_or_none()
 
     # Unbekannter Token und falscher Token sehen gleich aus.
     if game is None or not secrets.compare_digest(
@@ -56,14 +60,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
         )
     ).scalars().all()
 
-    rows = (
-        await session.execute(
-            select(GameQuestion)
-            .where(GameQuestion.game_id == game.id)
-            .order_by(GameQuestion.ordinal)
-        )
-    ).scalars().all()
-    questions = questions_from_rows(list(rows))
+    questions = questions_from_rows(list(game.questions))
 
     players: dict[UUID, ResultPlayer] = {}
     for answer in answers:
@@ -125,7 +122,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
     for player in players.values():
         player.answers.sort(key=lambda entry: entry.ordinal)
 
-    return ResultsView(
+    view = ResultsView(
         game=ResultGame(
             game_id=game.id,
             title=game.title,
@@ -135,9 +132,11 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
             ui_language=game.ui_language,
             difficulty=game.difficulty or "medium",
             status=game.status,
+            closed_at=utc(game.closed_at) if game.closed_at else None,
             created_at=utc(game.created_at),
             expires_at=utc(game.expires_at),
         ),
         players=sorted(players.values(), key=lambda p: (-p.score, p.player_name)),
         questions=question_rows,
     )
+    return Response(content=view.model_dump_json(), media_type="application/json")

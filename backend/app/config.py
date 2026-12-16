@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     )
 
     database_url: str = "postgresql+asyncpg://classarcade@localhost:5432/classarcade"
+    # Pre-Ping kostet pro Checkout eine Extra-Query; bei Bedarf per Env abschaltbar.
+    db_pool_pre_ping: bool = True
     fireworks_api_key: str = ""
     fireworks_base_url: str = "https://api.fireworks.ai/inference/v1"
     cors_origins: str = "http://localhost:3000"

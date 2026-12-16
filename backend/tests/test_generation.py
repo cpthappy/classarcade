@@ -247,3 +247,76 @@ def test_prompt_typabhaengige_antwortregel() -> None:
     assert "genau eine ist richtig" in single
     assert "mindestens zwei sind" in multi
     assert "genau eine" not in multi
+
+class _CaptureClient:
+    def __init__(self, response: _FakeResponse, captured: dict) -> None:
+        self._response = response
+        self._captured = captured
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        return False
+
+    async def post(self, url, json=None, headers=None):
+        self._captured["payload"] = json
+        self._captured["headers"] = headers
+        self._captured["url"] = url
+        return self._response
+
+
+def test_call_model_payload_und_timeouts(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict = {}
+    response = _FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]})
+
+    def factory(**kwargs):
+        captured["client_kwargs"] = kwargs
+        return _CaptureClient(response, captured)
+
+    monkeypatch.setattr(generation.httpx, "AsyncClient", factory)
+    settings = Settings(
+        fireworks_api_key="key",
+        model_first="modell-eins",
+        model_questions="modell-rest",
+        model_temperature=0.3,
+        model_max_tokens=123,
+        model_timeout_first_seconds=11,
+        model_timeout_seconds=22,
+    )
+
+    asyncio.run(call_model(settings, [{"role": "user", "content": "x"}], 1))
+
+    payload = captured["payload"]
+    assert payload["model"] == "modell-eins"
+    assert payload["temperature"] == 0.3
+    assert payload["max_tokens"] == 123
+    assert payload["response_format"]["type"] == "json_schema"
+    assert payload["response_format"]["json_schema"]["name"] == "quiz_question"
+    assert "prompt" in payload["response_format"]["json_schema"]["schema"]["properties"]
+    assert captured["headers"]["Authorization"] == "Bearer key"
+    assert captured["url"] == "/chat/completions"
+    assert captured["client_kwargs"]["timeout"] == 11
+
+    asyncio.run(call_model(settings, [], 2))
+    assert captured["payload"]["model"] == "modell-rest"
+    assert captured["client_kwargs"]["timeout"] == 22
+
+
+def test_call_model_meldet_netzwerkfehler(monkeypatch: pytest.MonkeyPatch) -> None:
+    class BrokenClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, *args, **kwargs):
+            raise generation.httpx.ConnectError("kaputt")
+
+    monkeypatch.setattr(
+        generation.httpx, "AsyncClient", lambda **kwargs: BrokenClient()
+    )
+
+    with pytest.raises(GenerationError, match="nicht erreichbar"):
+        asyncio.run(call_model(Settings(fireworks_api_key="test"), [], 1))

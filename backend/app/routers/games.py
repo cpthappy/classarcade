@@ -22,14 +22,19 @@ from app.db import get_session, get_session_factory_dep
 from app.deps import (
     client_ip,
     get_daily_budget,
+    get_event_bus,
     get_generator,
     get_rate_limiter,
     load_game,
+    load_game_with_questions,
     require_result_token,
+    require_result_token_for_close,
+    require_result_token_with_questions,
 )
 from app.errors import ApiError
 from app.models import Game, GameQuestion
 from app.ratelimit import DailyBudget, RateLimiter
+from app.services.events import EventBus
 from app.services.generation import GenerationService
 from app.services.sources import (
     MAX_UPLOAD_BYTES,
@@ -39,8 +44,8 @@ from app.services.sources import (
     extract_url,
     extract_youtube,
 )
-from app.views import full_view, questions_from_rows, snapshot
-from schemas.api import GameCreate, GameCreated, RegenerateResponse
+from app.views import full_view, questions_from_rows, snapshot, utc
+from schemas.api import CloseResponse, GameCreate, GameCreated, RegenerateResponse
 from schemas.game import QuizQuestion
 
 router = APIRouter(tags=["games"])
@@ -210,10 +215,37 @@ async def _questions(session: AsyncSession, game_id: UUID) -> list[GameQuestion]
     return list(rows)
 
 
+@router.post("/games/{game_id}/close", response_model=CloseResponse)
+async def close_game(
+    game: Game = Depends(require_result_token_for_close),
+    session: AsyncSession = Depends(get_session),
+    bus: EventBus = Depends(get_event_bus),
+) -> CloseResponse:
+    if game.closed_at is None:
+        game.closed_at = datetime.now(UTC)
+        await session.commit()
+        bus.publish(
+            game.id,
+            {
+                "type": "error",
+                "error": {
+                    "code": "game_closed",
+                    "message": "Dieses Spiel wurde beendet.",
+                },
+            },
+        )
+    return CloseResponse(
+        game_id=game.id,
+        status="closed",
+        closed_at=utc(game.closed_at),
+    )
+
+
 @router.get("/games/{game_id}/play")
-async def play(game_id: UUID, session: AsyncSession = Depends(get_session)) -> dict:
-    game = await load_game(session, game_id)
-    return snapshot(game, questions_from_rows(await _questions(session, game.id)))
+async def play(game_id: UUID, session: AsyncSession = Depends(get_session)) -> Response:
+    game = await load_game_with_questions(session, game_id)
+    body = snapshot(game, questions_from_rows(list(game.questions)))
+    return Response(content=json.dumps(body, ensure_ascii=False), media_type="application/json")
 
 
 def _sse(event: str, data: str, event_id: int | None = None) -> str:
@@ -224,79 +256,193 @@ def _sse(event: str, data: str, event_id: int | None = None) -> str:
     return "\n".join(lines) + "\n\n"
 
 
+RESYNC_SECONDS = 5.0
+HEARTBEAT_SECONDS = 15.0
+
+
+def _hash_public(data: dict) -> str:
+    return hashlib.sha256(
+        json.dumps(data, sort_keys=True, ensure_ascii=False).encode()
+    ).hexdigest()
+
+
 def _fingerprint(question: QuizQuestion) -> str:
     """Erkennt auch eine neu erzeugte Frage unter derselben Ordinalzahl."""
-    payload = question.model_dump(mode="json", exclude={"ordinal"})
-    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+    return _hash_public(question.to_public().model_dump(mode="json"))
+
+
+def _question_event(question: QuizQuestion) -> str:
+    return _sse(
+        "question",
+        question.to_public().model_dump_json(),
+        event_id=question.ordinal,
+    )
 
 
 async def _event_stream(
     session_factory: async_sessionmaker[AsyncSession],
     game_id: UUID,
+    bus: EventBus | None = None,
 ) -> AsyncIterator[str]:
+    queue = bus.subscribe(game_id) if bus is not None else None
     seen: dict[int, str] = {}
-    first = True
-    last_status: str | None = None
-    heartbeat = time.monotonic()
-
-    while True:
+    try:
         async with session_factory() as session:
-            game = await session.get(Game, game_id)
-            if game is None:
-                return
-            rows = await _questions(session, game_id)
-        questions = questions_from_rows(rows)
-
-        if first:
-            yield _sse("snapshot", json.dumps(snapshot(game, questions)))
-            seen = {question.ordinal: _fingerprint(question) for question in questions}
-            first = False
-        else:
-            for question in questions:
-                fingerprint = _fingerprint(question)
-                if seen.get(question.ordinal) == fingerprint:
-                    continue
+            try:
+                game = await load_game_with_questions(session, game_id)
+            except ApiError as exc:
                 yield _sse(
-                    "question",
-                    question.to_public().model_dump_json(),
-                    event_id=question.ordinal,
-                )
-                seen[question.ordinal] = fingerprint
-
-        if game.status != last_status:
-            if last_status is not None:
-                yield _sse(
-                    "status",
+                    "error",
                     json.dumps(
                         {
-                            "status": game.status,
-                            "expected_question_count": game.question_count,
+                            "error": {
+                                "code": exc.code,
+                                "message": exc.message,
+                            }
                         }
                     ),
                 )
-            last_status = game.status
-
+                return
+            questions = questions_from_rows(list(game.questions))
+        yield _sse("snapshot", json.dumps(snapshot(game, questions)))
+        seen = {question.ordinal: _fingerprint(question) for question in questions}
+        last_status: str | None = game.status
         if game.status in FINAL_STATUSES:
             yield _sse("done", json.dumps({"status": game.status}))
             return
 
-        if time.monotonic() - heartbeat >= 15:
-            yield ": ping\n\n"
-            heartbeat = time.monotonic()
+        next_resync = time.monotonic() + RESYNC_SECONDS
+        heartbeat = time.monotonic()
 
-        await asyncio.sleep(0.5)
+        while True:
+            message: dict | None = None
+            if queue is not None:
+                wait = max(
+                    0.0,
+                    min(next_resync, heartbeat + HEARTBEAT_SECONDS) - time.monotonic(),
+                )
+                try:
+                    message = await asyncio.wait_for(queue.get(), timeout=wait)
+                except TimeoutError:
+                    message = None
+            else:
+                wait = max(
+                    0.0,
+                    min(next_resync, heartbeat + HEARTBEAT_SECONDS) - time.monotonic(),
+                )
+                await asyncio.sleep(wait)
+
+            if message is not None:
+                kind = message.get("type")
+                if kind == "question":
+                    data = message["question"]
+                    ordinal = int(data["ordinal"])
+                    fingerprint = _hash_public(data)
+                    if seen.get(ordinal) != fingerprint:
+                        seen[ordinal] = fingerprint
+                        yield _sse_question(data, ordinal)
+                elif kind == "status":
+                    status = message["status"]
+                    if status != last_status:
+                        last_status = status
+                        yield _sse(
+                            "status",
+                            json.dumps(
+                                {
+                                    "status": status,
+                                    "expected_question_count": message.get(
+                                        "expected_question_count", 0
+                                    ),
+                                }
+                            ),
+                        )
+                elif kind == "done":
+                    status = message.get("status", last_status)
+                    if status != last_status:
+                        last_status = status
+                        yield _sse(
+                            "status",
+                            json.dumps(
+                                {
+                                    "status": status,
+                                    "expected_question_count": message.get(
+                                        "expected_question_count", 0
+                                    ),
+                                }
+                            ),
+                        )
+                    yield _sse("done", json.dumps({"status": status}))
+                    return
+                elif kind == "error":
+                    yield _sse("error", json.dumps({"error": message["error"]}))
+                    return
+                continue
+
+            now = time.monotonic()
+            if now >= heartbeat + HEARTBEAT_SECONDS:
+                yield ": ping\n\n"
+                heartbeat = now
+
+            if now >= next_resync:
+                # Fallback: verpasste Ereignisse oder Änderungen aus anderem Kontext.
+                async with session_factory() as session:
+                    try:
+                        game = await load_game_with_questions(session, game_id)
+                    except ApiError as exc:
+                        yield _sse(
+                            "error",
+                            json.dumps(
+                                {
+                                    "error": {
+                                        "code": exc.code,
+                                        "message": exc.message,
+                                    }
+                                }
+                            ),
+                        )
+                        return
+                    questions = questions_from_rows(list(game.questions))
+                for question in questions:
+                    fingerprint = _fingerprint(question)
+                    if seen.get(question.ordinal) == fingerprint:
+                        continue
+                    seen[question.ordinal] = fingerprint
+                    yield _question_event(question)
+                if game.status != last_status:
+                    last_status = game.status
+                    yield _sse(
+                        "status",
+                        json.dumps(
+                            {
+                                "status": game.status,
+                                "expected_question_count": game.question_count,
+                            }
+                        ),
+                    )
+                if game.status in FINAL_STATUSES:
+                    yield _sse("done", json.dumps({"status": game.status}))
+                    return
+                next_resync = time.monotonic() + RESYNC_SECONDS
+    finally:
+        if bus is not None and queue is not None:
+            bus.unsubscribe(game_id, queue)
+
+
+def _sse_question(data: dict, ordinal: int) -> str:
+    return _sse("question", json.dumps(data, ensure_ascii=False), event_id=ordinal)
 
 
 @router.get("/games/{game_id}/events")
 async def events(
     game_id: UUID,
     session_factory: async_sessionmaker[AsyncSession] = Depends(get_session_factory_dep),
+    bus: EventBus = Depends(get_event_bus),
 ) -> StreamingResponse:
     # Kurzlebige Session: sie darf nicht über die ganze Streamdauer offen bleiben.
     async with session_factory() as session:
         await load_game(session, game_id)
     return StreamingResponse(
-        _event_stream(session_factory, game_id),
+        _event_stream(session_factory, game_id, bus),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
@@ -304,10 +450,10 @@ async def events(
 
 @router.get("/games/{game_id}")
 async def full(
-    game: Game = Depends(require_result_token),
-    session: AsyncSession = Depends(get_session),
-) -> dict:
-    return full_view(game, questions_from_rows(await _questions(session, game.id)))
+    game: Game = Depends(require_result_token_with_questions),
+) -> Response:
+    body = full_view(game, questions_from_rows(list(game.questions)))
+    return Response(content=json.dumps(body, ensure_ascii=False), media_type="application/json")
 
 
 @router.post(
@@ -324,6 +470,7 @@ async def regenerate(
     generator: GenerationService = Depends(get_generator),
     limiter: RateLimiter = Depends(get_rate_limiter),
     settings: Settings = Depends(get_settings),
+    bus: EventBus = Depends(get_event_bus),
 ) -> RegenerateResponse:
     if ordinal < 1 or ordinal > game.question_count:
         raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
@@ -342,6 +489,14 @@ async def regenerate(
     # Status zuerst festschreiben, dann den Task starten.
     game.status = "generating"
     await session.commit()
+    bus.publish(
+        game.id,
+        {
+            "type": "status",
+            "status": "generating",
+            "expected_question_count": game.question_count,
+        },
+    )
 
     if not generator.regenerate(game.id, ordinal):
         raise ApiError(409, "game_not_ready", "Die Frage wird bereits neu erzeugt.")
