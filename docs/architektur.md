@@ -135,9 +135,11 @@ games (
   ui_language     text not null,             -- Sprache der Oberfläche
   question_count  int not null,
   difficulty      text,                       -- easy | medium | hard (#52)
+  compact         boolean,                    -- Kurzmodus (weniger Text)
   question_types  jsonb,                      -- z. B. ["single_choice", "multi_select"]
   source_text     text,                       -- extrahiertes Material (#33), max. 12.000 Zeichen
   source_kind     text,                       -- url | youtube | pdf | docx | text
+  closed_at       timestamptz,                -- Lehrkraft hat beendet (#54)
   created_at      timestamptz not null default now(),
   expires_at      timestamptz not null       -- created_at + 7 Tage
 )
@@ -200,19 +202,27 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
 - **`correct_index` wird nie an Spieler:innen geschickt.** Die Auswertung passiert im
   Backend beim Schreiben der Antwort — der Client schickt nur die gewählte Option und
   bekommt „richtig/falsch" zurück. Damit ist Schummeln per Browser-Konsole unmöglich.
-- **`explanation` ist MVP-Pflicht**, nicht Stretch: ein Satz, der die richtige Antwort
-  begründet. Er kostet im Prompt nichts und trägt die Selbstlerner-Erweiterung später.
+- **`explanation` ist MVP-Pflicht**, nicht Stretch: zwei bis drei Sätze, die die
+  richtige Antwort begründen und die naheliegendste falsche Antwort widerlegen. Sie
+  kostet im Prompt nichts und trägt die Selbstlerner-Erweiterung später.
 - **Reiche Inhalte:** Markdown und LaTeX (`$...$`, `$$...$$`) sind erlaubt, damit
   Mathe- und Sprachfragen nicht als Fließtext verkommen. Optional kommt ein
   `diagram_svg` mit `alt_text`; das SVG wird im Backend gegen eine Allowlist geprüft
   (keine Skripte, keine externen Referenzen) und erst dann ausgeliefert. Bilder als
   Raster sind bewusst nicht Teil von v1 — der Nexus-Plan bietet kein Bildmodell.
+- **Kognitive Tiefe:** Jede Frage trägt eine Kompetenzstufe (`skill`: recall,
+  understand, apply, analyze), die der Prompt passend zur Schwierigkeit wählt; die
+  Erklärung nennt auch die naheliegendste falsche Antwort. Die Auswertung aggregiert
+  die Trefferquote pro Stufe (`skills`).
 - Erweiterung = neues `type` plus neue Felder darunter, `schema_version` hochziehen.
   Bestehende Renderer prüfen `type` und bleiben unberührt. Konkrete Vorschläge für
   den zweiten Typ (Zuordnungsspiel, Lückentext) stehen in `spieltypen.md`.
-- **Fragetypen:** `questions[].type` ist `single_choice` (Default, `correct_index`)
-  oder `multi_select` (`correct_indices`, mindestens zwei). Die Typen werden reihum
-  auf die Fragen verteilt (`question_types` am Spiel).
+- **Fragetypen:** `questions[].type` ist `single_choice` (Default, `correct_index`),
+  `multi_select` (`correct_indices`, mindestens zwei), `ordering` (Elemente sortieren,
+  `options` in richtiger Reihenfolge, öffentlich gemischt), `anagram` (Lösungswort,
+  öffentlich `scrambled`), `true_false` (`correct_value`) oder `cloze` (`text` mit
+  `{{1}}`…-Platzhaltern, `blanks` mit Optionen/Lösung je Lücke). Die Typen werden
+  reihum auf die Fragen verteilt (`question_types` am Spiel).
 
 ---
 

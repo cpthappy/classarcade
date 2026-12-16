@@ -19,18 +19,26 @@ from app.errors import (
     http_error_handler,
     validation_error_handler,
 )
-from app.ratelimit import DailyBudget, RateLimiter
+from app.middleware import RequestGuardMiddleware
+from app.ratelimit import DailyBudget, RateLimiter, StreamLimiter
 from app.routers import answers, games, results
 from app.services.cleanup import CleanupService
+from app.services.events import EventBus
 from app.services.generation import GenerationService
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
-    app.state.generator = GenerationService(get_session_factory(), settings)
+    app.state.settings = settings
+    event_bus = EventBus()
+    app.state.event_bus = event_bus
+    app.state.generator = GenerationService(get_session_factory(), settings, event_bus)
     app.state.rate_limiter = RateLimiter()
+    app.state.request_limiter = RateLimiter(window_seconds=60)
+    app.state.stream_limiter = StreamLimiter()
     app.state.daily_budget = DailyBudget()
+    app.state.daily_answers_budget = DailyBudget()
     cleanup = CleanupService(get_session_factory(), settings)
     cleanup_task = asyncio.create_task(cleanup.run_forever())
     yield
@@ -45,6 +53,8 @@ app = FastAPI(
     version=__version__,
     lifespan=lifespan,
 )
+
+app.add_middleware(RequestGuardMiddleware)
 
 app.add_middleware(
     CORSMiddleware,

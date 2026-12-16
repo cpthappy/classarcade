@@ -13,7 +13,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from schemas.game import LanguageCode, PublicQuizRaceGame, QuestionType, QuizQuestion
+from schemas.game import (
+    LanguageCode,
+    PublicQuizRaceGame,
+    QuestionType,
+    QuizQuestion,
+    Skill,
+)
 
 
 class _ApiModel(BaseModel):
@@ -35,11 +41,15 @@ class GameCreate(_ApiModel):
     content_language: LanguageCode
     ui_language: LanguageCode
     difficulty: Difficulty = "medium"
+    compact: bool = Field(
+        default=False,
+        description="Kurzmodus: kurze Fragen/Optionen/Erklärungen, knappes Zeitlimit",
+    )
     source: SourceInput | None = None
     question_types: list[QuestionType] = Field(
         default_factory=lambda: ["single_choice"],
         min_length=1,
-        max_length=2,
+        max_length=6,
         description="Erlaubte Fragetypen; werden reihum auf die Fragen verteilt",
     )
 
@@ -57,6 +67,7 @@ class GameCreated(_ApiModel):
     result_token: str
     expected_question_count: int
     difficulty: Difficulty = "medium"
+    compact: bool = False
     created_at: datetime
     expires_at: datetime
 
@@ -103,7 +114,23 @@ class GivenIndices(_ApiModel):
     indices: list[Annotated[int, Field(ge=0)]] = Field(min_length=2, max_length=6)
 
 
-GivenAnswer = GivenIndex | GivenIndices
+class GivenOrder(_ApiModel):
+    order: list[Annotated[int, Field(ge=0)]] = Field(min_length=2, max_length=6)
+
+
+class GivenText(_ApiModel):
+    text: str = Field(min_length=1, max_length=60)
+
+
+class GivenValue(_ApiModel):
+    value: bool
+
+
+class GivenBlanks(_ApiModel):
+    blanks: list[Annotated[int, Field(ge=0)]] = Field(min_length=1, max_length=4)
+
+
+GivenAnswer = GivenIndex | GivenIndices | GivenOrder | GivenText | GivenValue | GivenBlanks
 
 
 class AnswerSubmit(_ApiModel):
@@ -118,6 +145,11 @@ class AnswerFeedback(_ApiModel):
     correct: bool
     correct_index: int | None = None
     correct_indices: list[int] | None = None
+    correct_order: list[int] | None = None
+    solution: str | None = None
+    correct_value: bool | None = None
+    correct_blanks: list[int] | None = None
+    blank_results: list[bool] | None = None
     explanation: str
     points: int
     total_score: int
@@ -128,6 +160,12 @@ class RegenerateResponse(_ApiModel):
     status: Literal["generating"]
 
 
+class CloseResponse(_ApiModel):
+    game_id: UUID
+    status: Literal["closed"]
+    closed_at: datetime
+
+
 class ResultGame(_ApiModel):
     game_id: UUID
     title: str
@@ -136,7 +174,9 @@ class ResultGame(_ApiModel):
     content_language: str
     ui_language: str
     difficulty: Difficulty = "medium"
+    compact: bool = False
     status: str
+    closed_at: datetime | None = None
     created_at: datetime
     expires_at: datetime
 
@@ -147,6 +187,10 @@ class PlayerAnswer(_ApiModel):
     ordinal: int
     given_index: int | None = None
     given_indices: list[int] | None = None
+    given_order: list[int] | None = None
+    given_text: str | None = None
+    given_value: bool | None = None
+    given_blanks: list[int] | None = None
     correct: bool
     points: int
 
@@ -163,24 +207,42 @@ class ResultPlayer(_ApiModel):
 class ResultQuestion(_ApiModel):
     ordinal: int
     type: QuestionType = "single_choice"
+    skill: Skill = "understand"
     prompt: str
-    options: list[str]
+    options: list[str] = Field(default_factory=list)
     correct_index: int | None = None
     correct_indices: list[int] | None = None
+    correct_order: list[int] | None = None
+    solution: str | None = None
+    text: str | None = None
+    blanks: list[list[str]] | None = None
+    correct_value: bool | None = None
+    correct_blanks: list[int] | None = None
+    blank_counts: list[list[int]] | None = None
     explanation: str
     format: Literal["plain", "markdown"] = "markdown"
     answered: int
     correct: int
     correct_rate: float | None
     # Wie oft welche Antwortmöglichkeit gewählt wurde, Index wie in ``options``.
-    # Bei multi_select zählt jede gewählte Option einzeln.
+    # Bei multi_select zählt jede gewählte Option einzeln; bei ordering, wie oft
+    # die Option an der richtigen Position stand.
     given_counts: list[int] = Field(default_factory=list)
+
+
+class SkillSummary(_ApiModel):
+    skill: Skill
+    questions: int
+    answered: int
+    correct: int
+    correct_rate: float | None
 
 
 class ResultsView(_ApiModel):
     game: ResultGame
     players: list[ResultPlayer]
     questions: list[ResultQuestion]
+    skills: list[SkillSummary] = Field(default_factory=list)
 
 
 class ErrorBody(_ApiModel):

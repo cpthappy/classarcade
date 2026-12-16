@@ -120,3 +120,29 @@ def test_antworten_haben_eigenes_limit(test_app) -> None:
     third = answer("q1")
     assert third.status_code == 429
     assert third.json()["error"]["code"] == "rate_limited"
+
+
+def test_xff_rotation_umgeht_antwortlimit_nicht(test_app) -> None:
+    _limit(test_app, rate_limit_games_per_hour=10_000, rate_limit_answers_per_hour=1)
+    game_id, _ = test_app.create_game_row(count=2)
+    player_id = "11111111-1111-4111-8111-111111111111"
+
+    def answer(item: str, forwarded: str):
+        return test_app.client.post(
+            "/answers",
+            json={
+                "game_id": str(game_id),
+                "player_id": player_id,
+                "player_name": "Anna",
+                "item_ref": item,
+                "given": {"index": 0},
+            },
+            headers={"X-Forwarded-For": forwarded},
+        )
+
+    first = answer("q1", "198.51.100.1, 203.0.113.77")
+    second = answer("q2", "198.51.100.2, 203.0.113.77")
+
+    assert first.status_code == 200
+    assert second.status_code == 429
+    assert second.json()["error"]["code"] == "rate_limited"

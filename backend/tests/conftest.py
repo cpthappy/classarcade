@@ -52,9 +52,65 @@ def multi_question_payload(ordinal: int) -> dict[str, Any]:
     }
 
 
+def ordering_question_payload(ordinal: int) -> dict[str, Any]:
+    return {
+        "ordinal": ordinal,
+        "type": "ordering",
+        "prompt": f"Frage {ordinal}: Bringe die Schritte in die richtige Reihenfolge.",
+        "options": ["Licht", "Wasser", "Glucose"],
+        "explanation": f"Erklärung zu Frage {ordinal} (Reihenfolge).",
+        "time_limit_seconds": 20,
+    }
+
+
+def anagram_question_payload(ordinal: int) -> dict[str, Any]:
+    return {
+        "ordinal": ordinal,
+        "type": "anagram",
+        "prompt": f"Frage {ordinal}: Welches Wort wird hier gesucht?",
+        "solution": "Photosynthese",
+        "explanation": f"Erklärung zu Frage {ordinal} (Anagramm).",
+        "time_limit_seconds": 20,
+    }
+
+
+def true_false_question_payload(ordinal: int) -> dict[str, Any]:
+    return {
+        "ordinal": ordinal,
+        "type": "true_false",
+        "prompt": f"Aussage {ordinal}: Pflanzen betreiben Photosynthese.",
+        "correct_value": True,
+        "explanation": f"Erklärung zu Frage {ordinal} (richtig/falsch).",
+        "time_limit_seconds": 20,
+    }
+
+
+def cloze_question_payload(ordinal: int) -> dict[str, Any]:
+    return {
+        "ordinal": ordinal,
+        "type": "cloze",
+        "prompt": f"Frage {ordinal}: Ergänze die Lücken.",
+        "text": "Pflanzen brauchen {{1}} und {{2}}.",
+        "blanks": [
+            {"options": ["Licht", "Sand"], "correct_index": 0},
+            {"options": ["Wasser", "Stein"], "correct_index": 0},
+        ],
+        "explanation": f"Erklärung zu Frage {ordinal} (Lückentext).",
+        "time_limit_seconds": 20,
+    }
+
+
 def payload_for(ordinal: int, question_type: str) -> dict[str, Any]:
     if question_type == "multi_select":
         return multi_question_payload(ordinal)
+    if question_type == "ordering":
+        return ordering_question_payload(ordinal)
+    if question_type == "anagram":
+        return anagram_question_payload(ordinal)
+    if question_type == "true_false":
+        return true_false_question_payload(ordinal)
+    if question_type == "cloze":
+        return cloze_question_payload(ordinal)
     return question_payload(ordinal)
 
 
@@ -124,6 +180,7 @@ class TestApp:
     factory: async_sessionmaker[AsyncSession]
     fake: FakeGenerator
     settings: Settings
+    engine: Any = None
     extra: dict[str, Any] = field(default_factory=dict)
 
     def wait_status(self, game_id: UUID, expected: str = "ready", timeout: float = 3.0) -> dict:
@@ -146,6 +203,7 @@ class TestApp:
         with_questions: bool = True,
         question_types: list[str] | None = None,
         difficulty: str = "medium",
+        closed: bool = False,
     ) -> tuple[UUID, str]:
         from datetime import datetime, timedelta
 
@@ -170,6 +228,7 @@ class TestApp:
                         question_count=count,
                         difficulty=difficulty,
                         question_types=types,
+                        closed_at=now if closed else None,
                         created_at=now,
                         expires_at=now + timedelta(days=expires_days),
                     )
@@ -223,7 +282,9 @@ def test_app(tmp_path) -> Iterator[TestApp]:
     app.dependency_overrides[get_generator] = lambda: fake
 
     with TestClient(app) as client:
-        yield TestApp(client=client, factory=factory, fake=fake, settings=settings)
+        yield TestApp(
+            client=client, factory=factory, fake=fake, settings=settings, engine=engine
+        )
 
     app.dependency_overrides.clear()
     asyncio.run(engine.dispose())

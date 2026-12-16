@@ -1,5 +1,23 @@
 {
   "$defs": {
+    "PublicBlank": {
+      "additionalProperties": false,
+      "description": "Lücke ohne Lösung — die Sicht für ``/play/{id}``.",
+      "properties": {
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Options",
+          "type": "array"
+        }
+      },
+      "required": [
+        "options"
+      ],
+      "title": "PublicBlank",
+      "type": "object"
+    },
     "PublicQuestion": {
       "additionalProperties": false,
       "description": "Frage ohne Lösungsfelder — die Sicht für ``/play/{id}``.",
@@ -13,7 +31,11 @@
           "default": "single_choice",
           "enum": [
             "single_choice",
-            "multi_select"
+            "multi_select",
+            "ordering",
+            "anagram",
+            "true_false",
+            "cloze"
           ],
           "title": "Type",
           "type": "string"
@@ -29,9 +51,59 @@
           "title": "Options",
           "type": "array"
         },
+        "scrambled": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scrambled"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
+        },
+        "blanks": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/PublicBlank"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blanks"
+        },
         "time_limit_seconds": {
           "title": "Time Limit Seconds",
           "type": "integer"
+        },
+        "skill": {
+          "default": "understand",
+          "enum": [
+            "recall",
+            "understand",
+            "apply",
+            "analyze"
+          ],
+          "title": "Skill",
+          "type": "string"
         },
         "format": {
           "default": "markdown",
@@ -70,7 +142,6 @@
       "required": [
         "ordinal",
         "prompt",
-        "options",
         "time_limit_seconds"
       ],
       "title": "PublicQuestion",

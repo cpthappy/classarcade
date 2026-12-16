@@ -101,7 +101,9 @@ Spiels geliefert, wenn das Spiel bekannt ist, sonst Deutsch.
 | 409 | `answer_already_submitted` | für dieses Item liegt bereits eine **andere** Antwort vor |
 | 409 | `game_not_ready` | Aktion setzt `status=ready` voraus (z. B. Auswertung) |
 | 410 | `game_expired` | `expires_at` überschritten |
+| 410 | `game_closed` | Lehrkraft hat das Spiel beendet (`closed_at`) |
 | 413 | `source_too_large` | Datei oder Download über 5 MB |
+| 413 | `request_too_large` | Request-Body über 6 MB (DoS-Schutz, Middleware) |
 | 422 | `validation_error` | Pydantic-Validierung; `details` enthält die Feldpfade |
 | 422 | `source_unreadable` | Quelle nicht lesbar: Scan ohne Text, Seite ohne Text, kein Transkript, SSRF-Abwehr |
 | 429 | `rate_limited` | zu viele Anfragen (Rate-Limit); `Retry-After`-Header sagt, wann es wieder geht |
@@ -144,6 +146,7 @@ damit Compose-Healthcheck und Deploy-Skripte nicht angefasst werden müssen.
 | `POST` | `/api/games/{id}/questions/{ordinal}/regenerate` | Lehrkraft 🔒 | eine Frage neu erzeugen |
 | `POST` | `/api/answers` | Spieler:in | Antwort abgeben, sofortiges Feedback |
 | `GET` | `/api/results/{token}` | Lehrkraft 🔒 | Auswertung pro Frage und pro Person |
+| `POST` | `/api/games/{id}/close` | Lehrkraft 🔒 | Spiel beenden; danach 410 `game_closed`, Auswertung bleibt lesbar |
 | `GET` | `/api/health/live`, `/api/health/ready` | Infra | Liveness/Readiness (bestehend, Route ohne Präfix: `/health/...`) |
 
 🔒 = `Authorization: Bearer <result_token>` erforderlich.
@@ -168,6 +171,7 @@ kommt über `/events` oder den Snapshot.
   "content_language": "de",
   "ui_language": "de",
   "difficulty": "medium",
+  "compact": false,
   "question_types": ["single_choice", "multi_select"],
   "source": { "type": "url", "url": "https://example.org/photosynthese" }
 }
@@ -181,7 +185,8 @@ kommt über `/events` oder den Snapshot.
 | `content_language` | ja | Sprache der Fragen |
 | `ui_language` | ja | Sprache der Oberfläche |
 | `difficulty` | nein | `easy`, `medium` (Default) oder `hard`; steuert den Prompt (Grundlagen vs. Transfer) |
-| `question_types` | nein | `single_choice` und/oder `multi_select`; wird reihum auf die Fragen verteilt. Default: `["single_choice"]` |
+| `compact` | nein | Kurzmodus (`true`): Prompt ≤ 90 Zeichen, Option ≤ 30 Zeichen, Erklärung ≤ 160 Zeichen, `time_limit_seconds` 10–15; Verstöße lösen den Retry aus |
+| `question_types` | nein | `single_choice`, `multi_select`, `ordering`, `anagram`, `true_false`, `cloze` (bis zu sechs); wird reihum auf die Fragen verteilt. Default: `["single_choice"]` |
 | `source` | nein | `type`: `url` oder `youtube`; `url` http(s). Das Material wird bei der Erstellung extrahiert und im Spiel gespeichert. |
 
 **Titel.** Der Request hat kein `title` Feld. Das Backend setzt `title` beim Anlegen
@@ -197,6 +202,8 @@ Zeichen. Ein eigener Titel der Lehrkraft wäre eine Vertragsänderung an dieser 
   "status": "generating",
   "result_token": "rq8V2mZ1tK4pX9sL0aB7nC3dE5fG6hJ2kM4nP6qR8s",
   "expected_question_count": 5,
+  "difficulty": "medium",
+  "compact": false,
   "created_at": "2026-12-15T11:50:00Z",
   "expires_at": "2026-12-22T11:50:00Z"
 }
@@ -218,7 +225,7 @@ Spiel aus einer Datei, `multipart/form-data`:
 | Feld | Pflicht | Regel |
 |---|---|---|
 | `file` | ja | PDF, DOCX, TXT oder MD, maximal 5 MB |
-| `topic`, `grade_level`, `question_count`, `content_language`, `ui_language` | ja | wie §4.1 (inkl. optional `difficulty`, `question_types`) |
+| `topic`, `grade_level`, `question_count`, `content_language`, `ui_language` | ja | wie §4.1 (inkl. optional `difficulty`, `compact`, `question_types`) |
 
 Antwort wie §4.1 (201 + `result_token`). Fehler: 413 `source_too_large`,
 422 `source_unreadable`.
@@ -258,7 +265,8 @@ SSE-Event kommt — ein Format, zwei Transportwege.
         "ordinal": 1,
         "prompt": "Welcher Teil der Pflanze fängt Licht ein?",
         "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
-        "time_limit_seconds": 20
+        "time_limit_seconds": 20,
+        "skill": "understand"
       }
     ]
   }
@@ -274,9 +282,19 @@ SSE-Event kommt — ein Format, zwei Transportwege.
   mit KaTeX/MathJax gesetzt. Optional liefert `diagram_svg` ein **serverseitig
   bereinigtes** SVG (Allowlist, keine Skripte oder externen Referenzen) mit
   Pflicht-`alt_text`. `format` ist `markdown` (Default) oder `plain`.
-- **Fragetyp:** `type` ist `single_choice` (genau eine richtige Antwort) oder
-  `multi_select` (mindestens zwei). Der Renderer zeigt bei `multi_select`
-  Mehrfachauswahl; die Lösung kommt erst über `POST /answers`.
+- **Fragetyp:** `type` ist `single_choice` (genau eine richtige Antwort),
+  `multi_select` (mindestens zwei), `ordering` (Elemente sortieren), `anagram`
+  (Lösungswort), `true_false` (Aussage richtig/falsch, zwei implizite Buttons) oder
+  `cloze` (Lückentext). Bei `ordering` stehen die `options` in der **richtigen
+  Reihenfolge**; die Spieler-Sicht mischt sie deterministisch (Seed `game_id` +
+  `ordinal`), die Lösung kommt erst über `POST /answers`. Bei `anagram` ist `options`
+  leer (`[]`); die Spieler-Sicht liefert `scrambled` (gemischte Buchstaben), die Lösung
+  erst nach der Antwort. Bei `cloze` liefert die Spieler-Sicht `text` (Platzhalter
+  `{{1}}`, `{{2}}` …) und `blanks` (nur `options` je Lücke, keine `correct_index`).
+- **Kompetenzstufe:** `skill` ist `recall`, `understand`, `apply` oder `analyze`
+  (Default `understand`); der Prompt wählt sie passend zur Schwierigkeitsstufe.
+  `explanation` erklärt in 2–3 Sätzen zusätzlich, warum die naheliegendste falsche
+  Antwort nicht stimmt.
 - 404 `game_not_found`, 410 `game_expired`.
 
 ---
@@ -313,8 +331,16 @@ data: {"status":"partial"}
 - `id` ist die `ordinal` der Frage. Der Server **replayed nicht**: nach einem
   Verbindungsabbruch ruft der Client `GET /play` und öffnet den Stream neu.
   `Last-Event-ID` wird ignoriert — der Snapshot ist die Wahrheit.
-- Ein `error`-Event (`data` im Fehlerumschlag aus §2) beendet den Stream ebenfalls.
-- Unbekannte ID → 404, abgelaufen → 410, jeweils **vor** dem Stream-Beginn.
+- Ein `error`-Event (`data` im Fehlerumschlag aus §2) beendet den Stream ebenfalls —
+  auch wenn das Spiel während des Streams abläuft (`game_expired`), beendet
+  (`game_closed`) oder gelöscht wird (`game_not_found`).
+- Unbekannte ID → 404, abgelaufen → 410 `game_expired`, beendet → 410 `game_closed`,
+  jeweils **vor** dem Stream-Beginn.
+- Erreichtes Stream-Limit (60 pro IP, 500 global) → 429 `rate_limited` mit
+  `Retry-After` (5 s), **vor** dem Stream-Beginn.
+- Nach 300 s (`SSE_MAX_STREAM_SECONDS`) schließt der Server den Stream auch ohne
+  `done`-Event. Der Client gleicht dann über `GET /play` ab und öffnet den Stream
+  bei Bedarf neu.
 - Implementierungshinweis Caddy (bestehende `Caddyfile`): `handle_path /api/*`
   entfernt das Präfix, im Backend ist es also `/games/{id}/events`. `reverse_proxy`
   braucht für diese Route `flush_interval -1`, und der Pfad muss vom
@@ -414,10 +440,13 @@ schickt nie eine Bewertung.
 | `player_id` | UUIDv4, **vom Client erzeugt** und in `localStorage` gehalten. Trennt zwei „Anna" in derselben Klasse. Kein Account, kein Login. |
 | `player_name` | 1–40 Zeichen, Anzeigename. Änderbar; Ergebnisse gruppieren über `player_id`, nicht über den Namen. |
 | `item_ref` | `q<ordinal>` bei `quiz_race`. Typagnostisch wie die Antwort-Tabelle. |
-| `given` | typabhängig: bei `single_choice` `{"index": <int>}`, bei `multi_select` `{"indices": [<int>, …]}` (mindestens zwei, eindeutig) |
+| `given` | typabhängig: `single_choice` `{"index": <int>}`, `multi_select` `{"indices": [<int>, …]}` (≥ 2, eindeutig), `ordering` `{"order": [<int>, …]}` (Permutation der öffentlichen Optionen), `anagram` `{"text": "<wort>"}` (Groß-/Kleinschreibung egal), `true_false` `{"value": true|false}`, `cloze` `{"blanks": [<int>, …]}` (eine Auswahl pro Lücke) |
 
 **Bewertung:** `single_choice` exakt ein Index; `multi_select` nur, wenn die Menge
-genau der Lösung entspricht (keine Teilpunkte in v1). Reihenfolge der Indizes ist egal.
+genau der Lösung entspricht (keine Teilpunkte in v1). `ordering` nur bei exakt
+richtiger Reihenfolge; `anagram` bei korrektem Wort (normalisiert); `true_false`
+bei richtiger Aussage; `cloze` nur, wenn **alle** Lücken richtig sind (1 Punkt,
+keine Teilpunkte in v1). Reihenfolge der Indizes bei `multi_select` ist egal.
 
 **Response 200**
 
@@ -426,6 +455,11 @@ genau der Lösung entspricht (keine Teilpunkte in v1). Reihenfolge der Indizes i
   "correct": true,
   "correct_index": 2,
   "correct_indices": null,
+  "correct_order": null,
+  "solution": null,
+  "correct_value": null,
+  "correct_blanks": null,
+  "blank_results": null,
   "explanation": "Das Blatt enthält Chloroplasten und liegt flach im Licht.",
   "points": 1,
   "total_score": 3
@@ -433,7 +467,11 @@ genau der Lösung entspricht (keine Teilpunkte in v1). Reihenfolge der Indizes i
 ```
 
 Bei `multi_select` ist `correct_index` `null` und `correct_indices` enthält die
-Lösungsmenge.
+Lösungsmenge. Bei `ordering` steht in `correct_order` die richtige Reihenfolge als
+Indizes in die **öffentliche** (gemischte) Optionsliste; bei `anagram` steht das
+Lösungswort in `solution`; bei `true_false` die richtige Aussage in `correct_value`;
+bei `cloze` die Lösung je Lücke in `correct_blanks` und pro Lücke, ob die gewählte
+Option stimmte, in `blank_results`. Die jeweils anderen Felder sind `null`.
 
 - `correct_index` und `explanation` kommen **erst hier** — nach der Abgabe.
   Das ist die einzige Stelle, an der Spieler:innen Lösungen sehen, und sie
@@ -471,7 +509,9 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
     "content_language": "de",
     "ui_language": "de",
     "difficulty": "medium",
+    "compact": false,
     "status": "ready",
+    "closed_at": null,
     "created_at": "2026-12-15T11:50:00Z",
     "expires_at": "2026-12-22T11:50:00Z"
   },
@@ -494,12 +534,22 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
       "prompt": "Welcher Teil der Pflanze fängt Licht ein?",
       "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
       "correct_index": 2,
+      "skill": "understand",
       "explanation": "Das Blatt enthält Chloroplasten und liegt flach im Licht.",
       "format": "markdown",
       "answered": 3,
       "correct": 2,
       "correct_rate": 0.667,
       "given_counts": [0, 1, 2, 0]
+    }
+  ],
+  "skills": [
+    {
+      "skill": "understand",
+      "questions": 1,
+      "answered": 3,
+      "correct": 2,
+      "correct_rate": 0.667
     }
   ]
 }
@@ -511,19 +561,59 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
   die Lehrkraft je Person, welche Frage richtig und welche falsch war.
   Je Antwort: `given_index` (bei `single_choice`) **oder** `given_indices` (bei
   `multi_select`); das jeweils andere ist `null`.
-- `questions[].type` ist `single_choice` oder `multi_select`. Die Lösung steht in
-  `correct_index` **oder** `correct_indices` (das andere `null`).
+- `questions[].type` ist `single_choice`, `multi_select`, `ordering`, `anagram`,
+  `true_false` oder `cloze`. Die Lösung steht in `correct_index`, `correct_indices`,
+  `correct_order` (bei `ordering`: `options` in richtiger Reihenfolge,
+  `correct_order = [0..n-1]`), `solution` (bei `anagram`, `options = []`),
+  `correct_value` (bei `true_false`) oder `text`/`blanks`/`correct_blanks` (bei
+  `cloze`); die jeweils anderen sind `null`.
 - `questions[].format` ist `markdown` (Default) oder `plain` und gilt für `prompt`,
   `options` und `explanation`; die Auswertung rendert die Texte entsprechend
   (Abschnitt 4.2, reiche Inhalte).
+- `questions[].skill` ist die Kompetenzstufe der Frage (`recall`, `understand`,
+  `apply`, `analyze`). `skills` fasst das Spiel nach Stufe zusammen: `questions`,
+  `answered`, `correct`, `correct_rate` (oder `null` ohne Antworten), feste
+  Reihenfolge `recall → understand → apply → analyze`, nur vorkommende Stufen.
+- Bei `players[].answers[]` steht je Typ `given_index`, `given_indices`,
+  `given_order` (Original-Indizes der Optionen), `given_text`, `given_value` oder
+  `given_blanks`.
 - `options` und `given_counts` stehen nur hier: die Verteilung „wie oft welche Antwort
   gewählt wurde" braucht die Optionen, und die gibt es sonst nirgends in der Auswertung.
   `given_counts[i]` gehört zu `options[i]`; bei `multi_select` zählt jede gewählte
-  Option einzeln, die Summe kann also größer als `answered` sein.
+  Option einzeln, die Summe kann also größer als `answered` sein. Bei `ordering`
+  zählt `given_counts[i]`, wie oft Option `i` an der richtigen Position stand; bei
+  `true_false` ist `given_counts = [falsch, richtig]`; bei `cloze` stehen die
+  Verteilungen je Lücke in `blank_counts`. `blanks` ist bei `cloze` die
+  Optionsliste je Lücke (verschachtelt); `options` und `given_counts` sind leer.
 - `correct_rate` ist `correct / answered` oder `null` bei `answered = 0` — damit
   „niemand hat geantwortet" nicht als „alle falsch" gelesen wird.
 - 404 für unbekannte Tokens, **ohne** Hinweis, ob die ID existiert; 410 abgelaufen.
 - Token-Vergleich in konstanter Zeit (`secrets.compare_digest`).
+
+### 4.8 `POST /api/games/{id}/close` 🔒
+
+Beendet ein Spiel für die Klasse (z. B. nach der Stunde).
+
+**Response 200**
+
+```json
+{
+  "game_id": "3f2a9c1e-7b4d-4e2f-9a10-5c8d6e7f8a90",
+  "status": "closed",
+  "closed_at": "2026-12-15T12:30:00Z"
+}
+```
+
+- Idempotent: ein zweiter Aufruf liefert dasselbe `closed_at`.
+- Neue Verbindungen auf `/play`, `/events`, `/answers`, die Vollansicht und
+  `regenerate` antworten mit **410 `game_closed`**; `GET /results/{token}` bleibt
+  lesbar und zeigt `closed_at`.
+- Laufende SSE-Streams werden über den Event-Bus mit einem `error`-Event
+  (`game_closed`) beendet.
+- Eine bereits laufende Generierung bricht beim nächsten Schreibschritt ab und
+  ergänzt keine Fragen mehr; die Auswertung bleibt davon unberührt.
+- Abgelaufen geht vor: ist `expires_at` überschritten, kommt `game_expired`.
+- 401 bei fehlendem/falschem Token, 404 bei unbekannter ID.
 
 ---
 
@@ -568,7 +658,7 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
 | Ort | Änderung |
 |---|---|
 | `answers` | zusätzliche Spalte `player_id uuid not null`, Unique-Index `(game_id, player_id, item_ref)` |
-| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47) und `difficulty` (#52); Migrationen `0002`–`0004` |
+| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47), `difficulty` (#52), `closed_at` (#54), `compact` (Kurzmodus); Migrationen `0002`–`0007` |
 | `games_questions` | unverändert |
 | `backend/schemas/api.py` | **neu in M2**: Request/Response-Modelle für alle Endpunkte oben |
 | `backend/app/routers/` | **neu in M2**: `games.py`, `answers.py`, `results.py` — ohne `/api`-Präfix in `main.py` einbinden |
@@ -582,11 +672,18 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
 
 ## 9. Offene Punkte
 
-- [x] Rate-Limit (entschieden 15.12.2026): In-Memory-Sliding-Window, eine Stunde.
-      `POST /games` 5/h pro IP, `regenerate` 20/h pro Token, `POST /answers` 200/h pro IP.
-      Limits per Env (`RATE_LIMIT_*`), 429 mit `Retry-After`. Dazu ein **globales
-      Tagesbudget** (`BUDGET_GAMES_PER_DAY`, Default 200) gegen verteilte Angriffe (#32).
-      Redis/verteiltes Limit erst, wenn es mehrere Backend-Instanzen gibt.
+- [x] Rate-Limit & DoS-Schutz (entschieden 15.12.2026, In-Memory, ein Worker):
+      - **Request-Limit:** 600 Anfragen/Minute pro IP über alle Endpunkte außer `/health`
+        (`RATE_LIMIT_REQUESTS_PER_MINUTE`), Middleware, 429 mit `Retry-After`
+      - **Kosten-Endpunkte:** `POST /games` 5/h pro IP, `regenerate` 20/h pro Token,
+        `POST /answers` 2000/h pro IP (Schul-NAT: 30 Schüler:innen teilen eine IP)
+      - **Tagesbudgets:** `BUDGET_GAMES_PER_DAY` 200, `BUDGET_ANSWERS_PER_DAY` 50.000
+        gegen verteilte Angriffe
+      - **SSE:** max. 60 offene Streams pro IP, 500 global, Stream-Lebensdauer 300 s
+      - **Body-Limit:** 6 MB (`MAX_REQUEST_BYTES`) → 413 `request_too_large`
+      - **Modellaufrufe:** max. 10 gleichzeitig (`MODEL_MAX_CONCURRENCY`), Semaphore
+        im Generator
+      Redis/verteilte Limits erst, wenn es mehrere Backend-Instanzen gibt.
 - [ ] Punkte: bleibt es bei 1 pro richtiger Antwort, oder kommt ein Zeitbonus
       fürs „Rennen"? Entscheidung beeinflusst nur `points`/`score`, nicht die Form.
 - [x] Migrationswerkzeug: **Alembic** (entschieden 15.12.2026). Erste Revision in
