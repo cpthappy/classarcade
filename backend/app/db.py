@@ -24,9 +24,11 @@ _session_factory: async_sessionmaker[AsyncSession] | None = None
 def get_engine() -> AsyncEngine:
     global _engine
     if _engine is None:
+        settings = get_settings()
         _engine = create_async_engine(
-            get_settings().database_url,
-            pool_pre_ping=True,
+            settings.database_url,
+            pool_pre_ping=settings.db_pool_pre_ping,
+            pool_recycle=1800,
             pool_size=5,
             max_overflow=5,
         )

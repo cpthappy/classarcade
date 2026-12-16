@@ -124,6 +124,7 @@ class TestApp:
     factory: async_sessionmaker[AsyncSession]
     fake: FakeGenerator
     settings: Settings
+    engine: Any = None
     extra: dict[str, Any] = field(default_factory=dict)
 
     def wait_status(self, game_id: UUID, expected: str = "ready", timeout: float = 3.0) -> dict:
@@ -225,7 +226,9 @@ def test_app(tmp_path) -> Iterator[TestApp]:
     app.dependency_overrides[get_generator] = lambda: fake
 
     with TestClient(app) as client:
-        yield TestApp(client=client, factory=factory, fake=fake, settings=settings)
+        yield TestApp(
+            client=client, factory=factory, fake=fake, settings=settings, engine=engine
+        )
 
     app.dependency_overrides.clear()
     asyncio.run(engine.dispose())

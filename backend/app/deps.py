@@ -7,12 +7,15 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import Depends, Header, Request
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from app.db import get_session
 from app.errors import ApiError
 from app.models import Game
 from app.ratelimit import DailyBudget, RateLimiter
+from app.services.events import EventBus
 from app.services.generation import GenerationService
 
 MESSAGES = {
@@ -39,6 +42,10 @@ def get_daily_budget(request: Request) -> DailyBudget:
     return request.app.state.daily_budget
 
 
+def get_event_bus(request: Request) -> EventBus:
+    return request.app.state.event_bus
+
+
 def is_expired(game: Game, now: datetime | None = None) -> bool:
     expires_at = game.expires_at
     if expires_at.tzinfo is None:
@@ -50,14 +57,42 @@ def is_closed(game: Game) -> bool:
     return game.closed_at is not None
 
 
+def _ensure_usable(game: Game) -> None:
+    if is_expired(game):
+        raise ApiError(410, "game_expired", MESSAGES["game_expired"])
+    if is_closed(game):
+        raise ApiError(410, "game_closed", MESSAGES["game_closed"])
+
+
 async def load_game(session: AsyncSession, game_id: UUID, *, allow_closed: bool = False) -> Game:
     game = await session.get(Game, game_id)
     if game is None:
         raise ApiError(404, "game_not_found", MESSAGES["game_not_found"])
-    if is_expired(game):
-        raise ApiError(410, "game_expired", MESSAGES["game_expired"])
-    if not allow_closed and is_closed(game):
-        raise ApiError(410, "game_closed", MESSAGES["game_closed"])
+    if allow_closed:
+        if is_expired(game):
+            raise ApiError(410, "game_expired", MESSAGES["game_expired"])
+    else:
+        _ensure_usable(game)
+    return game
+
+
+async def load_game_with_questions(
+    session: AsyncSession, game_id: UUID, *, allow_closed: bool = False
+) -> Game:
+    """Spiel samt Fragen in einer Query (JOIN) — für Snapshot, Vollansicht, SSE."""
+    result = await session.execute(
+        select(Game)
+        .options(joinedload(Game.questions))
+        .where(Game.id == game_id)
+    )
+    game = result.unique().scalar_one_or_none()
+    if game is None:
+        raise ApiError(404, "game_not_found", MESSAGES["game_not_found"])
+    if allow_closed:
+        if is_expired(game):
+            raise ApiError(410, "game_expired", MESSAGES["game_expired"])
+    else:
+        _ensure_usable(game)
     return game
 
 
@@ -76,8 +111,12 @@ async def _require_token(
     session: AsyncSession,
     *,
     allow_closed: bool = False,
+    with_questions: bool = False,
 ) -> Game:
-    game = await load_game(session, game_id, allow_closed=allow_closed)
+    if with_questions:
+        game = await load_game_with_questions(session, game_id, allow_closed=allow_closed)
+    else:
+        game = await load_game(session, game_id, allow_closed=allow_closed)
     token = _bearer_token(authorization)
     if not secrets.compare_digest(
         token.encode("utf-8"), game.result_token.encode("utf-8")
@@ -100,6 +139,14 @@ async def require_result_token_for_close(
     session: AsyncSession = Depends(get_session),
 ) -> Game:
     return await _require_token(game_id, authorization, session, allow_closed=True)
+
+
+async def require_result_token_with_questions(
+    game_id: UUID,
+    authorization: str | None = Header(default=None),
+    session: AsyncSession = Depends(get_session),
+) -> Game:
+    return await _require_token(game_id, authorization, session, with_questions=True)
 
 
 def get_generator(request: Request) -> GenerationService:

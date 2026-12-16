@@ -1,4 +1,4 @@
-.PHONY: help env up down logs backend-test frontend-check test lint eval infra-init infra-plan infra-apply provision deploy
+.PHONY: help env up down logs backend-test frontend-check test lint eval coverage bench infra-init infra-plan infra-apply provision deploy
 
 help: ## Diese Hilfe
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -33,6 +33,9 @@ test: lint backend-test frontend-check ## Alles, was CI auch macht
 
 coverage: ## Backend-Tests mit Coverage-Report
 	cd backend && python -m pytest --cov=app --cov=schemas --cov=eval --cov-report=term-missing
+
+bench: ## Backend-Benchmark (API-Latenz, SSE-Fanout; ohne Modellaufrufe)
+	cd backend && python -m bench.run
 
 eval: ## Generierungs-Eval gegen Fireworks (kostet Tokens)
 	cd backend && python -m eval.run

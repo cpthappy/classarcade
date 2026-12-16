@@ -22,13 +22,16 @@ from app.errors import (
 from app.ratelimit import DailyBudget, RateLimiter
 from app.routers import answers, games, results
 from app.services.cleanup import CleanupService
+from app.services.events import EventBus
 from app.services.generation import GenerationService
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
-    app.state.generator = GenerationService(get_session_factory(), settings)
+    event_bus = EventBus()
+    app.state.event_bus = event_bus
+    app.state.generator = GenerationService(get_session_factory(), settings, event_bus)
     app.state.rate_limiter = RateLimiter()
     app.state.daily_budget = DailyBudget()
     cleanup = CleanupService(get_session_factory(), settings)

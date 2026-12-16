@@ -315,7 +315,9 @@ data: {"status":"partial"}
 - `id` ist die `ordinal` der Frage. Der Server **replayed nicht**: nach einem
   Verbindungsabbruch ruft der Client `GET /play` und öffnet den Stream neu.
   `Last-Event-ID` wird ignoriert — der Snapshot ist die Wahrheit.
-- Ein `error`-Event (`data` im Fehlerumschlag aus §2) beendet den Stream ebenfalls.
+- Ein `error`-Event (`data` im Fehlerumschlag aus §2) beendet den Stream ebenfalls —
+  auch wenn das Spiel während des Streams abläuft (`game_expired`), beendet
+  (`game_closed`) oder gelöscht wird (`game_not_found`).
 - Unbekannte ID → 404, abgelaufen → 410 `game_expired`, beendet → 410 `game_closed`,
   jeweils **vor** dem Stream-Beginn.
 - Implementierungshinweis Caddy (bestehende `Caddyfile`): `handle_path /api/*`
