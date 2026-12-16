@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import secrets
-from typing import get_args
+from typing import Literal, get_args
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
@@ -66,8 +68,141 @@ def _given_value_blanks(answer: Answer) -> tuple[bool | None, list[int] | None]:
     return None, None
 
 
+ResultsFormat = Literal["json", "csv"]
+
+CSV_HEADER = [
+    "Spieler",
+    "Frage",
+    "Kompetenz",
+    "Aufgabe",
+    "Antwort",
+    "Lösung",
+    "Richtig",
+    "Punkte",
+]
+
+
+def _option_texts(question: ResultQuestion, indices: list[int] | None) -> str:
+    options = question.options
+    if not indices:
+        return ""
+    return ", ".join(
+        options[index] for index in indices if 0 <= index < len(options)
+    )
+
+
+def _solution_text(question: ResultQuestion) -> str:
+    if question.type == "multi_select":
+        return _option_texts(question, question.correct_indices)
+    if question.type == "ordering":
+        return " > ".join(question.options)
+    if question.type == "anagram":
+        return question.solution or ""
+    if question.type == "true_false":
+        if question.correct_value is None:
+            return ""
+        return "Richtig" if question.correct_value else "Falsch"
+    if question.type == "cloze":
+        blanks = question.blanks or []
+        correct = question.correct_blanks or []
+        return " | ".join(
+            blanks[position][index]
+            for position, index in enumerate(correct)
+            if position < len(blanks) and 0 <= index < len(blanks[position])
+        )
+    if question.correct_index is None:
+        return ""
+    return _option_texts(question, [question.correct_index])
+
+
+def _given_text(question: ResultQuestion, answer: PlayerAnswer | None) -> str:
+    if answer is None:
+        return ""
+    if question.type == "multi_select":
+        return _option_texts(question, answer.given_indices)
+    if question.type == "ordering":
+        return " > ".join(
+            question.options[index]
+            for index in (answer.given_order or [])
+            if 0 <= index < len(question.options)
+        )
+    if question.type == "anagram":
+        return answer.given_text or ""
+    if question.type == "true_false":
+        if answer.given_value is None:
+            return ""
+        return "Richtig" if answer.given_value else "Falsch"
+    if question.type == "cloze":
+        blanks = question.blanks or []
+        chosen = answer.given_blanks or []
+        return " | ".join(
+            blanks[position][index]
+            for position, index in enumerate(chosen)
+            if position < len(blanks) and 0 <= index < len(blanks[position])
+        )
+    if answer.given_index is None:
+        return ""
+    return _option_texts(question, [answer.given_index])
+
+
+def results_csv(view: ResultsView) -> bytes:
+    """CSV pro Person und Frage, Semikolon, UTF-8 mit BOM für Excel."""
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
+    writer.writerow(CSV_HEADER)
+    questions = sorted(view.questions, key=lambda q: q.ordinal)
+    for player in view.players:
+        by_ordinal = {answer.ordinal: answer for answer in player.answers}
+        for question in questions:
+            answer = by_ordinal.get(question.ordinal)
+            writer.writerow(
+                [
+                    player.player_name,
+                    question.ordinal,
+                    question.skill,
+                    question.prompt,
+                    _given_text(question, answer),
+                    _solution_text(question),
+                    "" if answer is None else ("ja" if answer.correct else "nein"),
+                    "" if answer is None else answer.points,
+                ]
+            )
+    return ("﻿" + buffer.getvalue()).encode("utf-8")
+
+
+def _csv_response(view: ResultsView) -> Response:
+    return Response(
+        content=results_csv(view),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="ergebnisse-{view.game.game_id}.csv"'
+        },
+    )
+
+
+@router.get("/results/{token}.csv")
+async def results_csv_download(
+    token: str, session: AsyncSession = Depends(get_session)
+) -> Response:
+    return _render(await _load_view(token, session), "csv")
+
+
 @router.get("/results/{token}", response_model=ResultsView)
-async def results(token: str, session: AsyncSession = Depends(get_session)) -> Response:
+async def results(
+    token: str,
+    format: ResultsFormat = "json",
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    return _render(await _load_view(token, session), format)
+
+
+def _render(view: ResultsView, format: ResultsFormat) -> Response:
+    if format == "csv":
+        return _csv_response(view)
+    return Response(content=view.model_dump_json(), media_type="application/json")
+
+
+async def _load_view(token: str, session: AsyncSession) -> ResultsView:
     result = await session.execute(
         select(Game)
         .options(joinedload(Game.questions))
@@ -235,7 +370,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
     for player in players.values():
         player.answers.sort(key=lambda entry: entry.ordinal)
 
-    view = ResultsView(
+    return ResultsView(
         game=ResultGame(
             game_id=game.id,
             title=game.title,
@@ -254,4 +389,3 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
         questions=question_rows,
         skills=skill_rows,
     )
-    return Response(content=view.model_dump_json(), media_type="application/json")

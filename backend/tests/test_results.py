@@ -175,3 +175,188 @@ def test_auswertung_aggregiert_nach_skill(test_app) -> None:
     assert [s["skill"] for s in body["skills"]] == ["recall", "apply"]
     assert body["skills"][0]["correct_rate"] == 1.0
     assert body["skills"][0]["questions"] == 1
+
+
+def _csv_rows(response) -> list[list[str]]:
+    import csv
+    import io
+
+    text = response.content.decode("utf-8-sig")
+    return list(csv.reader(io.StringIO(text), delimiter=";"))
+
+
+def test_csv_export_pro_person_und_frage(test_app) -> None:
+    game_id, token = test_app.create_game_row(count=2)
+    anna, ben = uuid4(), uuid4()
+    _answer(test_app.client, game_id, anna, "Anna", "q1", 2)
+    _answer(test_app.client, game_id, anna, "Anna", "q2", 0)
+    _answer(test_app.client, game_id, ben, "Ben", "q1", 0)
+
+    response = test_app.client.get(f"/results/{token}?format=csv")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert "charset=utf-8" in response.headers["content-type"]
+    assert response.content.startswith(b"\xef\xbb\xbf")
+    assert "attachment" in response.headers["content-disposition"]
+    assert f"ergebnisse-{game_id}.csv" in response.headers["content-disposition"]
+
+    rows = _csv_rows(response)
+    assert rows[0] == [
+        "Spieler",
+        "Frage",
+        "Kompetenz",
+        "Aufgabe",
+        "Antwort",
+        "Lösung",
+        "Richtig",
+        "Punkte",
+    ]
+    # Anna zuerst (mehr Punkte), je Person alle Fragen aufsteigend.
+    assert len(rows) == 1 + 2 * 2
+    anna_q1, anna_q2, ben_q1, ben_q2 = rows[1:]
+    assert anna_q1[0] == "Anna"
+    assert anna_q1[1] == "1"
+    assert anna_q1[2] == "understand"
+    assert anna_q1[3].startswith("Frage 1:")
+    assert anna_q1[4] == "Blatt"
+    assert anna_q1[5] == "Blatt"
+    assert anna_q1[6:] == ["ja", "1"]
+    assert anna_q2[1] == "2"
+    assert anna_q2[4] == "Wurzel"
+    assert anna_q2[6:] == ["nein", "0"]
+    assert ben_q1[0] == "Ben"
+    assert ben_q1[4] == "Wurzel"
+    assert ben_q1[6:] == ["nein", "0"]
+    # Nicht beantwortete Frage bleibt als Zeile stehen, ohne Antwort und Punkte.
+    assert ben_q2[0] == "Ben"
+    assert ben_q2[1] == "2"
+    assert ben_q2[4] == ""
+    assert ben_q2[5] == "Blatt"
+    assert ben_q2[6:] == ["", ""]
+
+
+def test_csv_als_endung_liefert_dasselbe(test_app) -> None:
+    game_id, token = test_app.create_game_row(count=1)
+    _answer(test_app.client, game_id, uuid4(), "Anna", "q1", 2)
+
+    with_param = test_app.client.get(f"/results/{token}?format=csv")
+    with_suffix = test_app.client.get(f"/results/{token}.csv")
+
+    assert with_suffix.status_code == 200
+    assert with_suffix.headers["content-type"] == with_param.headers["content-type"]
+    assert with_suffix.content == with_param.content
+
+
+def test_json_bleibt_default_und_format_json(test_app) -> None:
+    _, token = test_app.create_game_row(count=1)
+
+    default = test_app.client.get(f"/results/{token}")
+    explicit = test_app.client.get(f"/results/{token}?format=json")
+
+    assert default.status_code == 200
+    assert default.headers["content-type"].startswith("application/json")
+    assert explicit.status_code == 200
+    assert explicit.json() == default.json()
+
+
+def test_csv_schuetzt_sonderzeichen_im_namen(test_app) -> None:
+    game_id, token = test_app.create_game_row(count=1)
+    _answer(test_app.client, game_id, uuid4(), "Anna; die Erste", "q1", 2)
+
+    rows = _csv_rows(test_app.client.get(f"/results/{token}?format=csv"))
+
+    assert rows[1][0] == "Anna; die Erste"
+    assert len(rows[1]) == len(rows[0])
+
+
+def test_csv_alle_fragetypen_lesbar(test_app) -> None:
+    types = ["multi_select", "ordering", "anagram", "true_false", "cloze"]
+    game_id, token = test_app.create_game_row(count=5, question_types=types)
+    player = uuid4()
+    answers = [
+        ("q1", {"indices": [0, 1, 3]}),
+        ("q2", {"order": [2, 1, 0]}),
+        ("q3", {"text": "photosynthese"}),
+        ("q4", {"value": False}),
+        ("q5", {"blanks": [1, 0]}),
+    ]
+    for item, given in answers:
+        response = test_app.client.post(
+            "/answers",
+            json={
+                "game_id": str(game_id),
+                "player_id": str(player),
+                "player_name": "Anna",
+                "item_ref": item,
+                "given": given,
+            },
+        )
+        assert response.status_code == 200
+
+    # Die Reihenfolge der Optionen hängt am Spiel (Seed game_id); der Erwartungswert
+    # für die Antwort kommt deshalb aus der JSON Auswertung.
+    body = test_app.client.get(f"/results/{token}").json()
+    ordering = next(q for q in body["questions"] if q["ordinal"] == 2)
+    given_order = next(
+        entry["given_order"]
+        for entry in body["players"][0]["answers"]
+        if entry["ordinal"] == 2
+    )
+    ordering_given = " > ".join(ordering["options"][index] for index in given_order)
+
+    rows = _csv_rows(test_app.client.get(f"/results/{token}?format=csv"))
+
+    given_texts = [row[4] for row in rows[1:]]
+    solutions = [row[5] for row in rows[1:]]
+    verdicts = [row[6] for row in rows[1:]]
+    assert given_texts == [
+        "Wurzel, Blatt, Stängel",
+        ordering_given,
+        "photosynthese",
+        "Falsch",
+        "Sand | Wasser",
+    ]
+    assert solutions == [
+        "Wurzel, Blatt, Stängel",
+        "Licht > Wasser > Glucose",
+        "Photosynthese",
+        "Richtig",
+        "Licht | Wasser",
+    ]
+    expected_verdicts = [
+        "ja" if entry["correct"] else "nein" for entry in body["players"][0]["answers"]
+    ]
+    assert verdicts == expected_verdicts
+    assert verdicts[0] == "ja"
+    assert verdicts[2] == "ja"
+    assert verdicts[3:] == ["nein", "nein"]
+
+
+def test_csv_ungueltiges_format_ist_422(test_app) -> None:
+    _, token = test_app.create_game_row(count=1)
+
+    response = test_app.client.get(f"/results/{token}?format=xml")
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_csv_unbekannter_token_ist_404(test_app) -> None:
+    by_param = test_app.client.get("/results/gibt-es-nicht?format=csv")
+    by_suffix = test_app.client.get("/results/gibt-es-nicht.csv")
+
+    for response in (by_param, by_suffix):
+        assert response.status_code == 404
+        assert response.json()["error"]["code"] == "game_not_found"
+
+
+def test_csv_abgelaufene_auswertung_ist_410(test_app) -> None:
+    _, token = test_app.create_game_row(expires_days=-1)
+
+    by_param = test_app.client.get(f"/results/{token}?format=csv")
+    by_suffix = test_app.client.get(f"/results/{token}.csv")
+
+    for response in (by_param, by_suffix):
+        assert response.status_code == 410
+        assert response.json()["error"]["code"] == "game_expired"
