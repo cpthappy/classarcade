@@ -118,6 +118,19 @@ def test_ordering_und_anagram_schema_regeln() -> None:
             }
         )
 
+    for same in ("aa", "eee"):
+        with pytest.raises(ValidationError):
+            QuizQuestion.model_validate(
+                {
+                    "ordinal": 1,
+                    "type": "anagram",
+                    "prompt": "Welches Wort?",
+                    "solution": same,
+                    "explanation": "Weil.",
+                }
+            )
+        assert scramble_letters(uuid4(), 1, same) == same
+
 
 def test_ordering_api_flow(test_app) -> None:
     game_id, token = test_app.create_game_row(count=1, question_types=["ordering"])
@@ -142,8 +155,8 @@ def test_ordering_api_flow(test_app) -> None:
     wrong = _answer(test_app.client, game_id, {"order": list(reversed(correct_order))})
     assert wrong.json()["correct"] is False
 
-    broken = _answer(test_app.client, game_id, {"order": [0, 0, 1]})
-    assert broken.status_code == 422
+    for bad in ([0, 0, 1], [-1, 0, 1], [0, 1, 5], [], [0, 1]):
+        assert _answer(test_app.client, game_id, {"order": bad}).status_code == 422
 
     wrong_shape = _answer(test_app.client, game_id, {"index": 0})
     assert wrong_shape.status_code == 422
@@ -168,6 +181,9 @@ def test_anagram_api_flow(test_app) -> None:
 
     wrong = _answer(test_app.client, game_id, {"text": "falsch"})
     assert wrong.json()["correct"] is False
+
+    for bad_text in ("", "   "):
+        assert _answer(test_app.client, game_id, {"text": bad_text}).status_code == 422
 
     wrong_shape = _answer(test_app.client, game_id, {"index": 0})
     assert wrong_shape.status_code == 422

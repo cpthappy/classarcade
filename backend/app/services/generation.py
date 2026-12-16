@@ -118,7 +118,6 @@ def build_prompt(
         f"Sprache der Frage: {context.content_language}",
         f"Erzeuge Frage {ordinal} von {context.question_count}.",
         f"Schwierigkeit: {DIFFICULTY_HINTS.get(context.difficulty, DIFFICULTY_HINTS['medium'])}",
-        "Die Optionen müssen eindeutig sein und sich klar unterscheiden.",
         "Format: Markdown. Formeln in $...$ (inline) oder $$...$$ (Block).",
         "Kognitive Stufe (skill): Wähle passend zur Schwierigkeit — easy: recall oder "
         "understand; medium: understand oder apply; hard: apply oder analyze. "
@@ -128,23 +127,37 @@ def build_prompt(
         "(reines SVG ohne Skripte und ohne externe Bilder) und einen alt_text. "
         "Sonst diagram_svg weglassen.",
     ]
+    question_type = question_type_for(context, ordinal)
+    has_options = question_type in {"single_choice", "multi_select", "ordering"}
+    if has_options:
+        lines.append("Die Optionen müssen eindeutig sein und sich klar unterscheiden.")
     if context.compact:
-        lines.append(
-            f"Erklärung: ein Satz mit höchstens {COMPACT_MAX_EXPLANATION} Zeichen, "
-            "warum die richtige Antwort stimmt."
-        )
+        if question_type in {"ordering", "anagram"}:
+            lines.append(
+                f"Erklärung: ein Satz mit höchstens {COMPACT_MAX_EXPLANATION} Zeichen, "
+                "warum die Lösung stimmt."
+            )
+        else:
+            lines.append(
+                f"Erklärung: ein Satz mit höchstens {COMPACT_MAX_EXPLANATION} Zeichen, "
+                "warum die richtige Antwort stimmt."
+            )
         lines.append(
             f"Kurzmodus: prompt höchstens {COMPACT_MAX_PROMPT} Zeichen, jede Option "
             f"höchstens {COMPACT_MAX_OPTION} Zeichen (max. drei Wörter), "
             "time_limit_seconds 10–15. Wenn ein Diagramm hilft, nutze es statt "
             "langer Beschreibung."
         )
+    elif question_type in {"ordering", "anagram"}:
+        lines.append(
+            "Erklärung: 2–3 Sätze. Erkläre, warum die Lösung stimmt und welche Regel "
+            "oder Merkhilfe dahintersteht. Keine Fangfragen."
+        )
     else:
         lines.append(
             "Erklärung: 2–3 Sätze. Erkläre, warum die richtige Antwort stimmt und warum "
             "die naheliegendste falsche Antwort nicht stimmt. Keine Fangfragen."
         )
-    question_type = question_type_for(context, ordinal)
     if question_type == "multi_select":
         lines.append(
             "Fragetyp: multi_select. Vier Antwortmöglichkeiten, mindestens zwei sind "
@@ -159,7 +172,7 @@ def build_prompt(
         )
     elif question_type == "anagram":
         lines.append(
-            "Fragetyp: anagram. solution ist EIN Wort (nur Buchstaben, 2–20 Zeichen, "
+            "Fragetyp: anagram. solution ist EIN Wort (nur Buchstaben, 2–30 Zeichen, "
             "ohne Leerzeichen); der Prompt gibt einen Hinweis auf das Wort. "
             "Keine options, kein correct_index."
         )

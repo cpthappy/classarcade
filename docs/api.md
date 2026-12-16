@@ -286,7 +286,7 @@ SSE-Event kommt — ein Format, zwei Transportwege.
   `multi_select` (mindestens zwei), `ordering` (Elemente sortieren) oder `anagram`
   (Lösungswort). Bei `ordering` stehen die `options` in der **richtigen Reihenfolge**;
   die Spieler-Sicht mischt sie deterministisch (Seed `game_id` + `ordinal`), die
-  Lösung kommt erst über `POST /answers`. Bei `anagram` gibt es keine `options`;
+  Lösung kommt erst über `POST /answers`. Bei `anagram` ist `options` leer (`[]`);
   die Spieler-Sicht liefert `scrambled` (gemischte Buchstaben), die Lösung erst nach
   der Antwort.
 - **Kompetenzstufe:** `skill` ist `recall`, `understand`, `apply` oder `analyze`

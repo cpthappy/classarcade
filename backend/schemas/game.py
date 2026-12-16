@@ -147,7 +147,7 @@ def scramble_letters(game_id: UUID, ordinal: int, solution: str) -> str:
     rng = random.Random(f"scramble:{game_id}:{ordinal}")
     original = list(solution)
     letters = list(original)
-    if len(letters) > 1:
+    if len(letters) > 1 and len(set(letters)) > 1:
         while letters == original:
             rng.shuffle(letters)
     return "".join(letters)
@@ -221,6 +221,8 @@ class _AnswerFields(_QuestionFields):
             raise ValueError("anagram nutzt kein correct_index/correct_indices")
         if not self.solution or not re.fullmatch(r"[^\W\d_]{2,30}", self.solution):
             raise ValueError("anagram braucht ein Lösungswort (nur Buchstaben, 2–30)")
+        if len(set(self.solution.casefold())) < 2:
+            raise ValueError("anagram braucht mindestens zwei verschiedene Buchstaben")
         return self
 
 
