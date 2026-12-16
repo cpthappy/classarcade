@@ -158,6 +158,9 @@ def test_match_pairs_api_flow_und_auswertung(test_app) -> None:
     wrong_p2 = next(
         right["id"] for right in game["right"] if right["id"] != correct_p2
     )
+    wrong_p1 = next(
+        right["id"] for right in game["right"] if right["id"] != correct_p1
+    )
 
     first = answer("p1", correct_p1)
     assert first.status_code == 200
@@ -178,7 +181,7 @@ def test_match_pairs_api_flow_und_auswertung(test_app) -> None:
     assert retry.json()["total_score"] == 2
 
     assert answer("p2", correct_p2).json() == retry.json()
-    assert answer("p1", wrong_p2).status_code == 409
+    assert answer("p1", wrong_p1).status_code == 409
     assert answer("p9", correct_p1).status_code == 404
     assert answer("p1", "r99").status_code == 422
     assert test_app.client.post(
