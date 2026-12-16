@@ -34,6 +34,7 @@ LanguageCode = Annotated[
 
 GameType = Literal["quiz_race"]
 QuestionType = Literal["single_choice", "multi_select"]
+Skill = Literal["recall", "understand", "apply", "analyze"]
 
 
 class _BaseModel(BaseModel):
@@ -58,9 +59,16 @@ class _QuestionFields(_BaseModel):
     explanation: str = Field(
         min_length=1,
         max_length=1000,
-        description="Ein Satz Begründung; erscheint erst nach der Antwort",
+        description=(
+            "2 bis 3 Sätze: warum die richtige Antwort stimmt und warum die "
+            "naheliegendste falsche nicht; erscheint erst nach der Antwort"
+        ),
     )
     time_limit_seconds: int = Field(default=20, ge=5, le=120)
+    skill: Skill = Field(
+        default="understand",
+        description="Kognitive Stufe: recall, understand, apply, analyze",
+    )
     format: Literal["plain", "markdown"] = Field(
         default="markdown",
         description="markdown: **fett**, Listen und Formeln in $...$ / $$...$$",
@@ -170,6 +178,7 @@ class QuizQuestion(_AnswerFields):
             prompt=self.prompt,
             options=list(self.options),
             time_limit_seconds=self.time_limit_seconds,
+            skill=self.skill,
             format=self.format,
             diagram_svg=self.diagram_svg,
             alt_text=self.alt_text,
@@ -184,6 +193,7 @@ class PublicQuestion(_BaseModel):
     prompt: str
     options: list[str]
     time_limit_seconds: int
+    skill: Skill = "understand"
     format: Literal["plain", "markdown"] = "markdown"
     diagram_svg: str | None = None
     alt_text: str | None = None

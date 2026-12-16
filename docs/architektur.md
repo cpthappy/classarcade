@@ -201,13 +201,18 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
 - **`correct_index` wird nie an Spieler:innen geschickt.** Die Auswertung passiert im
   Backend beim Schreiben der Antwort — der Client schickt nur die gewählte Option und
   bekommt „richtig/falsch" zurück. Damit ist Schummeln per Browser-Konsole unmöglich.
-- **`explanation` ist MVP-Pflicht**, nicht Stretch: ein Satz, der die richtige Antwort
-  begründet. Er kostet im Prompt nichts und trägt die Selbstlerner-Erweiterung später.
+- **`explanation` ist MVP-Pflicht**, nicht Stretch: zwei bis drei Sätze, die die
+  richtige Antwort begründen und die naheliegendste falsche Antwort widerlegen. Sie
+  kostet im Prompt nichts und trägt die Selbstlerner-Erweiterung später.
 - **Reiche Inhalte:** Markdown und LaTeX (`$...$`, `$$...$$`) sind erlaubt, damit
   Mathe- und Sprachfragen nicht als Fließtext verkommen. Optional kommt ein
   `diagram_svg` mit `alt_text`; das SVG wird im Backend gegen eine Allowlist geprüft
   (keine Skripte, keine externen Referenzen) und erst dann ausgeliefert. Bilder als
   Raster sind bewusst nicht Teil von v1 — der Nexus-Plan bietet kein Bildmodell.
+- **Kognitive Tiefe:** Jede Frage trägt eine Kompetenzstufe (`skill`: recall,
+  understand, apply, analyze), die der Prompt passend zur Schwierigkeit wählt; die
+  Erklärung nennt auch die naheliegendste falsche Antwort. Die Auswertung aggregiert
+  die Trefferquote pro Stufe (`skills`).
 - Erweiterung = neues `type` plus neue Felder darunter, `schema_version` hochziehen.
   Bestehende Renderer prüfen `type` und bleiben unberührt. Konkrete Vorschläge für
   den zweiten Typ (Zuordnungsspiel, Lückentext) stehen in `spieltypen.md`.

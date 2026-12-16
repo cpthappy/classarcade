@@ -33,6 +33,17 @@
           "title": "Time Limit Seconds",
           "type": "integer"
         },
+        "skill": {
+          "default": "understand",
+          "enum": [
+            "recall",
+            "understand",
+            "apply",
+            "analyze"
+          ],
+          "title": "Skill",
+          "type": "string"
+        },
         "format": {
           "default": "markdown",
           "enum": [

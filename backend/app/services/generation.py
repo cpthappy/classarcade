@@ -100,6 +100,12 @@ def build_prompt(
         f"Schwierigkeit: {DIFFICULTY_HINTS.get(context.difficulty, DIFFICULTY_HINTS['medium'])}",
         "Die Optionen müssen eindeutig sein und sich klar unterscheiden.",
         "Format: Markdown. Formeln in $...$ (inline) oder $$...$$ (Block).",
+        "Kognitive Stufe (skill): Wähle passend zur Schwierigkeit — easy: recall oder "
+        "understand; medium: understand oder apply; hard: apply oder analyze. "
+        "recall = Fakten abrufen, understand = erklären/verstehen, apply = anwenden/"
+        "rechnen, analyze = vergleichen/ursachen analysieren. Setze das Feld skill.",
+        "Erklärung: 2–3 Sätze. Erkläre, warum die richtige Antwort stimmt und warum "
+        "die naheliegendste falsche Antwort nicht stimmt. Keine Fangfragen.",
         "Wenn ein einfaches Diagramm die Frage klarer macht, setze diagram_svg "
         "(reines SVG ohne Skripte und ohne externe Bilder) und einen alt_text. "
         "Sonst diagram_svg weglassen.",

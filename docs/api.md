@@ -261,7 +261,8 @@ SSE-Event kommt — ein Format, zwei Transportwege.
         "ordinal": 1,
         "prompt": "Welcher Teil der Pflanze fängt Licht ein?",
         "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
-        "time_limit_seconds": 20
+        "time_limit_seconds": 20,
+        "skill": "understand"
       }
     ]
   }
@@ -280,6 +281,10 @@ SSE-Event kommt — ein Format, zwei Transportwege.
 - **Fragetyp:** `type` ist `single_choice` (genau eine richtige Antwort) oder
   `multi_select` (mindestens zwei). Der Renderer zeigt bei `multi_select`
   Mehrfachauswahl; die Lösung kommt erst über `POST /answers`.
+- **Kompetenzstufe:** `skill` ist `recall`, `understand`, `apply` oder `analyze`
+  (Default `understand`); der Prompt wählt sie passend zur Schwierigkeitsstufe.
+  `explanation` erklärt in 2–3 Sätzen zusätzlich, warum die naheliegendste falsche
+  Antwort nicht stimmt.
 - 404 `game_not_found`, 410 `game_expired`.
 
 ---
@@ -506,11 +511,21 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
       "prompt": "Welcher Teil der Pflanze fängt Licht ein?",
       "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
       "correct_index": 2,
+      "skill": "understand",
       "explanation": "Das Blatt enthält Chloroplasten und liegt flach im Licht.",
       "answered": 3,
       "correct": 2,
       "correct_rate": 0.667,
       "given_counts": [0, 1, 2, 0]
+    }
+  ],
+  "skills": [
+    {
+      "skill": "understand",
+      "questions": 1,
+      "answered": 3,
+      "correct": 2,
+      "correct_rate": 0.667
     }
   ]
 }
@@ -524,6 +539,10 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
   `multi_select`); das jeweils andere ist `null`.
 - `questions[].type` ist `single_choice` oder `multi_select`. Die Lösung steht in
   `correct_index` **oder** `correct_indices` (das andere `null`).
+- `questions[].skill` ist die Kompetenzstufe der Frage (`recall`, `understand`,
+  `apply`, `analyze`). `skills` fasst das Spiel nach Stufe zusammen: `questions`,
+  `answered`, `correct`, `correct_rate` (oder `null` ohne Antworten), feste
+  Reihenfolge `recall → understand → apply → analyze`, nur vorkommende Stufen.
 - `options` und `given_counts` stehen nur hier: die Verteilung „wie oft welche Antwort
   gewählt wurde" braucht die Optionen, und die gibt es sonst nirgends in der Auswertung.
   `given_counts[i]` gehört zu `options[i]`; bei `multi_select` zählt jede gewählte

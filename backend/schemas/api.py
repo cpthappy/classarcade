@@ -13,7 +13,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from schemas.game import LanguageCode, PublicQuizRaceGame, QuestionType, QuizQuestion
+from schemas.game import (
+    LanguageCode,
+    PublicQuizRaceGame,
+    QuestionType,
+    QuizQuestion,
+    Skill,
+)
 
 
 class _ApiModel(BaseModel):
@@ -170,6 +176,7 @@ class ResultPlayer(_ApiModel):
 class ResultQuestion(_ApiModel):
     ordinal: int
     type: QuestionType = "single_choice"
+    skill: Skill = "understand"
     prompt: str
     options: list[str]
     correct_index: int | None = None
@@ -183,10 +190,19 @@ class ResultQuestion(_ApiModel):
     given_counts: list[int] = Field(default_factory=list)
 
 
+class SkillSummary(_ApiModel):
+    skill: Skill
+    questions: int
+    answered: int
+    correct: int
+    correct_rate: float | None
+
+
 class ResultsView(_ApiModel):
     game: ResultGame
     players: list[ResultPlayer]
     questions: list[ResultQuestion]
+    skills: list[SkillSummary] = Field(default_factory=list)
 
 
 class ErrorBody(_ApiModel):

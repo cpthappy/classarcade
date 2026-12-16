@@ -31,7 +31,7 @@
           "type": "array"
         },
         "explanation": {
-          "description": "Ein Satz Begründung; erscheint erst nach der Antwort",
+          "description": "2 bis 3 Sätze: warum die richtige Antwort stimmt und warum die naheliegendste falsche nicht; erscheint erst nach der Antwort",
           "maxLength": 1000,
           "minLength": 1,
           "title": "Explanation",
@@ -43,6 +43,18 @@
           "minimum": 5,
           "title": "Time Limit Seconds",
           "type": "integer"
+        },
+        "skill": {
+          "default": "understand",
+          "description": "Kognitive Stufe: recall, understand, apply, analyze",
+          "enum": [
+            "recall",
+            "understand",
+            "apply",
+            "analyze"
+          ],
+          "title": "Skill",
+          "type": "string"
         },
         "format": {
           "default": "markdown",

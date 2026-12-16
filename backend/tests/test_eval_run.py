@@ -237,3 +237,14 @@ def test_main_ungueltige_fragen_exitcode_1(tmp_path, monkeypatch: pytest.MonkeyP
 def test_main_lehnt_null_fragen_ab() -> None:
     with pytest.raises(SystemExit):
         eval_run.main(["--questions", "0"])
+
+
+def test_run_topic_zaehlt_skills(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fake(settings, context, ordinal, reference=None):
+        return _question(ordinal), 1
+
+    monkeypatch.setattr(eval_run, "generate_question", fake)
+
+    result = asyncio.run(run_topic(Settings(fireworks_api_key="x"), CONTEXT, 2))
+
+    assert result.skill_counts == {"understand": 2}
