@@ -202,6 +202,8 @@ Zeichen. Ein eigener Titel der Lehrkraft wäre eine Vertragsänderung an dieser 
   "status": "generating",
   "result_token": "rq8V2mZ1tK4pX9sL0aB7nC3dE5fG6hJ2kM4nP6qR8s",
   "expected_question_count": 5,
+  "difficulty": "medium",
+  "compact": false,
   "created_at": "2026-12-15T11:50:00Z",
   "expires_at": "2026-12-22T11:50:00Z"
 }
@@ -489,6 +491,7 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
     "content_language": "de",
     "ui_language": "de",
     "difficulty": "medium",
+    "compact": false,
     "status": "ready",
     "closed_at": null,
     "created_at": "2026-12-15T11:50:00Z",
