@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from schemas.game import (
     LanguageCode,
+    Passage,
     PublicQuizRaceGame,
     QuestionType,
     QuizQuestion,
@@ -45,6 +46,13 @@ class GameCreate(_ApiModel):
         default=False,
         description="Kurzmodus: kurze Fragen/Optionen/Erklärungen, knappes Zeitlimit",
     )
+    stimulus: bool = Field(
+        default=False,
+        description=(
+            "Gemeinsame Passage: erzeugt eine Passage (oder nutzt das Quellmaterial) "
+            "und verweist alle Fragen darauf"
+        ),
+    )
     time_limit_seconds: int = Field(
         default=20,
         ge=5,
@@ -74,6 +82,7 @@ class GameCreated(_ApiModel):
     expected_question_count: int
     difficulty: Difficulty = "medium"
     compact: bool = False
+    stimulus: bool = False
     time_limit_seconds: int = 20
     created_at: datetime
     expires_at: datetime
@@ -82,6 +91,7 @@ class GameCreated(_ApiModel):
 class PlaySnapshot(_ApiModel):
     status: str
     expected_question_count: int
+    stimulus: bool = False
     time_limit_seconds: int = 20
     created_at: datetime
     expires_at: datetime
@@ -102,12 +112,14 @@ class GameView(_ApiModel):
     content_language: str
     ui_language: str
     grade_level: str
+    passages: list[Passage] = Field(default_factory=list)
     questions: list[QuizQuestion]
 
 
 class FullGameView(_ApiModel):
     status: str
     expected_question_count: int
+    stimulus: bool = False
     time_limit_seconds: int = 20
     missing_ordinals: list[int]
     created_at: datetime
@@ -184,6 +196,7 @@ class ResultGame(_ApiModel):
     ui_language: str
     difficulty: Difficulty = "medium"
     compact: bool = False
+    stimulus: bool = False
     time_limit_seconds: int = 20
     status: str
     closed_at: datetime | None = None
@@ -218,6 +231,7 @@ class ResultQuestion(_ApiModel):
     ordinal: int
     type: QuestionType = "single_choice"
     skill: Skill = "understand"
+    passage_id: str | None = None
     prompt: str
     options: list[str] = Field(default_factory=list)
     correct_index: int | None = None
@@ -247,11 +261,21 @@ class SkillSummary(_ApiModel):
     correct_rate: float | None
 
 
+class PassageSummary(_ApiModel):
+    id: str
+    title: str | None = None
+    questions: int
+    answered: int
+    correct: int
+    correct_rate: float | None
+
+
 class ResultsView(_ApiModel):
     game: ResultGame
     players: list[ResultPlayer]
     questions: list[ResultQuestion]
     skills: list[SkillSummary] = Field(default_factory=list)
+    passages: list[PassageSummary] = Field(default_factory=list)
 
 
 class ErrorBody(_ApiModel):

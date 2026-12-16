@@ -26,6 +26,79 @@
       "title": "ClozeBlank",
       "type": "object"
     },
+    "Passage": {
+      "additionalProperties": false,
+      "description": "Passage in der Lehrkraft-/DB-Sicht.",
+      "properties": {
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "text": {
+          "maxLength": 3000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "format": {
+          "default": "markdown",
+          "enum": [
+            "plain",
+            "markdown"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "diagram_svg": {
+          "anyOf": [
+            {
+              "maxLength": 20000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Diagram Svg"
+        },
+        "alt_text": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alt Text"
+        },
+        "id": {
+          "maxLength": 10,
+          "pattern": "^p[1-9]\\d*$",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "id"
+      ],
+      "title": "Passage",
+      "type": "object"
+    },
     "QuizQuestion": {
       "additionalProperties": false,
       "description": "Eine Frage im Quiz-Rennen.",
@@ -100,6 +173,21 @@
           "default": null,
           "description": "cloze: eine Lücke pro Platzhalter",
           "title": "Blanks"
+        },
+        "passage_id": {
+          "anyOf": [
+            {
+              "maxLength": 10,
+              "pattern": "^p[1-9]\\d*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optionaler Verweis auf eine gemeinsame Passage am Spiel",
+          "title": "Passage Id"
         },
         "explanation": {
           "description": "2 bis 3 Sätze: warum die richtige Antwort stimmt und warum die naheliegendste falsche nicht; erscheint erst nach der Antwort",
@@ -295,6 +383,14 @@
       "minLength": 1,
       "title": "Grade Level",
       "type": "string"
+    },
+    "passages": {
+      "items": {
+        "$ref": "#/$defs/Passage"
+      },
+      "maxItems": 3,
+      "title": "Passages",
+      "type": "array"
     },
     "questions": {
       "items": {

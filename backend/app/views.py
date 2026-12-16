@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 from app.models import Game, GameQuestion
 from schemas.api import FullGameView, GameView, PlaySnapshot
-from schemas.game import PublicQuizRaceGame, QuizQuestion
+from schemas.game import Passage, PublicPassage, PublicQuizRaceGame, QuizQuestion
 
 
 def utc(value: datetime) -> datetime:
@@ -20,9 +20,14 @@ def questions_from_rows(rows: list[GameQuestion]) -> list[QuizQuestion]:
     return [QuizQuestion.model_validate(row.payload) for row in ordered]
 
 
+def game_passages(game: Game) -> list[Passage]:
+    return [Passage.model_validate(item) for item in (game.passages or [])]
+
+
 def public_game(game: Game, questions: list[QuizQuestion]) -> PublicQuizRaceGame | None:
     if not questions:
         return None
+    passages = game_passages(game)
     return PublicQuizRaceGame(
         schema_version=1,
         game_id=game.id,
@@ -31,6 +36,17 @@ def public_game(game: Game, questions: list[QuizQuestion]) -> PublicQuizRaceGame
         content_language=game.content_language,
         ui_language=game.ui_language,
         grade_level=game.grade_level,
+        passages=[
+            PublicPassage(
+                id=passage.id,
+                title=passage.title,
+                text=passage.text,
+                format=passage.format,
+                diagram_svg=passage.diagram_svg,
+                alt_text=passage.alt_text,
+            )
+            for passage in passages
+        ],
         questions=[question.to_public(game.id) for question in questions],
     )
 
@@ -39,6 +55,7 @@ def snapshot(game: Game, questions: list[QuizQuestion]) -> dict:
     view = PlaySnapshot(
         status=game.status,
         expected_question_count=game.question_count,
+        stimulus=bool(game.stimulus) or bool(game.passages),
         time_limit_seconds=game.time_limit_seconds or 20,
         created_at=utc(game.created_at),
         expires_at=utc(game.expires_at),
@@ -53,6 +70,7 @@ def full_view(game: Game, questions: list[QuizQuestion]) -> dict:
     view = FullGameView(
         status=game.status,
         expected_question_count=game.question_count,
+        stimulus=bool(game.stimulus) or bool(game.passages),
         time_limit_seconds=game.time_limit_seconds or 20,
         missing_ordinals=missing,
         created_at=utc(game.created_at),
@@ -66,6 +84,7 @@ def full_view(game: Game, questions: list[QuizQuestion]) -> dict:
                 content_language=game.content_language,
                 ui_language=game.ui_language,
                 grade_level=game.grade_level,
+                passages=game_passages(game),
                 questions=questions,
             )
             if questions

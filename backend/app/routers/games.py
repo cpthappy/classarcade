@@ -36,7 +36,7 @@ from app.errors import ApiError
 from app.models import Game, GameQuestion
 from app.ratelimit import DailyBudget, RateLimiter, StreamLimiter
 from app.services.events import EventBus
-from app.services.generation import GenerationService
+from app.services.generation import PASSAGE_MAX_CHARS, GenerationService
 from app.services.sources import (
     MAX_UPLOAD_BYTES,
     SourceError,
@@ -47,7 +47,7 @@ from app.services.sources import (
 )
 from app.views import full_view, questions_from_rows, snapshot, utc
 from schemas.api import CloseResponse, GameCreate, GameCreated, RegenerateResponse
-from schemas.game import QuizQuestion
+from schemas.game import Passage, QuizQuestion
 
 router = APIRouter(tags=["games"])
 
@@ -95,6 +95,7 @@ async def create_game_from_upload(
     ui_language: str = Form("de"),
     difficulty: str = Form("medium"),
     compact: bool = Form(False),
+    stimulus: bool = Form(False),
     time_limit_seconds: int = Form(20, ge=5, le=120),
     question_types: str = Form("single_choice"),
     session: AsyncSession = Depends(get_session),
@@ -112,6 +113,7 @@ async def create_game_from_upload(
             ui_language=ui_language,
             difficulty=difficulty,
             compact=compact,
+            stimulus=stimulus,
             time_limit_seconds=time_limit_seconds,
             question_types=[
                 value.strip() for value in question_types.split(",") if value.strip()
@@ -175,6 +177,16 @@ async def _create_game_record(
     generator: GenerationService,
 ) -> GameCreated:
     now = datetime.now(UTC)
+    passages: list[dict] = []
+    if payload.stimulus and source is not None:
+        passages = [
+            Passage(
+                id="p1",
+                title=payload.topic,
+                text=source.text[:PASSAGE_MAX_CHARS],
+                format="plain",
+            ).model_dump(mode="json")
+        ]
     game = Game(
         id=uuid4(),
         result_token=secrets.token_urlsafe(32),
@@ -188,6 +200,8 @@ async def _create_game_record(
         question_count=payload.question_count,
         difficulty=payload.difficulty,
         compact=payload.compact,
+        stimulus=payload.stimulus,
+        passages=passages or None,
         time_limit_seconds=payload.time_limit_seconds,
         question_types=list(payload.question_types),
         source_text=source.text if source else None,
@@ -207,6 +221,7 @@ async def _create_game_record(
         expected_question_count=game.question_count,
         difficulty=game.difficulty or "medium",
         compact=bool(game.compact),
+        stimulus=bool(game.stimulus),
         time_limit_seconds=game.time_limit_seconds or 20,
         created_at=game.created_at,
         expires_at=game.expires_at,
