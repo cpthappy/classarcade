@@ -135,6 +135,10 @@
   border-top: 1px solid var(--line);
 }
 
+.imageFallback {
+  color: var(--muted);
+}
+
 /* Formeln dürfen auf dem Handy nicht über den Rand laufen. */
 .rich :global(.katex) {
   font-size: 1.05em;

@@ -16,20 +16,31 @@ type RichTextProps = {
   className?: string;
 };
 
-// Links nur mit harmlosen Zielen zulassen. javascript: und data: werden zu einem
-// leeren Ziel, relative Pfade bleiben erlaubt. Kein rohes HTML aus dem Modell.
+// Steuerzeichen und Leerzeichen entfernen, bevor das Schema geprüft wird.
+// Browser normalisieren solche Zeichen in URLs, z. B. "java\tscript:".
+const CONTROL_OR_SPACE = /[\u0000- \u007f-\u009f]+/g;
+const SCHEME = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+
+// Links nur mit harmlosen Zielen zulassen. javascript:, data:, vbscript: und
+// Mischformen mit Steuerzeichen werden zu einem leeren Ziel. Protokoll relative
+// Ziele und Backslash Umwege werden abgelehnt, relative Pfade bleiben erlaubt.
+// Kein rohes HTML aus dem Modell.
 function safeUrl(url: string): string {
-  const trimmed = url.trim();
-  if (!trimmed) {
+  const cleaned = url.replace(CONTROL_OR_SPACE, "");
+  if (!cleaned) {
     return "";
   }
-  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) {
-    return trimmed;
+  if (cleaned.startsWith("//") || cleaned.includes("\\")) {
+    return "";
+  }
+  if (!SCHEME.test(cleaned)) {
+    // Bewusst erlaubte relative Pfade: /pfad, #anker, ./pfad, ../pfad, name.
+    return cleaned;
   }
   try {
-    const parsed = new URL(trimmed);
+    const parsed = new URL(cleaned);
     if (["http:", "https:", "mailto:", "tel:"].includes(parsed.protocol)) {
-      return trimmed;
+      return cleaned;
     }
   } catch {
     return "";
@@ -114,6 +125,8 @@ function buildComponents(inline: boolean): Components {
       </div>
     ),
     hr: () => <hr className={styles.hr} />,
+    // Keine externen Bild Anfragen: statt img nur der Alternativtext.
+    img: ({ alt }) => <span className={styles.imageFallback}>{alt || "Bild"}</span>,
   };
 }
 

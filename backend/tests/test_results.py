@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 from uuid import uuid4
+
+from app.models import GameQuestion
 
 
 def _answer(client, game_id, player_id, name, item, index):
@@ -39,6 +42,23 @@ def test_auswertung_aggregiert_pro_person_und_frage(test_app) -> None:
     assert body["questions"][0]["correct_rate"] == 0.5
     assert "correct_index" in body["questions"][0]
     assert body["questions"][0]["format"] == "markdown"
+
+
+def test_format_plain_wird_in_die_auswertung_uebernommen(test_app) -> None:
+    game_id, token = test_app.create_game_row(count=1)
+
+    async def mark_plain() -> None:
+        async with test_app.factory() as session:
+            row = await session.get(GameQuestion, (game_id, 1))
+            assert row is not None
+            row.payload = {**row.payload, "format": "plain"}
+            await session.commit()
+
+    asyncio.run(mark_plain())
+
+    body = test_app.client.get(f"/results/{token}").json()
+
+    assert body["questions"][0]["format"] == "plain"
 
 
 def test_auswertung_zeigt_verteilung_und_einzelantworten(test_app) -> None:
