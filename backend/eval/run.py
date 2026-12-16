@@ -18,7 +18,7 @@ import json
 import re
 import sys
 import time
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -67,6 +67,7 @@ class QuestionResult:
     error: str | None = None
     has_math: bool = False
     has_diagram: bool = False
+    skill: str | None = None
 
 
 @dataclass
@@ -86,6 +87,7 @@ class TopicResult:
     first_question_seconds: float | None
     total_seconds: float
     questions: list[QuestionResult]
+    skill_counts: dict[str, int] = field(default_factory=dict)
 
 
 def _words(text: str) -> set[str]:
@@ -146,6 +148,7 @@ async def _one(
             explanation=question.explanation,
             has_math="$" in text,
             has_diagram=bool(question.diagram_svg),
+            skill=question.skill,
         )
     except GenerationError as exc:
         return QuestionResult(
@@ -167,6 +170,10 @@ async def run_topic(settings: Settings, base: GameContext, count: int) -> TopicR
     questions = [first, *rest]
     duplicate_pairs, duplicate_questions, max_similarity = _duplicates(questions)
     valid_count = sum(1 for question in questions if question.valid)
+    skill_counts: dict[str, int] = {}
+    for question in questions:
+        if question.valid and question.skill:
+            skill_counts[question.skill] = skill_counts.get(question.skill, 0) + 1
 
     return TopicResult(
         topic=context.topic,
@@ -186,6 +193,7 @@ async def run_topic(settings: Settings, base: GameContext, count: int) -> TopicR
         first_question_seconds=first_seconds if first.valid else None,
         total_seconds=total,
         questions=questions,
+        skill_counts=skill_counts,
     )
 
 
@@ -219,6 +227,8 @@ def _print_questions(results: list[TopicResult]) -> None:
                 print(f"  {question.ordinal}. UNGÜLTIG: {question.error}")
                 continue
             marker = " (Retry)" if question.attempts > 1 else ""
+            if question.skill:
+                marker += f" [{question.skill}]"
             if question.has_math:
                 marker += " [Mathe]"
             if question.has_diagram:

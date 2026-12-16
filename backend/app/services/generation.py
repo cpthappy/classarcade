@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings
 from app.models import Game, GameQuestion
+from app.services.events import EventBus
 from schemas.game import GeneratedQuestion, QuizQuestion
 
 logger = logging.getLogger(__name__)
@@ -54,6 +55,7 @@ class GameContext:
     source_text: str | None = None
     question_types: tuple[str, ...] = ("single_choice",)
     difficulty: str = "medium"
+    compact: bool = False
 
 
 DIFFICULTY_HINTS = {
@@ -75,6 +77,7 @@ def context_from_game(game: Game) -> GameContext:
         source_text=game.source_text,
         question_types=tuple(game.question_types or ["single_choice"]),
         difficulty=game.difficulty or "medium",
+        compact=bool(game.compact),
     )
 
 
@@ -84,6 +87,32 @@ def question_type_for(context: GameContext, ordinal: int) -> str:
 
 
 PROMPT_SOURCE_CHARS = 6000
+COMPACT_MAX_PROMPT = 90
+COMPACT_MAX_OPTION = 30
+COMPACT_MAX_EXPLANATION = 160
+
+
+def validate_compact(question: QuizQuestion) -> None:
+    """Kurzmodus: erzwingt die Längengrenzen; Verstoß löst den Retry aus."""
+    if len(question.prompt) > COMPACT_MAX_PROMPT:
+        raise ValueError(f"Kurzmodus: prompt länger als {COMPACT_MAX_PROMPT} Zeichen")
+    for option in question.options or []:
+        if len(option) > COMPACT_MAX_OPTION:
+            raise ValueError(f"Kurzmodus: Option länger als {COMPACT_MAX_OPTION} Zeichen")
+    for blank in question.blanks or []:
+        for option in blank.options:
+            if len(option) > COMPACT_MAX_OPTION:
+                raise ValueError(
+                    f"Kurzmodus: Lücken-Option länger als {COMPACT_MAX_OPTION} Zeichen"
+                )
+    if question.text and len(question.text) > COMPACT_MAX_EXPLANATION:
+        raise ValueError("Kurzmodus: Lückentext zu lang")
+    if len(question.explanation) > COMPACT_MAX_EXPLANATION:
+        raise ValueError(
+            f"Kurzmodus: explanation länger als {COMPACT_MAX_EXPLANATION} Zeichen"
+        )
+    if not 10 <= question.time_limit_seconds <= 15:
+        raise ValueError("Kurzmodus: time_limit_seconds muss zwischen 10 und 15 liegen")
 
 
 def build_prompt(
@@ -97,17 +126,81 @@ def build_prompt(
         f"Sprache der Frage: {context.content_language}",
         f"Erzeuge Frage {ordinal} von {context.question_count}.",
         f"Schwierigkeit: {DIFFICULTY_HINTS.get(context.difficulty, DIFFICULTY_HINTS['medium'])}",
-        "Die Optionen müssen eindeutig sein und sich klar unterscheiden.",
         "Format: Markdown. Formeln in $...$ (inline) oder $$...$$ (Block).",
+        "Kognitive Stufe (skill): Wähle passend zur Schwierigkeit — easy: recall oder "
+        "understand; medium: understand oder apply; hard: apply oder analyze. "
+        "recall = Fakten abrufen, understand = erklären/verstehen, apply = anwenden/"
+        "rechnen, analyze = vergleichen/ursachen analysieren. Setze das Feld skill.",
         "Wenn ein einfaches Diagramm die Frage klarer macht, setze diagram_svg "
         "(reines SVG ohne Skripte und ohne externe Bilder) und einen alt_text. "
         "Sonst diagram_svg weglassen.",
     ]
-    if question_type_for(context, ordinal) == "multi_select":
+    question_type = question_type_for(context, ordinal)
+    has_options = question_type in {"single_choice", "multi_select", "ordering"}
+    if has_options:
+        lines.append("Die Optionen müssen eindeutig sein und sich klar unterscheiden.")
+    if context.compact:
+        if question_type in {"ordering", "anagram"}:
+            lines.append(
+                f"Erklärung: ein Satz mit höchstens {COMPACT_MAX_EXPLANATION} Zeichen, "
+                "warum die Lösung stimmt."
+            )
+        else:
+            lines.append(
+                f"Erklärung: ein Satz mit höchstens {COMPACT_MAX_EXPLANATION} Zeichen, "
+                "warum die richtige Antwort stimmt."
+            )
+        compact_line = (
+            f"Kurzmodus: prompt höchstens {COMPACT_MAX_PROMPT} Zeichen, jede Option "
+            f"höchstens {COMPACT_MAX_OPTION} Zeichen (max. drei Wörter), "
+            "time_limit_seconds 10–15. Wenn ein Diagramm hilft, nutze es statt "
+            "langer Beschreibung."
+        )
+        if question_type == "cloze":
+            compact_line += (
+                f" Lückentext höchstens {COMPACT_MAX_EXPLANATION} Zeichen, "
+                f"Optionen je Lücke höchstens {COMPACT_MAX_OPTION} Zeichen."
+            )
+        lines.append(compact_line)
+    elif question_type in {"ordering", "anagram"}:
+        lines.append(
+            "Erklärung: 2–3 Sätze. Erkläre, warum die Lösung stimmt und welche Regel "
+            "oder Merkhilfe dahintersteht. Keine Fangfragen."
+        )
+    else:
+        lines.append(
+            "Erklärung: 2–3 Sätze. Erkläre, warum die richtige Antwort stimmt und warum "
+            "die naheliegendste falsche Antwort nicht stimmt. Keine Fangfragen."
+        )
+    if question_type == "multi_select":
         lines.append(
             "Fragetyp: multi_select. Vier Antwortmöglichkeiten, mindestens zwei sind "
             "richtig, eine kurze Begründung. Setze correct_indices als Liste, "
             "kein correct_index."
+        )
+    elif question_type == "ordering":
+        lines.append(
+            "Fragetyp: ordering. Die options sind 3–6 kurze Elemente in der "
+            "RICHTIGEN Reihenfolge (z. B. Zeitleiste, Rechenweg, Satzbau); der "
+            "Prompt fordert zum Sortieren auf. Kein correct_index, kein solution."
+        )
+    elif question_type == "anagram":
+        lines.append(
+            "Fragetyp: anagram. solution ist EIN Wort (nur Buchstaben, 2–30 Zeichen, "
+            "ohne Leerzeichen); der Prompt gibt einen Hinweis auf das Wort. "
+            "Keine options, kein correct_index."
+        )
+    elif question_type == "true_false":
+        lines.append(
+            "Fragetyp: true_false. prompt ist eine kurze, eindeutige Aussage; setze "
+            "correct_value (true/false). Keine options, kein correct_index/solution."
+        )
+    elif question_type == "cloze":
+        lines.append(
+            "Fragetyp: cloze. text ist ein kurzer Lückentext mit Platzhaltern "
+            "{{1}}, {{2}} … (1–4 Lücken); blanks enthält pro Lücke options (2–6) "
+            "und correct_index; prompt ist die Aufgabenstellung (z. B. „Ergänze "
+            "die Lücken.“). Kein options-Feld, kein correct_index/solution."
         )
     else:
         lines.append(
@@ -201,7 +294,10 @@ async def generate_question(
                 raise ValueError(
                     f"Fragetyp {generated.type} statt {expected} geliefert"
                 )
-            return QuizQuestion(ordinal=ordinal, **generated.model_dump()), attempt
+            question = QuizQuestion(ordinal=ordinal, **generated.model_dump())
+            if context.compact:
+                validate_compact(question)
+            return question, attempt
         except (json.JSONDecodeError, ValidationError, ValueError) as exc:
             if attempt == 2:
                 raise GenerationError(
@@ -225,11 +321,15 @@ class GenerationService:
         self,
         session_factory: async_sessionmaker[AsyncSession],
         settings: Settings,
+        event_bus: EventBus | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._settings = settings
+        self._events = event_bus
         self._running: set[tuple[UUID, int]] = set()
         self._tasks: set[asyncio.Task] = set()
+        # Obergrenze gleichzeitiger Modellaufrufe (Schutz vor Upstream-Flut).
+        self._semaphore = asyncio.Semaphore(max(1, settings.model_max_concurrency))
 
     # -- öffentliche Einstiege -------------------------------------------------
 
@@ -240,6 +340,8 @@ class GenerationService:
         key = (game_id, ordinal)
         if key in self._running:
             return False
+        # Sofort reservieren: sonst können zwei Aufrufe vor dem Task-Start beide True sehen.
+        self._running.add(key)
         self._spawn(self._regenerate(game_id, ordinal))
         return True
 
@@ -254,14 +356,22 @@ class GenerationService:
         try:
             async with self._session_factory() as session:
                 game = await session.get(Game, game_id)
-                if game is None:
+                if game is None or game.closed_at is not None:
                     return
                 count = game.question_count
+                context = context_from_game(game)
 
-            await self._generate_question(game_id, 1)
+            await self._generate_question(game_id, 1, context=context)
             if count > 1:
+                async with self._session_factory() as session:
+                    reference = await self._reference_prompt(session, game_id)
                 await asyncio.gather(
-                    *(self._generate_question(game_id, ordinal) for ordinal in range(2, count + 1)),
+                    *(
+                        self._generate_question(
+                            game_id, ordinal, context=context, reference=reference
+                        )
+                        for ordinal in range(2, count + 1)
+                    ),
                     return_exceptions=True,
                 )
         except Exception:
@@ -271,7 +381,7 @@ class GenerationService:
 
     async def _regenerate(self, game_id: UUID, ordinal: int) -> None:
         try:
-            await self._generate_question(game_id, ordinal)
+            await self._generate_question(game_id, ordinal, reserved=True)
         except Exception:
             logger.exception("Regenerierung von Frage %s in %s abgebrochen", ordinal, game_id)
         finally:
@@ -283,22 +393,33 @@ class GenerationService:
         except Exception:
             logger.exception("Status für Spiel %s konnte nicht gesetzt werden", game_id)
 
-    async def _generate_question(self, game_id: UUID, ordinal: int) -> None:
+    async def _generate_question(
+        self,
+        game_id: UUID,
+        ordinal: int,
+        *,
+        reserved: bool = False,
+        context: GameContext | None = None,
+        reference: str | None = None,
+    ) -> None:
         key = (game_id, ordinal)
-        if key in self._running:
-            return
-        self._running.add(key)
+        if not reserved:
+            if key in self._running:
+                return
+            self._running.add(key)
         try:
-            async with self._session_factory() as session:
-                game = await session.get(Game, game_id)
-                if game is None:
-                    return
-                reference = await self._reference_prompt(session, game_id)
-                context = context_from_game(game)
+            if context is None:
+                async with self._session_factory() as session:
+                    game = await session.get(Game, game_id)
+                    if game is None or game.closed_at is not None:
+                        return
+                    reference = await self._reference_prompt(session, game_id)
+                    context = context_from_game(game)
 
-            question, attempts = await generate_question(
-                self._settings, context, ordinal, reference
-            )
+            async with self._semaphore:
+                question, attempts = await generate_question(
+                    self._settings, context, ordinal, reference
+                )
             if attempts > 1:
                 logger.info(
                     "Frage %s für Spiel %s brauchte %s Versuche",
@@ -308,6 +429,9 @@ class GenerationService:
                 )
 
             async with self._session_factory() as session:
+                game = await session.get(Game, game_id)
+                if game is None or game.closed_at is not None:
+                    return
                 row = await session.get(GameQuestion, (game_id, ordinal))
                 payload = question.model_dump(mode="json")
                 if row is None:
@@ -315,6 +439,14 @@ class GenerationService:
                 else:
                     row.payload = payload
                 await session.commit()
+            if self._events is not None:
+                self._events.publish(
+                    game_id,
+                    {
+                        "type": "question",
+                        "question": question.to_public(game_id).model_dump(mode="json"),
+                    },
+                )
         except GenerationError as exc:
             logger.warning("Frage %s für Spiel %s bleibt offen: %s", ordinal, game_id, exc)
         finally:
@@ -329,7 +461,7 @@ class GenerationService:
     async def _finalize(self, game_id: UUID) -> None:
         async with self._session_factory() as session:
             game = await session.get(Game, game_id)
-            if game is None:
+            if game is None or game.closed_at is not None:
                 return
             rows = (
                 await session.execute(
@@ -344,6 +476,17 @@ class GenerationService:
             else:
                 game.status = "partial"
             await session.commit()
+            count = game.question_count
+            status = game.status
+        if self._events is not None:
+            self._events.publish(
+                game_id,
+                {"type": "status", "status": status, "expected_question_count": count},
+            )
+            self._events.publish(
+                game_id,
+                {"type": "done", "status": status, "expected_question_count": count},
+            )
 
     async def shutdown(self) -> None:
         """Offene Generierungs-Tasks beim Herunterfahren abbrechen."""

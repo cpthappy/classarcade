@@ -33,5 +33,10 @@ Thumbs.db
 *.tfstate
 *.tfstate.*
 
+# Coverage
+.coverage
+.coverage.*
+htmlcov/
+
 # Eval-Ergebnisse
 backend/eval/results/
