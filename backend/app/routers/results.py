@@ -166,6 +166,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
             content_language=game.content_language,
             ui_language=game.ui_language,
             difficulty=game.difficulty or "medium",
+            compact=bool(game.compact),
             status=game.status,
             closed_at=utc(game.closed_at) if game.closed_at else None,
             created_at=utc(game.created_at),

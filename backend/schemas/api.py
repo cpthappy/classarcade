@@ -41,6 +41,10 @@ class GameCreate(_ApiModel):
     content_language: LanguageCode
     ui_language: LanguageCode
     difficulty: Difficulty = "medium"
+    compact: bool = Field(
+        default=False,
+        description="Kurzmodus: kurze Fragen/Optionen/Erklärungen, knappes Zeitlimit",
+    )
     source: SourceInput | None = None
     question_types: list[QuestionType] = Field(
         default_factory=lambda: ["single_choice"],
@@ -63,6 +67,7 @@ class GameCreated(_ApiModel):
     result_token: str
     expected_question_count: int
     difficulty: Difficulty = "medium"
+    compact: bool = False
     created_at: datetime
     expires_at: datetime
 
@@ -148,6 +153,7 @@ class ResultGame(_ApiModel):
     content_language: str
     ui_language: str
     difficulty: Difficulty = "medium"
+    compact: bool = False
     status: str
     closed_at: datetime | None = None
     created_at: datetime

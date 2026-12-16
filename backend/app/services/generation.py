@@ -55,6 +55,7 @@ class GameContext:
     source_text: str | None = None
     question_types: tuple[str, ...] = ("single_choice",)
     difficulty: str = "medium"
+    compact: bool = False
 
 
 DIFFICULTY_HINTS = {
@@ -76,6 +77,7 @@ def context_from_game(game: Game) -> GameContext:
         source_text=game.source_text,
         question_types=tuple(game.question_types or ["single_choice"]),
         difficulty=game.difficulty or "medium",
+        compact=bool(game.compact),
     )
 
 
@@ -85,6 +87,24 @@ def question_type_for(context: GameContext, ordinal: int) -> str:
 
 
 PROMPT_SOURCE_CHARS = 6000
+COMPACT_MAX_PROMPT = 90
+COMPACT_MAX_OPTION = 30
+COMPACT_MAX_EXPLANATION = 160
+
+
+def validate_compact(question: QuizQuestion) -> None:
+    """Kurzmodus: erzwingt die Längengrenzen; Verstoß löst den Retry aus."""
+    if len(question.prompt) > COMPACT_MAX_PROMPT:
+        raise ValueError(f"Kurzmodus: prompt länger als {COMPACT_MAX_PROMPT} Zeichen")
+    for option in question.options:
+        if len(option) > COMPACT_MAX_OPTION:
+            raise ValueError(f"Kurzmodus: Option länger als {COMPACT_MAX_OPTION} Zeichen")
+    if len(question.explanation) > COMPACT_MAX_EXPLANATION:
+        raise ValueError(
+            f"Kurzmodus: explanation länger als {COMPACT_MAX_EXPLANATION} Zeichen"
+        )
+    if not 10 <= question.time_limit_seconds <= 15:
+        raise ValueError("Kurzmodus: time_limit_seconds muss zwischen 10 und 15 liegen")
 
 
 def build_prompt(
@@ -104,12 +124,26 @@ def build_prompt(
         "understand; medium: understand oder apply; hard: apply oder analyze. "
         "recall = Fakten abrufen, understand = erklären/verstehen, apply = anwenden/"
         "rechnen, analyze = vergleichen/ursachen analysieren. Setze das Feld skill.",
-        "Erklärung: 2–3 Sätze. Erkläre, warum die richtige Antwort stimmt und warum "
-        "die naheliegendste falsche Antwort nicht stimmt. Keine Fangfragen.",
         "Wenn ein einfaches Diagramm die Frage klarer macht, setze diagram_svg "
         "(reines SVG ohne Skripte und ohne externe Bilder) und einen alt_text. "
         "Sonst diagram_svg weglassen.",
     ]
+    if context.compact:
+        lines.append(
+            f"Erklärung: ein Satz mit höchstens {COMPACT_MAX_EXPLANATION} Zeichen, "
+            "warum die richtige Antwort stimmt."
+        )
+        lines.append(
+            f"Kurzmodus: prompt höchstens {COMPACT_MAX_PROMPT} Zeichen, jede Option "
+            f"höchstens {COMPACT_MAX_OPTION} Zeichen (max. drei Wörter), "
+            "time_limit_seconds 10–15. Wenn ein Diagramm hilft, nutze es statt "
+            "langer Beschreibung."
+        )
+    else:
+        lines.append(
+            "Erklärung: 2–3 Sätze. Erkläre, warum die richtige Antwort stimmt und warum "
+            "die naheliegendste falsche Antwort nicht stimmt. Keine Fangfragen."
+        )
     if question_type_for(context, ordinal) == "multi_select":
         lines.append(
             "Fragetyp: multi_select. Vier Antwortmöglichkeiten, mindestens zwei sind "
@@ -208,7 +242,10 @@ async def generate_question(
                 raise ValueError(
                     f"Fragetyp {generated.type} statt {expected} geliefert"
                 )
-            return QuizQuestion(ordinal=ordinal, **generated.model_dump()), attempt
+            question = QuizQuestion(ordinal=ordinal, **generated.model_dump())
+            if context.compact:
+                validate_compact(question)
+            return question, attempt
         except (json.JSONDecodeError, ValidationError, ValueError) as exc:
             if attempt == 2:
                 raise GenerationError(

@@ -328,3 +328,102 @@ def test_prompt_fordert_skill_und_tiefe_erklaerung() -> None:
     assert "Kognitive Stufe (skill)" in prompt
     assert "recall" in prompt and "analyze" in prompt
     assert "2–3 Sätze" in prompt
+
+
+def test_prompt_enthaelt_kurzmodus() -> None:
+    context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=3,
+        compact=True,
+    )
+
+    prompt = build_prompt(context, 1)
+
+    assert "Kurzmodus" in prompt
+    assert "90 Zeichen" in prompt
+    assert "time_limit_seconds 10–15" in prompt
+    assert "2–3 Sätze" not in prompt
+    assert "160 Zeichen" in prompt
+
+
+def test_kurzmodus_erzwingt_kurze_antworten(monkeypatch: pytest.MonkeyPatch) -> None:
+    long_question = json.dumps(
+        {
+            "prompt": "x" * 120,
+            "options": ["A", "B", "C", "D"],
+            "correct_index": 1,
+            "explanation": "Weil B.",
+        }
+    )
+    short_question = json.dumps(
+        {
+            "prompt": "Kurz?",
+            "options": ["A", "B", "C", "D"],
+            "correct_index": 1,
+            "explanation": "Weil B.",
+            "time_limit_seconds": 12,
+        }
+    )
+    responses = iter([long_question, short_question])
+
+    async def fake_call(settings, messages, ordinal):
+        return next(responses)
+
+    monkeypatch.setattr(generation, "call_model", fake_call)
+    context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=2,
+        compact=True,
+    )
+
+    question, attempts = asyncio.run(
+        generate_question(Settings(fireworks_api_key="test"), context, 1)
+    )
+
+    assert attempts == 2
+    assert len(question.prompt) <= 90
+
+
+def test_kurzmodus_erzwingt_kurzes_zeitlimit(monkeypatch: pytest.MonkeyPatch) -> None:
+    slow_question = json.dumps(
+        {
+            "prompt": "Kurz?",
+            "options": ["A", "B", "C", "D"],
+            "correct_index": 1,
+            "explanation": "Weil B.",
+            "time_limit_seconds": 20,
+        }
+    )
+    fast_question = json.dumps(
+        {
+            "prompt": "Kurz?",
+            "options": ["A", "B", "C", "D"],
+            "correct_index": 1,
+            "explanation": "Weil B.",
+            "time_limit_seconds": 12,
+        }
+    )
+    responses = iter([slow_question, fast_question])
+
+    async def fake_call(settings, messages, ordinal):
+        return next(responses)
+
+    monkeypatch.setattr(generation, "call_model", fake_call)
+    context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=2,
+        compact=True,
+    )
+
+    question, attempts = asyncio.run(
+        generate_question(Settings(fireworks_api_key="test"), context, 1)
+    )
+
+    assert attempts == 2
+    assert question.time_limit_seconds == 12
