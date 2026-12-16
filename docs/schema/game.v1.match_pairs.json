@@ -1,0 +1,127 @@
+{
+  "$defs": {
+    "MatchPair": {
+      "additionalProperties": false,
+      "description": "Ein Begriff-Definition-Paar im Zuordnungsspiel.",
+      "properties": {
+        "id": {
+          "maxLength": 10,
+          "pattern": "^p[1-9]\\d*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "left": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Left",
+          "type": "string"
+        },
+        "right": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Right",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "left",
+        "right"
+      ],
+      "title": "MatchPair",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Vollständiges Spiel-JSON v1 für das Zuordnungsspiel.",
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "game_id": {
+      "format": "uuid",
+      "title": "Game Id",
+      "type": "string"
+    },
+    "type": {
+      "const": "match_pairs",
+      "default": "match_pairs",
+      "title": "Type",
+      "type": "string"
+    },
+    "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "content_language": {
+      "description": "Sprache des Spiels",
+      "examples": [
+        "de",
+        "en",
+        "fr-CA"
+      ],
+      "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+      "title": "Content Language",
+      "type": "string"
+    },
+    "ui_language": {
+      "description": "Sprache der Oberfläche",
+      "examples": [
+        "de",
+        "en",
+        "fr-CA"
+      ],
+      "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+      "title": "Ui Language",
+      "type": "string"
+    },
+    "grade_level": {
+      "examples": [
+        "Klasse 7"
+      ],
+      "maxLength": 50,
+      "minLength": 1,
+      "title": "Grade Level",
+      "type": "string"
+    },
+    "pairs": {
+      "items": {
+        "$ref": "#/$defs/MatchPair"
+      },
+      "maxItems": 6,
+      "minItems": 3,
+      "title": "Pairs",
+      "type": "array"
+    },
+    "extra_right": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 2,
+      "title": "Extra Right",
+      "type": "array"
+    },
+    "time_limit_seconds": {
+      "default": 120,
+      "maximum": 120,
+      "minimum": 5,
+      "title": "Time Limit Seconds",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "game_id",
+    "title",
+    "content_language",
+    "ui_language",
+    "grade_level",
+    "pairs"
+  ],
+  "title": "MatchPairsGame",
+  "type": "object"
+}

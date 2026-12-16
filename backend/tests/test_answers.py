@@ -33,6 +33,7 @@ def test_richtige_antwort_liefert_feedback(test_app) -> None:
         "correct_value": None,
         "correct_blanks": None,
         "blank_results": None,
+        "correct_right_id": None,
         "explanation": "Erklärung zu Frage 1.",
         "points": 1,
         "total_score": 1,

@@ -45,6 +45,8 @@ class Game(Base):
     compact: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     stimulus: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     passages: Mapped[list | None] = mapped_column(JSONType, nullable=True)
+    pairs: Mapped[list | None] = mapped_column(JSONType, nullable=True)
+    extra_right: Mapped[list | None] = mapped_column(JSONType, nullable=True)
     time_limit_seconds: Mapped[int] = mapped_column(
         Integer, nullable=False, default=20, server_default="20"
     )
@@ -96,6 +98,7 @@ class Answer(Base):
     given: Mapped[dict] = mapped_column(JSONType, nullable=False)
     correct: Mapped[bool] = mapped_column(Boolean, nullable=False)
     points: Mapped[int] = mapped_column(Integer, nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

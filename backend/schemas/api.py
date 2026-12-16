@@ -11,11 +11,14 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from schemas.game import (
+    GameType,
     LanguageCode,
+    MatchPair,
     Passage,
+    PublicMatchPairsGame,
     PublicQuizRaceGame,
     QuestionType,
     QuizQuestion,
@@ -36,6 +39,10 @@ class SourceInput(_ApiModel):
 
 
 class GameCreate(_ApiModel):
+    type: GameType = Field(
+        default="quiz_race",
+        description="quiz_race oder match_pairs (Zuordnungsspiel)",
+    )
     topic: str = Field(min_length=3, max_length=200)
     grade_level: str = Field(min_length=1, max_length=50)
     question_count: int = Field(default=5, ge=1, le=10)
@@ -74,9 +81,16 @@ class GameCreate(_ApiModel):
             raise ValueError("question_types dürfen sich nicht wiederholen")
         return values
 
+    @model_validator(mode="after")
+    def match_pairs_count_valid(self) -> GameCreate:
+        if self.type == "match_pairs" and not 3 <= self.question_count <= 6:
+            raise ValueError("match_pairs braucht 3 bis 6 Paare (question_count)")
+        return self
+
 
 class GameCreated(_ApiModel):
     game_id: UUID
+    type: str = "quiz_race"
     status: Literal["generating"]
     result_token: str
     expected_question_count: int
@@ -95,7 +109,7 @@ class PlaySnapshot(_ApiModel):
     time_limit_seconds: int = 20
     created_at: datetime
     expires_at: datetime
-    game: PublicQuizRaceGame | None
+    game: PublicQuizRaceGame | PublicMatchPairsGame | None
 
 
 class GameView(_ApiModel):
@@ -113,7 +127,10 @@ class GameView(_ApiModel):
     ui_language: str
     grade_level: str
     passages: list[Passage] = Field(default_factory=list)
-    questions: list[QuizQuestion]
+    questions: list[QuizQuestion] = Field(default_factory=list)
+    pairs: list[MatchPair] = Field(default_factory=list)
+    extra_right: list[str] = Field(default_factory=list)
+    time_limit_seconds: int = 20
 
 
 class FullGameView(_ApiModel):
@@ -151,14 +168,26 @@ class GivenBlanks(_ApiModel):
     blanks: list[Annotated[int, Field(ge=0)]] = Field(min_length=1, max_length=4)
 
 
-GivenAnswer = GivenIndex | GivenIndices | GivenOrder | GivenText | GivenValue | GivenBlanks
+class GivenRight(_ApiModel):
+    right_id: str = Field(pattern=r"^r[1-9]\d*$", max_length=10)
+
+
+GivenAnswer = (
+    GivenIndex
+    | GivenIndices
+    | GivenOrder
+    | GivenText
+    | GivenValue
+    | GivenBlanks
+    | GivenRight
+)
 
 
 class AnswerSubmit(_ApiModel):
     game_id: UUID
     player_id: UUID
     player_name: str = Field(min_length=1, max_length=40)
-    item_ref: str = Field(pattern=r"^q[1-9][0-9]*$")
+    item_ref: str = Field(pattern=r"^[qp][1-9][0-9]*$")
     given: GivenAnswer
 
 
@@ -171,6 +200,7 @@ class AnswerFeedback(_ApiModel):
     correct_value: bool | None = None
     correct_blanks: list[int] | None = None
     blank_results: list[bool] | None = None
+    correct_right_id: str | None = None
     explanation: str
     points: int
     total_score: int
@@ -189,6 +219,7 @@ class CloseResponse(_ApiModel):
 
 class ResultGame(_ApiModel):
     game_id: UUID
+    type: str = "quiz_race"
     title: str
     topic: str
     grade_level: str
@@ -208,12 +239,15 @@ class PlayerAnswer(_ApiModel):
     """Eine gegebene Antwort, aus Sicht der Auswertung."""
 
     ordinal: int
+    pair_id: str | None = None
     given_index: int | None = None
     given_indices: list[int] | None = None
     given_order: list[int] | None = None
     given_text: str | None = None
     given_value: bool | None = None
     given_blanks: list[int] | None = None
+    given_right_id: str | None = None
+    attempts: int = 1
     correct: bool
     points: int
 
@@ -270,12 +304,25 @@ class PassageSummary(_ApiModel):
     correct_rate: float | None
 
 
+class ResultPair(_ApiModel):
+    id: str
+    left: str
+    right: str
+    rights: list[str] = Field(default_factory=list)
+    answered: int
+    correct: int
+    correct_rate: float | None
+    attempts: int = 0
+    given_counts: list[int] = Field(default_factory=list)
+
+
 class ResultsView(_ApiModel):
     game: ResultGame
     players: list[ResultPlayer]
     questions: list[ResultQuestion]
     skills: list[SkillSummary] = Field(default_factory=list)
     passages: list[PassageSummary] = Field(default_factory=list)
+    pairs: list[ResultPair] = Field(default_factory=list)
 
 
 class ErrorBody(_ApiModel):

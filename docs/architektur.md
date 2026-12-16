@@ -138,6 +138,8 @@ games (
   compact         boolean,                    -- Kurzmodus (weniger Text)
   stimulus        boolean,                    -- gemeinsame Passage (#63)
   passages        jsonb,                      -- [{id, title, text, format, diagram_svg, alt_text}]
+  pairs           jsonb,                      -- match_pairs: [{id, left, right}] (#82)
+  extra_right     jsonb,                      -- match_pairs: optionale Ablenker
   time_limit_seconds int not null default 20, -- Zeitlimit Vorgabe pro Frage (#55)
   question_types  jsonb,                      -- z. B. ["single_choice", "multi_select"]
   source_text     text,                       -- extrahiertes Material (#33), max. 12.000 Zeichen
@@ -220,6 +222,10 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
 - Erweiterung = neues `type` plus neue Felder darunter, `schema_version` hochziehen.
   Bestehende Renderer prüfen `type` und bleiben unberührt. Konkrete Vorschläge für
   den zweiten Typ (Zuordnungsspiel, Lückentext) stehen in `spieltypen.md`.
+- **Zuordnungsspiel (`match_pairs`):** Zweiter Spieltyp mit `left`/`right`-Paaren,
+  optionalen Ablenkern und deterministisch gemischter rechter Seite. Ein Punkt pro
+  Paar, falsche Versuche werden als `attempts` gezählt; die Auswertung fasst je
+  Paar zusammen.
 - **Stimulus:** Mit `stimulus=true` erzeugt der erste Aufruf Passage und Frage 1
   gemeinsam (bei gesetztem `source_text` wird der Quelltext als Passage genutzt);
   Fragen 2–n bekommen die Passage in den Prompt und verweisen mit `passage_id`
