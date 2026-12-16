@@ -1,6 +1,6 @@
 # Class Arcade — HTTP-API-Vertrag v1
 
-**Stand:** 15.12.2026 · **Status:** Entwurf zur Abnahme durch Stream A, B und C
+**Stand:** 16.12.2026 · **Status:** Entwurf zur Abnahme durch Stream A, B und C
 **Grundlage:** `architektur.md` §2–§3 · Spiel-JSON: `backend/schemas/game.py`,
 `docs/schema/game.v1.json`, `docs/schema/game.v1.public.json`
 **Abgeglichen mit:** `backend/app/main.py`, `backend/app/config.py`, `Caddyfile`,
@@ -146,6 +146,7 @@ damit Compose-Healthcheck und Deploy-Skripte nicht angefasst werden müssen.
 | `POST` | `/api/games/{id}/questions/{ordinal}/regenerate` | Lehrkraft 🔒 | eine Frage neu erzeugen |
 | `POST` | `/api/answers` | Spieler:in | Antwort abgeben, sofortiges Feedback |
 | `GET` | `/api/results/{token}` | Lehrkraft 🔒 | Auswertung pro Frage und pro Person |
+| `GET` | `/api/results/{token}.csv` | Lehrkraft 🔒 | dasselbe als CSV für Excel (gleichwertig `?format=csv`) |
 | `POST` | `/api/games/{id}/close` | Lehrkraft 🔒 | Spiel beenden; danach 410 `game_closed`, Auswertung bleibt lesbar |
 | `GET` | `/api/health/live`, `/api/health/ready` | Infra | Liveness/Readiness (bestehend, Route ohne Präfix: `/health/...`) |
 
@@ -585,6 +586,29 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
   „niemand hat geantwortet" nicht als „alle falsch" gelesen wird.
 - 404 für unbekannte Tokens, **ohne** Hinweis, ob die ID existiert; 410 abgelaufen.
 - Token-Vergleich in konstanter Zeit (`secrets.compare_digest`).
+
+**CSV Ausgabe.** `GET /api/results/{token}?format=csv` oder gleichwertig
+`GET /api/results/{token}.csv` liefert dieselbe Auswertung als Tabelle für Excel.
+Der Token steht wie bei JSON im Pfad, die Prüfungen sind dieselben.
+
+- `format` ist `json` (Default) oder `csv`; jeder andere Wert antwortet mit
+  422 `validation_error`.
+- `Content-Type: text/csv; charset=utf-8`, dazu
+  `Content-Disposition: attachment; filename="ergebnisse-{game_id}.csv"`.
+- UTF-8 mit BOM, Trennzeichen Semikolon, Zeilenende CRLF. Zellen mit Semikolon,
+  Anführungszeichen oder Zeilenumbruch werden gequotet.
+- Eine Zeile pro Person und Frage. Personen stehen in derselben Reihenfolge wie
+  `players` (Punkte absteigend, dann Name), Fragen aufsteigend nach `ordinal`.
+  Auch nicht beantwortete Fragen bekommen eine Zeile; `Antwort`, `Richtig` und
+  `Punkte` bleiben dort leer.
+- Spalten: `Spieler`, `Frage`, `Kompetenz`, `Aufgabe`, `Antwort`, `Lösung`,
+  `Richtig`, `Punkte`. `Richtig` ist `ja`, `nein` oder leer. `Antwort` und
+  `Lösung` nennen bei Auswahlfragen den Text der Option (mehrere mit `, `
+  getrennt), bei `ordering` die Reihenfolge mit ` > ` verbunden, bei `cloze`
+  die gewählten Optionen je Lücke mit ` | ` verbunden, bei `true_false`
+  `Richtig` oder `Falsch` und bei `anagram` das eingetippte Wort.
+- Unbekannter Token → 404 `game_not_found`, abgelaufen → 410 `game_expired`,
+  jeweils im JSON Fehlerumschlag aus §2.
 
 ### 4.8 `POST /api/games/{id}/close` 🔒
 
