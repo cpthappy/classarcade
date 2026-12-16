@@ -2,6 +2,16 @@
   "additionalProperties": false,
   "description": "Was das Modell pro Aufruf liefert — ohne ``ordinal``, das setzt der Aufrufer.\n\nDas ist das Schema für ``response_format`` in der Generierung. Es ist bewusst\nnicht das Spiel-Schema: Titel, Sprachen und Position gehören zur Hülle.",
   "properties": {
+    "type": {
+      "default": "single_choice",
+      "description": "single_choice: genau eine Antwort; multi_select: mehrere",
+      "enum": [
+        "single_choice",
+        "multi_select"
+      ],
+      "title": "Type",
+      "type": "string"
+    },
     "prompt": {
       "maxLength": 500,
       "minLength": 1,
@@ -17,12 +27,6 @@
       "minItems": 2,
       "title": "Options",
       "type": "array"
-    },
-    "correct_index": {
-      "description": "Index in options. Wird nie an Spieler:innen ausgeliefert.",
-      "minimum": 0,
-      "title": "Correct Index",
-      "type": "integer"
     },
     "explanation": {
       "description": "Ein Satz Begründung; erscheint erst nach der Antwort",
@@ -75,12 +79,41 @@
       "default": null,
       "description": "Alternativtext; Pflicht, sobald diagram_svg gesetzt ist",
       "title": "Alt Text"
+    },
+    "correct_index": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "single_choice: Index in options; nie an Spieler:innen ausliefern",
+      "title": "Correct Index"
+    },
+    "correct_indices": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "multi_select: mindestens zwei Indizes in options",
+      "title": "Correct Indices"
     }
   },
   "required": [
     "prompt",
     "options",
-    "correct_index",
     "explanation"
   ],
   "title": "GeneratedQuestion",

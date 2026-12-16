@@ -87,6 +87,8 @@ async def create_game_from_upload(
     question_count: int = Form(5, ge=1, le=10),
     content_language: str = Form("de"),
     ui_language: str = Form("de"),
+    difficulty: str = Form("medium"),
+    question_types: str = Form("single_choice"),
     session: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
     generator: GenerationService = Depends(get_generator),
@@ -100,6 +102,10 @@ async def create_game_from_upload(
             question_count=question_count,
             content_language=content_language,
             ui_language=ui_language,
+            difficulty=difficulty,
+            question_types=[
+                value.strip() for value in question_types.split(",") if value.strip()
+            ],
         )
     except ValidationError as exc:
         raise ApiError(422, "validation_error", "Die Anfrage ist ungültig.") from exc
@@ -170,6 +176,8 @@ async def _create_game_record(
         content_language=payload.content_language,
         ui_language=payload.ui_language,
         question_count=payload.question_count,
+        difficulty=payload.difficulty,
+        question_types=list(payload.question_types),
         source_text=source.text if source else None,
         source_kind=source.kind if source else None,
         created_at=now,
@@ -185,6 +193,7 @@ async def _create_game_record(
         status="generating",
         result_token=game.result_token,
         expected_question_count=game.question_count,
+        difficulty=game.difficulty or "medium",
         created_at=game.created_at,
         expires_at=game.expires_at,
     )

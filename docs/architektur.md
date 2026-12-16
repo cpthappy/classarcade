@@ -58,7 +58,7 @@ Eine App, drei Sichten, die dieselben Daten lesen:
 
 | Route | Rolle | Daten |
 |---|---|---|
-| `/create` | Lehrkraft: Thema + Klassenstufe, Generierung live verfolgen, Fragen einzeln neu erzeugen | `POST /games`, SSE (`GET /games/{id}/events`), `POST /games/{id}/questions/{ordinal}/regenerate` |
+| `/create` | Lehrkraft: Thema + Klassenstufe (optional Quelle/PDF), Generierung live verfolgen, Fragen einzeln neu erzeugen | `POST /games`, `POST /games/upload`, SSE (`GET /games/{id}/events`), `POST /games/{id}/questions/{ordinal}/regenerate` |
 | `/game/{id}` | Vorschau + Teilen: QR-Code, Spiel-Link, geheimer Auswertungs-Link | `GET /games/{id}` (voll, inkl. Lösungen, **nur mit `result_token`**) |
 | `/play/{id}` | Schüler:in: Name eingeben, Spiel spielen, Punkte | `GET /games/{id}/play` (ohne Lösungen), `POST /answers` |
 | `/results/{token}` | Lehrkraft: wer hatte was falsch, welche Frage war zu schwer | `GET /results/{token}` |
@@ -134,6 +134,10 @@ games (
   content_language text not null,            -- Sprache des Spiels
   ui_language     text not null,             -- Sprache der Oberfläche
   question_count  int not null,
+  difficulty      text,                       -- easy | medium | hard (#52)
+  question_types  jsonb,                      -- z. B. ["single_choice", "multi_select"]
+  source_text     text,                       -- extrahiertes Material (#33), max. 12.000 Zeichen
+  source_kind     text,                       -- url | youtube | pdf | docx | text
   created_at      timestamptz not null default now(),
   expires_at      timestamptz not null       -- created_at + 7 Tage
 )
@@ -206,6 +210,9 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
 - Erweiterung = neues `type` plus neue Felder darunter, `schema_version` hochziehen.
   Bestehende Renderer prüfen `type` und bleiben unberührt. Konkrete Vorschläge für
   den zweiten Typ (Zuordnungsspiel, Lückentext) stehen in `spieltypen.md`.
+- **Fragetypen:** `questions[].type` ist `single_choice` (Default, `correct_index`)
+  oder `multi_select` (`correct_indices`, mindestens zwei). Die Typen werden reihum
+  auf die Fragen verteilt (`question_types` am Spiel).
 
 ---
 

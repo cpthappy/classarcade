@@ -153,6 +153,55 @@ def test_nicht_ascii_token_in_auswertung_ist_404(test_app) -> None:
     assert response.json()["error"]["code"] == "game_not_found"
 
 
+def test_gemischt_fragetypen_werden_verteilt(test_app) -> None:
+    response = _create(
+        test_app.client,
+        question_count=3,
+        question_types=["single_choice", "multi_select"],
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    snapshot = test_app.wait_status(body["game_id"])
+    types = [question["type"] for question in snapshot["game"]["questions"]]
+    assert types == ["single_choice", "multi_select", "single_choice"]
+
+    multi = snapshot["game"]["questions"][1]
+    assert "correct_indices" not in multi
+    assert "correct_index" not in multi
+
+    full = test_app.client.get(
+        f"/games/{body['game_id']}",
+        headers={"Authorization": f"Bearer {body['result_token']}"},
+    ).json()
+    assert full["game"]["questions"][1]["correct_indices"] == [0, 1, 3]
+    assert full["game"]["questions"][1]["correct_index"] is None
+
+
+def test_unbekannter_fragetyp_wird_abgelehnt(test_app) -> None:
+    response = _create(test_app.client, question_types=["single_choice", "free_text"])
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_schwierigkeit_wird_gespeichert(test_app) -> None:
+    response = _create(test_app.client, difficulty="hard")
+
+    assert response.status_code == 201
+    assert response.json()["difficulty"] == "hard"
+    game = _stored_game(test_app, response.json()["game_id"])
+    assert game is not None
+    assert game.difficulty == "hard"
+
+
+def test_unbekannte_schwierigkeit_wird_abgelehnt(test_app) -> None:
+    response = _create(test_app.client, difficulty="extrem")
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+
+
 def test_zusatzfelder_werden_abgelehnt(test_app) -> None:
     response = _create(test_app.client, title="extra")
 
@@ -240,3 +289,58 @@ def test_upload_zu_gross_ist_413(test_app) -> None:
 
     assert response.status_code == 413
     assert response.json()["error"]["code"] == "source_too_large"
+
+
+def test_upload_mit_fragetypen(test_app) -> None:
+    response = test_app.client.post(
+        "/games/upload",
+        files={"file": ("notizen.txt", b"Photosynthese braucht Licht.", "text/plain")},
+        data={
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "question_count": "1",
+            "content_language": "de",
+            "ui_language": "de",
+            "question_types": "multi_select",
+        },
+    )
+
+    assert response.status_code == 201
+    snapshot = test_app.wait_status(response.json()["game_id"])
+    assert snapshot["game"]["questions"][0]["type"] == "multi_select"
+
+
+def test_upload_unbekannter_fragetyp_422(test_app) -> None:
+    response = test_app.client.post(
+        "/games/upload",
+        files={"file": ("notizen.txt", b"Photosynthese braucht Licht.", "text/plain")},
+        data={
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "question_count": "1",
+            "content_language": "de",
+            "ui_language": "de",
+            "question_types": "foo",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_upload_unbekannte_schwierigkeit_422(test_app) -> None:
+    response = test_app.client.post(
+        "/games/upload",
+        files={"file": ("notizen.txt", b"Photosynthese braucht Licht.", "text/plain")},
+        data={
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "question_count": "1",
+            "content_language": "de",
+            "ui_language": "de",
+            "difficulty": "extrem",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"

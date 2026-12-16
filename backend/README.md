@@ -51,7 +51,7 @@ der CI gegen den Postgres-Service.
 
 - `correct_index` und `explanation` verlassen das Backend nie Richtung Spieler:in.
   `QuizRaceGame.to_public()` liefert die Sicht für `/play/{id}`.
-- Ausgewertet wird im Backend über `QuizQuestion.is_correct()`.
+- Ausgewertet wird im Backend über `QuizQuestion.is_correct_given()`.
 - Strukturelle Änderungen erhöhen `SCHEMA_VERSION` und legen neue Exportdateien an,
   statt die alten zu überschreiben.
 - Keine Lösungen in Logs, keine Tokens in URLs außer `/results/{token}`.

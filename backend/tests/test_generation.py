@@ -56,6 +56,77 @@ def test_prompt_enthaelt_markdown_und_diagramm_hinweis() -> None:
     assert "diagram_svg" in prompt
 
 
+def test_prompt_enthaelt_schwierigkeit() -> None:
+    context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=3,
+        difficulty="hard",
+    )
+
+    prompt = build_prompt(context, 1)
+
+    assert "schwer" in prompt
+    assert "Transfer" in prompt
+
+
+def test_prompt_fordert_multi_select_an() -> None:
+    context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=4,
+        question_types=("single_choice", "multi_select"),
+    )
+
+    prompt = build_prompt(context, 2)
+
+    assert "multi_select" in prompt
+    assert "correct_indices" in prompt
+
+
+def test_falscher_fragetyp_loest_retry_aus(monkeypatch: pytest.MonkeyPatch) -> None:
+    single = json.dumps(
+        {
+            "type": "single_choice",
+            "prompt": "Nur eine richtig?",
+            "options": ["A", "B", "C", "D"],
+            "correct_index": 1,
+            "explanation": "Weil B.",
+        }
+    )
+    multi = json.dumps(
+        {
+            "type": "multi_select",
+            "prompt": "Mehrere richtig?",
+            "options": ["A", "B", "C", "D"],
+            "correct_indices": [0, 2],
+            "explanation": "Weil A und C.",
+        }
+    )
+    responses = iter([single, multi])
+
+    async def fake_call(settings, messages, ordinal):
+        return next(responses)
+
+    monkeypatch.setattr(generation, "call_model", fake_call)
+    context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=2,
+        question_types=("multi_select",),
+    )
+
+    question, attempts = asyncio.run(
+        generate_question(Settings(fireworks_api_key="test"), context, 1)
+    )
+
+    assert question.type == "multi_select"
+    assert attempts == 2
+
+
 def test_prompt_enthaelt_quelle() -> None:
     context = GameContext(
         topic="Photosynthese",
@@ -160,3 +231,19 @@ def test_call_model_meldet_fehlenden_inhalt(monkeypatch: pytest.MonkeyPatch) -> 
 
     with pytest.raises(GenerationError, match="ohne Inhalt"):
         asyncio.run(call_model(Settings(fireworks_api_key="test"), [], 1))
+
+
+def test_prompt_typabhaengige_antwortregel() -> None:
+    single = build_prompt(CONTEXT, 1)
+    multi_context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=2,
+        question_types=("multi_select",),
+    )
+    multi = build_prompt(multi_context, 1)
+
+    assert "genau eine ist richtig" in single
+    assert "mindestens zwei sind" in multi
+    assert "genau eine" not in multi

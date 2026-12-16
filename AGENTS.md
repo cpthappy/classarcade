@@ -33,7 +33,7 @@ Ohne Docker: `cd backend && python -m pytest` und `cd frontend && npm run typech
   Wahrheit. Änderungen daran brauchen einen Export (`python -m schemas.export`) und
   eine Absprache mit Stream B.
 - **Lösungen bleiben im Backend:** `correct_index` und `explanation` nie an
-  `/play/{id}` ausliefern. Bewertung nur über `is_correct()`.
+  `/play/{id}` ausliefern. Bewertung nur über `is_correct_given()` im Backend.
 - **Keine Secrets im Repo.** Alles über `.env`, Vorlage ist `.env.example`.
 - **Kein Auth, keine User-Tabelle, kein WebSocket** im MVP. Der Link ist das Token.
 - **Kleine Commits**, ein Thema pro Commit, Deutsch im Commit-Text wie bisher.

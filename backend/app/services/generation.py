@@ -52,6 +52,18 @@ class GameContext:
     content_language: str
     question_count: int
     source_text: str | None = None
+    question_types: tuple[str, ...] = ("single_choice",)
+    difficulty: str = "medium"
+
+
+DIFFICULTY_HINTS = {
+    "easy": "einfach: Grundlagen abfragen, klare Distraktoren",
+    "medium": "mittel: Verstehen und Anwenden, plausible Distraktoren",
+    "hard": (
+        "schwer: Transfer und Analyse, nah beieinanderliegende Distraktoren, "
+        "keine Fangfragen"
+    ),
+}
 
 
 def context_from_game(game: Game) -> GameContext:
@@ -61,7 +73,14 @@ def context_from_game(game: Game) -> GameContext:
         content_language=game.content_language,
         question_count=game.question_count,
         source_text=game.source_text,
+        question_types=tuple(game.question_types or ["single_choice"]),
+        difficulty=game.difficulty or "medium",
     )
+
+
+def question_type_for(context: GameContext, ordinal: int) -> str:
+    types = context.question_types or ("single_choice",)
+    return types[(ordinal - 1) % len(types)]
 
 
 PROMPT_SOURCE_CHARS = 6000
@@ -77,13 +96,24 @@ def build_prompt(
         f"Klassenstufe: {context.grade_level}",
         f"Sprache der Frage: {context.content_language}",
         f"Erzeuge Frage {ordinal} von {context.question_count}.",
-        "Vier Antwortmöglichkeiten, genau eine richtig, eine kurze Begründung.",
+        f"Schwierigkeit: {DIFFICULTY_HINTS.get(context.difficulty, DIFFICULTY_HINTS['medium'])}",
         "Die Optionen müssen eindeutig sein und sich klar unterscheiden.",
         "Format: Markdown. Formeln in $...$ (inline) oder $$...$$ (Block).",
         "Wenn ein einfaches Diagramm die Frage klarer macht, setze diagram_svg "
         "(reines SVG ohne Skripte und ohne externe Bilder) und einen alt_text. "
         "Sonst diagram_svg weglassen.",
     ]
+    if question_type_for(context, ordinal) == "multi_select":
+        lines.append(
+            "Fragetyp: multi_select. Vier Antwortmöglichkeiten, mindestens zwei sind "
+            "richtig, eine kurze Begründung. Setze correct_indices als Liste, "
+            "kein correct_index."
+        )
+    else:
+        lines.append(
+            "Fragetyp: single_choice. Vier Antwortmöglichkeiten, genau eine ist "
+            "richtig, eine kurze Begründung. Setze correct_index."
+        )
     if context.source_text:
         lines.extend(
             [
@@ -166,8 +196,13 @@ async def generate_question(
         content = await call_model(settings, messages, ordinal)
         try:
             generated = GeneratedQuestion.model_validate(json.loads(content))
+            expected = question_type_for(context, ordinal)
+            if generated.type != expected:
+                raise ValueError(
+                    f"Fragetyp {generated.type} statt {expected} geliefert"
+                )
             return QuizQuestion(ordinal=ordinal, **generated.model_dump()), attempt
-        except (json.JSONDecodeError, ValidationError) as exc:
+        except (json.JSONDecodeError, ValidationError, ValueError) as exc:
             if attempt == 2:
                 raise GenerationError(
                     f"Frage {ordinal} blieb ungültig: {exc}", attempts=2

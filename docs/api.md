@@ -167,6 +167,8 @@ kommt über `/events` oder den Snapshot.
   "question_count": 5,
   "content_language": "de",
   "ui_language": "de",
+  "difficulty": "medium",
+  "question_types": ["single_choice", "multi_select"],
   "source": { "type": "url", "url": "https://example.org/photosynthese" }
 }
 ```
@@ -178,6 +180,8 @@ kommt über `/events` oder den Snapshot.
 | `question_count` | ja | 1–10, MVP-Default im Frontend: 5 |
 | `content_language` | ja | Sprache der Fragen |
 | `ui_language` | ja | Sprache der Oberfläche |
+| `difficulty` | nein | `easy`, `medium` (Default) oder `hard`; steuert den Prompt (Grundlagen vs. Transfer) |
+| `question_types` | nein | `single_choice` und/oder `multi_select`; wird reihum auf die Fragen verteilt. Default: `["single_choice"]` |
 | `source` | nein | `type`: `url` oder `youtube`; `url` http(s). Das Material wird bei der Erstellung extrahiert und im Spiel gespeichert. |
 
 **Titel.** Der Request hat kein `title` Feld. Das Backend setzt `title` beim Anlegen
@@ -214,7 +218,7 @@ Spiel aus einer Datei, `multipart/form-data`:
 | Feld | Pflicht | Regel |
 |---|---|---|
 | `file` | ja | PDF, DOCX, TXT oder MD, maximal 5 MB |
-| `topic`, `grade_level`, `question_count`, `content_language`, `ui_language` | ja | wie §4.1 |
+| `topic`, `grade_level`, `question_count`, `content_language`, `ui_language` | ja | wie §4.1 (inkl. optional `difficulty`, `question_types`) |
 
 Antwort wie §4.1 (201 + `result_token`). Fehler: 413 `source_too_large`,
 422 `source_unreadable`.
@@ -270,6 +274,9 @@ SSE-Event kommt — ein Format, zwei Transportwege.
   mit KaTeX/MathJax gesetzt. Optional liefert `diagram_svg` ein **serverseitig
   bereinigtes** SVG (Allowlist, keine Skripte oder externen Referenzen) mit
   Pflicht-`alt_text`. `format` ist `markdown` (Default) oder `plain`.
+- **Fragetyp:** `type` ist `single_choice` (genau eine richtige Antwort) oder
+  `multi_select` (mindestens zwei). Der Renderer zeigt bei `multi_select`
+  Mehrfachauswahl; die Lösung kommt erst über `POST /answers`.
 - 404 `game_not_found`, 410 `game_expired`.
 
 ---
@@ -407,7 +414,10 @@ schickt nie eine Bewertung.
 | `player_id` | UUIDv4, **vom Client erzeugt** und in `localStorage` gehalten. Trennt zwei „Anna" in derselben Klasse. Kein Account, kein Login. |
 | `player_name` | 1–40 Zeichen, Anzeigename. Änderbar; Ergebnisse gruppieren über `player_id`, nicht über den Namen. |
 | `item_ref` | `q<ordinal>` bei `quiz_race`. Typagnostisch wie die Antwort-Tabelle. |
-| `given` | typabhängig; bei `quiz_race`: `{"index": <int>}` innerhalb der Optionen |
+| `given` | typabhängig: bei `single_choice` `{"index": <int>}`, bei `multi_select` `{"indices": [<int>, …]}` (mindestens zwei, eindeutig) |
+
+**Bewertung:** `single_choice` exakt ein Index; `multi_select` nur, wenn die Menge
+genau der Lösung entspricht (keine Teilpunkte in v1). Reihenfolge der Indizes ist egal.
 
 **Response 200**
 
@@ -415,11 +425,15 @@ schickt nie eine Bewertung.
 {
   "correct": true,
   "correct_index": 2,
+  "correct_indices": null,
   "explanation": "Das Blatt enthält Chloroplasten und liegt flach im Licht.",
   "points": 1,
   "total_score": 3
 }
 ```
+
+Bei `multi_select` ist `correct_index` `null` und `correct_indices` enthält die
+Lösungsmenge.
 
 - `correct_index` und `explanation` kommen **erst hier** — nach der Abgabe.
   Das ist die einzige Stelle, an der Spieler:innen Lösungen sehen, und sie
@@ -456,6 +470,7 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
     "grade_level": "Klasse 7",
     "content_language": "de",
     "ui_language": "de",
+    "difficulty": "medium",
     "status": "ready",
     "created_at": "2026-12-15T11:50:00Z",
     "expires_at": "2026-12-22T11:50:00Z"
@@ -493,9 +508,14 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
 - `answers` je Person enthält nur die tatsächlich abgegebenen Antworten, aufsteigend
   nach `ordinal`. Wer eine Frage übersprungen hat, taucht dort nicht auf. Damit sieht
   die Lehrkraft je Person, welche Frage richtig und welche falsch war.
+  Je Antwort: `given_index` (bei `single_choice`) **oder** `given_indices` (bei
+  `multi_select`); das jeweils andere ist `null`.
+- `questions[].type` ist `single_choice` oder `multi_select`. Die Lösung steht in
+  `correct_index` **oder** `correct_indices` (das andere `null`).
 - `options` und `given_counts` stehen nur hier: die Verteilung „wie oft welche Antwort
   gewählt wurde" braucht die Optionen, und die gibt es sonst nirgends in der Auswertung.
-  `given_counts[i]` gehört zu `options[i]`, die Summe ist `answered`.
+  `given_counts[i]` gehört zu `options[i]`; bei `multi_select` zählt jede gewählte
+  Option einzeln, die Summe kann also größer als `answered` sein.
 - `correct_rate` ist `correct / answered` oder `null` bei `answered = 0` — damit
   „niemand hat geantwortet" nicht als „alle falsch" gelesen wird.
 - 404 für unbekannte Tokens, **ohne** Hinweis, ob die ID existiert; 410 abgelaufen.
@@ -544,7 +564,7 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
 | Ort | Änderung |
 |---|---|
 | `answers` | zusätzliche Spalte `player_id uuid not null`, Unique-Index `(game_id, player_id, item_ref)` |
-| `games` | neu in #33: `source_text` (extrahiertes Material, max. 12.000 Zeichen) und `source_kind` (`url`/`youtube`/`pdf`/`docx`/`text`); Migration `0002` |
+| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47) und `difficulty` (#52); Migrationen `0002`–`0004` |
 | `games_questions` | unverändert |
 | `backend/schemas/api.py` | **neu in M2**: Request/Response-Modelle für alle Endpunkte oben |
 | `backend/app/routers/` | **neu in M2**: `games.py`, `answers.py`, `results.py` — ohne `/api`-Präfix in `main.py` einbinden |

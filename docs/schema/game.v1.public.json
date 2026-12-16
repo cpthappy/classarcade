@@ -9,6 +9,15 @@
           "title": "Ordinal",
           "type": "integer"
         },
+        "type": {
+          "default": "single_choice",
+          "enum": [
+            "single_choice",
+            "multi_select"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
         "prompt": {
           "title": "Prompt",
           "type": "string"

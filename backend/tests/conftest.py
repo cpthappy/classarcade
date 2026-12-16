@@ -33,10 +33,29 @@ def question_payload(ordinal: int, correct_index: int = 2) -> dict[str, Any]:
     return {
         **QUESTION_PAYLOAD,
         "ordinal": ordinal,
+        "type": "single_choice",
         "prompt": f"Frage {ordinal}: Welcher Teil der Pflanze fängt Licht ein?",
         "correct_index": correct_index,
         "explanation": f"Erklärung zu Frage {ordinal}.",
     }
+
+
+def multi_question_payload(ordinal: int) -> dict[str, Any]:
+    return {
+        "ordinal": ordinal,
+        "type": "multi_select",
+        "prompt": f"Frage {ordinal}: Welche Teile gehören zur Pflanze?",
+        "options": ["Wurzel", "Blatt", "Stein", "Stängel"],
+        "correct_indices": [0, 1, 3],
+        "explanation": f"Erklärung zu Frage {ordinal} (mehrere richtig).",
+        "time_limit_seconds": 20,
+    }
+
+
+def payload_for(ordinal: int, question_type: str) -> dict[str, Any]:
+    if question_type == "multi_select":
+        return multi_question_payload(ordinal)
+    return question_payload(ordinal)
 
 
 class FakeGenerator:
@@ -62,14 +81,16 @@ class FakeGenerator:
             game = await session.get(Game, game_id)
             if game is None:
                 return
+            types = game.question_types or ["single_choice"]
             for ordinal in range(1, game.question_count + 1):
                 if ordinal in self.fail_ordinals:
                     continue
+                question_type = types[(ordinal - 1) % len(types)]
                 session.add(
                     GameQuestion(
                         game_id=game_id,
                         ordinal=ordinal,
-                        payload=question_payload(ordinal),
+                        payload=payload_for(ordinal, question_type),
                     )
                 )
             if len(self.fail_ordinals) == 0:
@@ -82,15 +103,18 @@ class FakeGenerator:
 
     async def _fill_one(self, game_id: UUID, ordinal: int) -> None:
         async with self._factory() as session:
+            game = await session.get(Game, game_id)
+            if game is None:
+                return
+            types = game.question_types or ["single_choice"]
+            question_type = types[(ordinal - 1) % len(types)]
             row = await session.get(GameQuestion, (game_id, ordinal))
-            payload = question_payload(ordinal)
+            payload = payload_for(ordinal, question_type)
             if row is None:
                 session.add(GameQuestion(game_id=game_id, ordinal=ordinal, payload=payload))
             else:
                 row.payload = payload
-            game = await session.get(Game, game_id)
-            if game is not None:
-                game.status = "ready"
+            game.status = "ready"
             await session.commit()
 
 
@@ -120,12 +144,15 @@ class TestApp:
         expires_days: float = 7,
         count: int = 2,
         with_questions: bool = True,
+        question_types: list[str] | None = None,
+        difficulty: str = "medium",
     ) -> tuple[UUID, str]:
         from datetime import datetime, timedelta
 
         game_id = uuid4()
         token = f"token-{game_id}"
         now = datetime.now(UTC)
+        types = question_types or ["single_choice"]
 
         async def insert() -> None:
             async with self.factory() as session:
@@ -141,17 +168,20 @@ class TestApp:
                         content_language="de",
                         ui_language="de",
                         question_count=count,
+                        difficulty=difficulty,
+                        question_types=types,
                         created_at=now,
                         expires_at=now + timedelta(days=expires_days),
                     )
                 )
                 if with_questions:
                     for ordinal in range(1, count + 1):
+                        question_type = types[(ordinal - 1) % len(types)]
                         session.add(
                             GameQuestion(
                                 game_id=game_id,
                                 ordinal=ordinal,
-                                payload=question_payload(ordinal),
+                                payload=payload_for(ordinal, question_type),
                             )
                         )
                 await session.commit()

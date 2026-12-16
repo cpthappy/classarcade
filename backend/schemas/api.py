@@ -8,16 +8,19 @@ Antworten und Auswertung.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from schemas.game import LanguageCode, PublicQuizRaceGame, QuizQuestion
+from schemas.game import LanguageCode, PublicQuizRaceGame, QuestionType, QuizQuestion
 
 
 class _ApiModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+Difficulty = Literal["easy", "medium", "hard"]
 
 
 class SourceInput(_ApiModel):
@@ -31,7 +34,21 @@ class GameCreate(_ApiModel):
     question_count: int = Field(default=5, ge=1, le=10)
     content_language: LanguageCode
     ui_language: LanguageCode
+    difficulty: Difficulty = "medium"
     source: SourceInput | None = None
+    question_types: list[QuestionType] = Field(
+        default_factory=lambda: ["single_choice"],
+        min_length=1,
+        max_length=2,
+        description="Erlaubte Fragetypen; werden reihum auf die Fragen verteilt",
+    )
+
+    @field_validator("question_types")
+    @classmethod
+    def question_types_unique(cls, values: list[str]) -> list[str]:
+        if len(set(values)) != len(values):
+            raise ValueError("question_types dürfen sich nicht wiederholen")
+        return values
 
 
 class GameCreated(_ApiModel):
@@ -39,6 +56,7 @@ class GameCreated(_ApiModel):
     status: Literal["generating"]
     result_token: str
     expected_question_count: int
+    difficulty: Difficulty = "medium"
     created_at: datetime
     expires_at: datetime
 
@@ -81,17 +99,25 @@ class GivenIndex(_ApiModel):
     index: int = Field(ge=0)
 
 
+class GivenIndices(_ApiModel):
+    indices: list[Annotated[int, Field(ge=0)]] = Field(min_length=2, max_length=6)
+
+
+GivenAnswer = GivenIndex | GivenIndices
+
+
 class AnswerSubmit(_ApiModel):
     game_id: UUID
     player_id: UUID
     player_name: str = Field(min_length=1, max_length=40)
     item_ref: str = Field(pattern=r"^q[1-9][0-9]*$")
-    given: GivenIndex
+    given: GivenAnswer
 
 
 class AnswerFeedback(_ApiModel):
     correct: bool
-    correct_index: int
+    correct_index: int | None = None
+    correct_indices: list[int] | None = None
     explanation: str
     points: int
     total_score: int
@@ -109,6 +135,7 @@ class ResultGame(_ApiModel):
     grade_level: str
     content_language: str
     ui_language: str
+    difficulty: Difficulty = "medium"
     status: str
     created_at: datetime
     expires_at: datetime
@@ -118,7 +145,8 @@ class PlayerAnswer(_ApiModel):
     """Eine gegebene Antwort, aus Sicht der Auswertung."""
 
     ordinal: int
-    given_index: int
+    given_index: int | None = None
+    given_indices: list[int] | None = None
     correct: bool
     points: int
 
@@ -134,14 +162,17 @@ class ResultPlayer(_ApiModel):
 
 class ResultQuestion(_ApiModel):
     ordinal: int
+    type: QuestionType = "single_choice"
     prompt: str
     options: list[str]
-    correct_index: int
+    correct_index: int | None = None
+    correct_indices: list[int] | None = None
     explanation: str
     answered: int
     correct: int
     correct_rate: float | None
     # Wie oft welche Antwortmöglichkeit gewählt wurde, Index wie in ``options``.
+    # Bei multi_select zählt jede gewählte Option einzeln.
     given_counts: list[int] = Field(default_factory=list)
 
 

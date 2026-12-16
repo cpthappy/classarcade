@@ -8,7 +8,7 @@ Wichtig für den Vertrag:
 
 - ``correct_index`` und ``explanation`` gehören zur Lehrkraft- und Auswertungs-Sicht,
   nicht zur Spieler-Sicht. ``to_public()`` liefert die Variante für ``/play/{id}``.
-- Die Auswertung passiert im Backend (``is_correct()``), damit Spieler:innen die
+- Die Auswertung passiert im Backend (``is_correct_given()``), damit Spieler:innen die
   Lösungen nicht per Browser-Konsole einsehen können.
 """
 
@@ -33,6 +33,7 @@ LanguageCode = Annotated[
 ]
 
 GameType = Literal["quiz_race"]
+QuestionType = Literal["single_choice", "multi_select"]
 
 
 class _BaseModel(BaseModel):
@@ -44,15 +45,15 @@ class _BaseModel(BaseModel):
 class _QuestionFields(_BaseModel):
     """Felder, die eine Frage unabhängig von ihrer Position beschreiben."""
 
+    type: QuestionType = Field(
+        default="single_choice",
+        description="single_choice: genau eine Antwort; multi_select: mehrere",
+    )
     prompt: str = Field(min_length=1, max_length=500)
     options: list[str] = Field(
         min_length=2,
         max_length=6,
         description="Antwortmöglichkeiten; Anzahl legt der Renderer dynamisch aus",
-    )
-    correct_index: int = Field(
-        ge=0,
-        description="Index in options. Wird nie an Spieler:innen ausgeliefert.",
     )
     explanation: str = Field(
         min_length=1,
@@ -96,22 +97,52 @@ class _QuestionFields(_BaseModel):
         return cleaned
 
     @model_validator(mode="after")
-    def correct_index_in_range(self) -> _QuestionFields:
-        if self.correct_index >= len(self.options):
-            raise ValueError(
-                f"correct_index {self.correct_index} liegt außerhalb von "
-                f"{len(self.options)} Optionen"
-            )
-        return self
-
-    @model_validator(mode="after")
     def diagram_has_alt_text(self) -> _QuestionFields:
         if self.diagram_svg and not self.alt_text:
             raise ValueError("diagram_svg braucht einen alt_text")
         return self
 
 
-class GeneratedQuestion(_QuestionFields):
+class _AnswerFields(_QuestionFields):
+    """Lösungsfelder — je nach ``type`` entweder ein Index oder eine Liste."""
+
+    correct_index: int | None = Field(
+        default=None,
+        ge=0,
+        description="single_choice: Index in options; nie an Spieler:innen ausliefern",
+    )
+    correct_indices: list[int] | None = Field(
+        default=None,
+        description="multi_select: mindestens zwei Indizes in options",
+    )
+
+    @model_validator(mode="after")
+    def answers_match_type(self) -> _AnswerFields:
+        if self.type == "single_choice":
+            if self.correct_index is None:
+                raise ValueError("single_choice braucht correct_index")
+            if self.correct_indices is not None:
+                raise ValueError("single_choice nutzt kein correct_indices")
+            if self.correct_index >= len(self.options):
+                raise ValueError(
+                    f"correct_index {self.correct_index} liegt außerhalb von "
+                    f"{len(self.options)} Optionen"
+                )
+            return self
+
+        if self.correct_index is not None:
+            raise ValueError("multi_select nutzt kein correct_index")
+        indices = self.correct_indices or []
+        if len(indices) < 2:
+            raise ValueError("multi_select braucht mindestens zwei correct_indices")
+        if len(set(indices)) != len(indices):
+            raise ValueError("correct_indices müssen eindeutig sein")
+        if any(index < 0 or index >= len(self.options) for index in indices):
+            raise ValueError("correct_indices liegen außerhalb der Optionen")
+        return self
+
+
+class GeneratedQuestion(_AnswerFields):
     """Was das Modell pro Aufruf liefert — ohne ``ordinal``, das setzt der Aufrufer.
 
     Das ist das Schema für ``response_format`` in der Generierung. Es ist bewusst
@@ -119,17 +150,23 @@ class GeneratedQuestion(_QuestionFields):
     """
 
 
-class QuizQuestion(_QuestionFields):
+class QuizQuestion(_AnswerFields):
     """Eine Frage im Quiz-Rennen."""
 
     ordinal: int = Field(ge=1, description="Position im Spiel, beginnend bei 1")
 
     def is_correct(self, given_index: int) -> bool:
-        return given_index == self.correct_index
+        return self.type == "single_choice" and given_index == self.correct_index
+
+    def is_correct_given(self, given: dict) -> bool:
+        if self.type == "single_choice":
+            return given.get("index") == self.correct_index
+        return sorted(given.get("indices") or []) == sorted(self.correct_indices or [])
 
     def to_public(self) -> PublicQuestion:
         return PublicQuestion(
             ordinal=self.ordinal,
+            type=self.type,
             prompt=self.prompt,
             options=list(self.options),
             time_limit_seconds=self.time_limit_seconds,
@@ -143,6 +180,7 @@ class PublicQuestion(_BaseModel):
     """Frage ohne Lösungsfelder — die Sicht für ``/play/{id}``."""
 
     ordinal: int = Field(ge=1)
+    type: QuestionType = "single_choice"
     prompt: str
     options: list[str]
     time_limit_seconds: int
