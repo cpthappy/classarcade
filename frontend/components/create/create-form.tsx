@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { GradePicker } from "@/components/ui/grade-picker";
 import { Button } from "@/components/ui/button";
@@ -11,10 +11,13 @@ import { CountPicker } from "@/components/ui/count-picker";
 import { Input } from "@/components/ui/input";
 import type { Mode } from "@/lib/modes";
 import { saveResultToken } from "@/lib/share";
+import { MAX_UPLOAD_BYTES, parseSourceLink } from "@/lib/source-input";
 
 import styles from "./create-form.module.css";
 
 const GRADES = ["5", "6", "7", "8", "9", "10", "11", "12", "13"];
+
+const ACCEPTED_FILES = ".pdf,.docx,.txt,.md";
 
 type CreateFormProps = {
   mode: Mode;
@@ -22,14 +25,69 @@ type CreateFormProps = {
 
 type Status = { tone: "error" | "info"; text: string };
 
+type ApiErrorBody = {
+  error?: {
+    code?: string;
+    message?: string;
+  };
+};
+
+const FALLBACK_ERROR =
+  "Die Generierung ist gerade nicht erreichbar. Bitte später nochmal.";
+
+function errorMessage(response: Response, body: ApiErrorBody | null): string {
+  if (body?.error?.message) {
+    return body.error.message;
+  }
+  if (response.status === 413) {
+    return "Die Datei ist zu groß (maximal 5 MB).";
+  }
+  if (response.status === 422) {
+    return "Die Quelle konnte nicht gelesen werden. Prüfe Link oder Datei.";
+  }
+  if (response.status === 429) {
+    return "Zu viele Spiele in kurzer Zeit. Bitte später erneut versuchen.";
+  }
+  return FALLBACK_ERROR;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${Math.round(bytes / 1024)} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+}
+
 export function CreateForm({ mode }: CreateFormProps) {
   const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [topic, setTopic] = useState("");
   const [grade, setGrade] = useState("7");
   const [count, setCount] = useState(mode.questionCount);
-  const [files, setFiles] = useState<File[]>([]);
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const isQuiz = mode.id === "quiz";
+  const parsedPreview = parseSourceLink(sourceUrl);
+  const previewSource = file
+    ? file.name
+    : parsedPreview.ok && parsedPreview.value
+      ? parsedPreview.value.type === "youtube"
+        ? "YouTube Video"
+        : "Website"
+      : null;
+
+  function clearFile() {
+    setFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,30 +98,55 @@ export function CreateForm({ mode }: CreateFormProps) {
       return;
     }
 
+    // Eine gewählte Datei hat Vorrang vor dem Link.
+    const link = file ? null : parseSourceLink(sourceUrl);
+    if (link && !link.ok) {
+      setStatus({ tone: "error", text: link.message });
+      return;
+    }
+
+    if (file && file.size > MAX_UPLOAD_BYTES) {
+      setStatus({ tone: "error", text: "Die Datei ist zu groß (maximal 5 MB)." });
+      return;
+    }
+
     setLoading(true);
     setStatus(null);
 
     try {
-      const response = await fetch("/api/games", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          topic: cleanTopic,
-          grade_level: `Klasse ${grade}`,
-          question_count: count,
-          content_language: "de",
-          ui_language: "de",
-        }),
-      });
+      let response: Response;
+
+      if (file) {
+        const form = new FormData();
+        form.append("file", file);
+        form.append("topic", cleanTopic);
+        form.append("grade_level", `Klasse ${grade}`);
+        form.append("question_count", String(count));
+        form.append("content_language", "de");
+        form.append("ui_language", "de");
+
+        response = await fetch("/api/games/upload", {
+          method: "POST",
+          body: form,
+        });
+      } else {
+        response = await fetch("/api/games", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            topic: cleanTopic,
+            grade_level: `Klasse ${grade}`,
+            question_count: count,
+            content_language: "de",
+            ui_language: "de",
+            ...(link?.value ? { source: link.value } : {}),
+          }),
+        });
+      }
 
       if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        setStatus({
-          tone: "error",
-          text:
-            body?.error?.message ??
-            "Die Generierung ist gerade nicht erreichbar. Bitte später nochmal.",
-        });
+        const body = (await response.json().catch(() => null)) as ApiErrorBody | null;
+        setStatus({ tone: "error", text: errorMessage(response, body) });
         return;
       }
 
@@ -74,10 +157,7 @@ export function CreateForm({ mode }: CreateFormProps) {
       saveResultToken(created.game_id, created.result_token);
       router.push(`/game/${created.game_id}`);
     } catch {
-      setStatus({
-        tone: "error",
-        text: "Die Generierung ist gerade nicht erreichbar. Bitte später nochmal.",
-      });
+      setStatus({ tone: "error", text: FALLBACK_ERROR });
     } finally {
       setLoading(false);
     }
@@ -105,7 +185,7 @@ export function CreateForm({ mode }: CreateFormProps) {
             onChange={setGrade}
           />
 
-          {mode.id === "quiz" ? (
+          {isQuiz ? (
             <>
               <CountPicker
                 label="3 · Anzahl Fragen"
@@ -125,30 +205,62 @@ export function CreateForm({ mode }: CreateFormProps) {
                   </Chip>
                 </div>
               </div>
+
+              <Input
+                id="source-url"
+                label="5 · Quelle (optional)"
+                value={sourceUrl}
+                onChange={(event) => setSourceUrl(event.target.value)}
+                placeholder="https://… oder YouTube Link"
+                hint="Website oder YouTube Video als Grundlage. Ohne Quelle wird nur aus dem Thema erzeugt."
+                maxLength={2048}
+                autoComplete="off"
+                inputMode="url"
+              />
             </>
           ) : (
             <div className={styles.upload}>
               <span className={styles.label}>3 · Materialien (optional)</span>
+
+              <Input
+                id="source-url"
+                label="Link zu Website oder YouTube"
+                value={sourceUrl}
+                onChange={(event) => setSourceUrl(event.target.value)}
+                placeholder="https://… oder YouTube Link"
+                maxLength={2048}
+                autoComplete="off"
+                inputMode="url"
+              />
+
               <label className={styles.drop}>
                 <input
+                  ref={fileInputRef}
                   className={styles.fileInput}
                   type="file"
-                  multiple
-                  accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg"
-                  onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
+                  accept={ACCEPTED_FILES}
+                  onChange={(event) => setFile(event.target.files?.[0] ?? null)}
                 />
-                <span className={styles.dropTitle}>Dateien auswählen</span>
-                <span className={styles.dropHint}>PDF, Bilder oder Text.</span>
+                <span className={styles.dropTitle}>
+                  {file ? "Andere Datei wählen" : "Datei auswählen"}
+                </span>
+                <span className={styles.dropHint}>PDF, DOCX, TXT oder MD, maximal 5 MB.</span>
               </label>
-              {files.length > 0 ? (
-                <ul className={styles.fileList}>
-                  {files.map((file) => (
-                    <li key={`${file.name}-${file.size}`}>{file.name}</li>
-                  ))}
-                </ul>
+
+              {file ? (
+                <div className={styles.selectedFile}>
+                  <span className={styles.fileName}>{file.name}</span>
+                  <span className={styles.fileSize}>{formatBytes(file.size)}</span>
+                  <Button onClick={clearFile} disabled={loading}>
+                    Entfernen
+                  </Button>
+                </div>
               ) : null}
+
               <p className={styles.hint}>
-                Der Upload ist noch nicht angeschlossen. Dateien bleiben nur in diesem Fenster.
+                {file && sourceUrl.trim()
+                  ? "Eine Datei hat Vorrang. Der Link wird ignoriert."
+                  : "Ohne Material wird das Spiel nur aus dem Thema erzeugt."}
               </p>
             </div>
           )}
@@ -176,6 +288,9 @@ export function CreateForm({ mode }: CreateFormProps) {
           {mode.name} · Klasse {grade}
         </p>
         <p className={styles.previewTopic}>{topic.trim() || "Noch kein Thema"}</p>
+        {previewSource ? (
+          <p className={styles.previewSource}>Quelle: {previewSource}</p>
+        ) : null}
         <p className={styles.asideText}>{mode.detail}</p>
       </Card>
     </div>
