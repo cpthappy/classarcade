@@ -64,6 +64,57 @@ def test_zu_grosse_anfrage_ist_413(test_app) -> None:
     assert response.json()["error"]["code"] == "request_too_large"
 
 
+def test_chunked_body_ueber_limit_ist_413(test_app) -> None:
+    _set_state_settings(test_app, max_request_bytes=10)
+
+    def chunks():
+        yield b'{"topic":"Photo'
+        yield b'synthese"}'
+
+    response = test_app.client.post(
+        "/games",
+        content=chunks(),
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "request_too_large"
+
+
+def test_xff_nutzt_letzten_eintrag(test_app) -> None:
+    game_id, _ = test_app.create_game_row(count=1)
+    _set_state_settings(test_app, rate_limit_requests_per_minute=2)
+
+    first = test_app.client.get(
+        f"/games/{game_id}/play",
+        headers={"X-Forwarded-For": "198.51.100.1, 203.0.113.10"},
+    )
+    second = test_app.client.get(
+        f"/games/{game_id}/play",
+        headers={"X-Forwarded-For": "198.51.100.2, 203.0.113.10"},
+    )
+    third = test_app.client.get(
+        f"/games/{game_id}/play",
+        headers={"X-Forwarded-For": "198.51.100.3, 203.0.113.10"},
+    )
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert third.status_code == 429
+    assert third.json()["error"]["code"] == "rate_limited"
+
+
+def test_client_ip_nutzt_letzten_xff_eintrag() -> None:
+    from app.clientip import resolve_client_ip
+
+    assert (
+        resolve_client_ip("198.51.100.1, 203.0.113.10", "127.0.0.1")
+        == "203.0.113.10"
+    )
+    assert resolve_client_ip(None, "127.0.0.1") == "127.0.0.1"
+    assert resolve_client_ip(None, None) == "unknown"
+
+
 def test_stream_limiter_unit() -> None:
     limiter = StreamLimiter()
 
@@ -167,15 +218,15 @@ def test_answers_haben_tagesbudget(test_app) -> None:
     test_app.client.app.dependency_overrides[get_settings] = lambda: tiny
     test_app.client.app.dependency_overrides[get_daily_answers_budget] = lambda: budget
 
-    def answer(item: str):
+    def answer(item: str, given: dict | None = None, player_id=None):
         return test_app.client.post(
             "/answers",
             json={
                 "game_id": str(game_id),
-                "player_id": str(uuid4()),
+                "player_id": str(player_id or uuid4()),
                 "player_name": "Anna",
                 "item_ref": item,
-                "given": {"index": 0},
+                "given": given or {"index": 0},
             },
         )
 
@@ -183,6 +234,47 @@ def test_answers_haben_tagesbudget(test_app) -> None:
     blocked = answer("q2")
     assert blocked.status_code == 429
     assert blocked.json()["error"]["code"] == "rate_limited"
+    assert "Tagesbudget" in blocked.json()["error"]["message"]
+
+
+def test_antwort_budget_zaehlt_nur_neue_gueltige_antworten(test_app) -> None:
+    game_id, _ = test_app.create_game_row(count=2)
+    tiny = Settings(
+        database_url=test_app.settings.database_url,
+        fireworks_api_key="test",
+        rate_limit_answers_per_hour=10_000,
+        budget_answers_per_day=2,
+    )
+    budget = DailyBudget()
+    test_app.client.app.dependency_overrides[get_settings] = lambda: tiny
+    test_app.client.app.dependency_overrides[get_daily_answers_budget] = lambda: budget
+    player_id = uuid4()
+
+    def answer(item: str, given: dict, player=None, game=None):
+        return test_app.client.post(
+            "/answers",
+            json={
+                "game_id": str(game or game_id),
+                "player_id": str(player or player_id),
+                "player_name": "Anna",
+                "item_ref": item,
+                "given": given,
+            },
+        )
+
+    # 422, 404, 409 und idempotente Wiederholungen belasten das Budget nicht.
+    assert answer("q1", {"index": 99}).status_code == 422
+    assert answer("q9", {"index": 0}).status_code == 404
+    assert answer("q1", {"index": 0}, game=uuid4()).status_code == 404
+    assert answer("q1", {"index": 0}).status_code == 200
+    assert answer("q1", {"index": 0}).status_code == 200
+    assert answer("q1", {"index": 1}).status_code == 409
+
+    # Zwei neue gültige Antworten passen ins Budget von 2.
+    assert answer("q2", {"index": 0}, player=uuid4()).status_code == 200
+
+    blocked = answer("q1", {"index": 0}, player=uuid4())
+    assert blocked.status_code == 429
     assert "Tagesbudget" in blocked.json()["error"]["message"]
 
 

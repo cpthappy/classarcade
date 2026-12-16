@@ -9,15 +9,24 @@ from __future__ import annotations
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 
+from app.clientip import resolve_client_ip
 from app.config import get_settings
 
 
+class BodyTooLarge(BaseException):
+    """Interner Abbruch, sobald ein Body das Limit überschreitet.
+
+    ``BaseException``, damit FastAPIs Body-Parser die Ausnahme nicht in ein
+    generisches 400 umwandelt, sondern die Middleware 413 antworten kann.
+    """
+
+
 def _client_ip(scope: dict, headers: Headers) -> str:
-    forwarded = headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
     client = scope.get("client")
-    return client[0] if client else "unknown"
+    return resolve_client_ip(
+        headers.get("x-forwarded-for"),
+        client[0] if client else None,
+    )
 
 
 class RequestGuardMiddleware:
@@ -68,4 +77,27 @@ class RequestGuardMiddleware:
             await response(scope, receive, send)
             return
 
-        await self.app(scope, receive, send)
+        received = 0
+
+        async def limited_receive() -> dict:
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > settings.max_request_bytes:
+                    raise BodyTooLarge
+            return message
+
+        try:
+            await self.app(scope, limited_receive, send)
+        except BodyTooLarge:
+            response = JSONResponse(
+                status_code=413,
+                content={
+                    "error": {
+                        "code": "request_too_large",
+                        "message": "Die Anfrage ist zu groß.",
+                    }
+                },
+            )
+            await response(scope, receive, send)

@@ -321,6 +321,11 @@ data: {"status":"partial"}
   (`game_closed`) oder gelöscht wird (`game_not_found`).
 - Unbekannte ID → 404, abgelaufen → 410 `game_expired`, beendet → 410 `game_closed`,
   jeweils **vor** dem Stream-Beginn.
+- Erreichtes Stream-Limit (60 pro IP, 500 global) → 429 `rate_limited` mit
+  `Retry-After` (5 s), **vor** dem Stream-Beginn.
+- Nach 300 s (`SSE_MAX_STREAM_SECONDS`) schließt der Server den Stream auch ohne
+  `done`-Event. Der Client gleicht dann über `GET /play` ab und öffnet den Stream
+  bei Bedarf neu.
 - Implementierungshinweis Caddy (bestehende `Caddyfile`): `handle_path /api/*`
   entfernt das Präfix, im Backend ist es also `/games/{id}/events`. `reverse_proxy`
   braucht für diese Route `flush_interval -1`, und der Pfad muss vom

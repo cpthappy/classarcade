@@ -114,15 +114,6 @@ async def submit_answer(
             headers={"Retry-After": str(retry_after)},
         )
 
-    allowed, retry_after = answers_budget.allow(settings.budget_answers_per_day)
-    if not allowed:
-        raise ApiError(
-            429,
-            "rate_limited",
-            "Das Tagesbudget für Antworten ist erreicht.",
-            headers={"Retry-After": str(retry_after)},
-        )
-
     ordinal = int(payload.item_ref[1:])
     # Spiel und Frage in einer Query; fehlt die Frage, ist question_row None.
     row = (
@@ -166,6 +157,17 @@ async def submit_answer(
             409,
             "answer_already_submitted",
             "Für diese Frage liegt schon eine Antwort vor.",
+        )
+
+    # Erst nach Validierung und Idempotenzprüfung belasten: Fehlversuche und
+    # Wiederholungen dürfen das globale Tagesbudget nicht aufbrauchen.
+    allowed, retry_after = answers_budget.allow(settings.budget_answers_per_day)
+    if not allowed:
+        raise ApiError(
+            429,
+            "rate_limited",
+            "Das Tagesbudget für Antworten ist erreicht.",
+            headers={"Retry-After": str(retry_after)},
         )
 
     correct = question.is_correct_given(given)

@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
+from app.clientip import resolve_client_ip
 from app.db import get_session
 from app.errors import ApiError
 from app.models import Game
@@ -27,11 +28,11 @@ MESSAGES = {
 
 
 def client_ip(request: Request) -> str:
-    """Hinter Caddy liegt die echte Adresse in X-Forwarded-For."""
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    """Hinter Caddy liegt die echte Adresse im letzten X-Forwarded-For-Eintrag."""
+    return resolve_client_ip(
+        request.headers.get("x-forwarded-for"),
+        request.client.host if request.client else None,
+    )
 
 
 def get_rate_limiter(request: Request) -> RateLimiter:
