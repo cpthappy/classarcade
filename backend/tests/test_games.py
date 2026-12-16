@@ -402,6 +402,86 @@ def test_upload_unbekannter_kurzmodus_422(test_app) -> None:
     assert response.json()["error"]["code"] == "validation_error"
 
 
+def test_zeitlimit_wird_gespeichert(test_app) -> None:
+    response = _create(test_app.client, time_limit_seconds=45)
+
+    assert response.status_code == 201
+    assert response.json()["time_limit_seconds"] == 45
+    game = _stored_game(test_app, response.json()["game_id"])
+    assert game is not None
+    assert game.time_limit_seconds == 45
+
+    snapshot = test_app.wait_status(response.json()["game_id"])
+    assert snapshot["time_limit_seconds"] == 45
+
+
+def test_zeitlimit_default_ist_20(test_app) -> None:
+    response = _create(test_app.client)
+
+    assert response.status_code == 201
+    assert response.json()["time_limit_seconds"] == 20
+    game = _stored_game(test_app, response.json()["game_id"])
+    assert game is not None
+    assert game.time_limit_seconds == 20
+
+
+def test_ungueltiges_zeitlimit_wird_abgelehnt(test_app) -> None:
+    for value in (4, 121, "zwanzig"):
+        response = _create(test_app.client, time_limit_seconds=value)
+
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_upload_zeitlimit_wird_gespeichert(test_app) -> None:
+    response = test_app.client.post(
+        "/games/upload",
+        files={"file": ("notizen.txt", b"Photosynthese braucht Licht.", "text/plain")},
+        data={
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "question_count": "1",
+            "content_language": "de",
+            "ui_language": "de",
+            "time_limit_seconds": "90",
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["time_limit_seconds"] == 90
+    game = _stored_game(test_app, response.json()["game_id"])
+    assert game is not None
+    assert game.time_limit_seconds == 90
+
+
+def test_upload_ungueltiges_zeitlimit_422(test_app) -> None:
+    response = test_app.client.post(
+        "/games/upload",
+        files={"file": ("notizen.txt", b"Photosynthese braucht Licht.", "text/plain")},
+        data={
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "question_count": "1",
+            "content_language": "de",
+            "ui_language": "de",
+            "time_limit_seconds": "3",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_vollansicht_zeigt_zeitlimit(test_app) -> None:
+    game_id, token = test_app.create_game_row(time_limit_seconds=60)
+
+    body = test_app.client.get(
+        f"/games/{game_id}", headers={"Authorization": f"Bearer {token}"}
+    ).json()
+
+    assert body["time_limit_seconds"] == 60
+
+
 def test_ordering_und_anagram_ueber_die_api(test_app) -> None:
     response = _create(
         test_app.client,
