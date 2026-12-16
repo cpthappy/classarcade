@@ -35,7 +35,9 @@
             "ordering",
             "anagram",
             "true_false",
-            "cloze"
+            "cloze",
+            "short_answer",
+            "numeric"
           ],
           "title": "Type",
           "type": "string"

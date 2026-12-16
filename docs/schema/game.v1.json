@@ -32,14 +32,16 @@
       "properties": {
         "type": {
           "default": "single_choice",
-          "description": "single_choice: genau eine Antwort; multi_select: mehrere; ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort; true_false: Aussage richtig/falsch; cloze: Lückentext",
+          "description": "single_choice: genau eine Antwort; multi_select: mehrere; ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort; true_false: Aussage richtig/falsch; cloze: Lückentext; short_answer: freie Kurzantwort mit akzeptierten Schreibweisen; numeric: Zahl mit Toleranz",
           "enum": [
             "single_choice",
             "multi_select",
             "ordering",
             "anagram",
             "true_false",
-            "cloze"
+            "cloze",
+            "short_answer",
+            "numeric"
           ],
           "title": "Type",
           "type": "string"
@@ -65,7 +67,7 @@
             }
           ],
           "default": null,
-          "description": "Antwortmöglichkeiten (single/multi) bzw. Elemente in richtiger Reihenfolge (ordering); bei anagram/cloze/true_false nicht gesetzt",
+          "description": "Antwortmöglichkeiten (single/multi) bzw. Elemente in richtiger Reihenfolge (ordering); bei anagram/cloze/true_false/short_answer/numeric nicht gesetzt",
           "title": "Options"
         },
         "text": {
@@ -216,12 +218,50 @@
               "type": "boolean"
             },
             {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
               "type": "null"
             }
           ],
           "default": null,
-          "description": "true_false: true = Aussage stimmt, false = stimmt nicht",
+          "description": "true_false: true = Aussage stimmt, false = stimmt nicht; numeric: richtige Zahl",
           "title": "Correct Value"
+        },
+        "accepted_answers": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 6,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "short_answer: 1 bis 6 akzeptierte Schreibweisen (erste ist die Lösung); Vergleich ohne Groß und Kleinschreibung; nie an Spieler:innen ausliefern",
+          "title": "Accepted Answers"
+        },
+        "tolerance": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "numeric: erlaubte Abweichung vom correct_value (inklusive)",
+          "title": "Tolerance"
         },
         "ordinal": {
           "description": "Position im Spiel, beginnend bei 1",

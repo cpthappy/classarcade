@@ -105,6 +105,11 @@ def validate_compact(question: QuizQuestion) -> None:
                 raise ValueError(
                     f"Kurzmodus: Lücken-Option länger als {COMPACT_MAX_OPTION} Zeichen"
                 )
+    for answer in question.accepted_answers or []:
+        if len(answer) > COMPACT_MAX_OPTION:
+            raise ValueError(
+                f"Kurzmodus: akzeptierte Antwort länger als {COMPACT_MAX_OPTION} Zeichen"
+            )
     if question.text and len(question.text) > COMPACT_MAX_EXPLANATION:
         raise ValueError("Kurzmodus: Lückentext zu lang")
     if len(question.explanation) > COMPACT_MAX_EXPLANATION:
@@ -161,8 +166,12 @@ def build_prompt(
                 f" Lückentext höchstens {COMPACT_MAX_EXPLANATION} Zeichen, "
                 f"Optionen je Lücke höchstens {COMPACT_MAX_OPTION} Zeichen."
             )
+        if question_type == "short_answer":
+            compact_line += (
+                f" Jede akzeptierte Antwort höchstens {COMPACT_MAX_OPTION} Zeichen."
+            )
         lines.append(compact_line)
-    elif question_type in {"ordering", "anagram"}:
+    elif question_type in {"ordering", "anagram", "short_answer", "numeric"}:
         lines.append(
             "Erklärung: 2–3 Sätze. Erkläre, warum die Lösung stimmt und welche Regel "
             "oder Merkhilfe dahintersteht. Keine Fangfragen."
@@ -201,6 +210,21 @@ def build_prompt(
             "{{1}}, {{2}} … (1–4 Lücken); blanks enthält pro Lücke options (2–6) "
             "und correct_index; prompt ist die Aufgabenstellung (z. B. „Ergänze "
             "die Lücken.“). Kein options-Feld, kein correct_index/solution."
+        )
+    elif question_type == "short_answer":
+        lines.append(
+            "Fragetyp: short_answer. Freie Kurzantwort (z. B. Vokabel, Fachbegriff, "
+            "Zahlwort in Worten). accepted_answers ist eine Liste mit 1 bis 6 "
+            "akzeptierten Schreibweisen: zuerst die Lösung, dann sinnvolle Varianten "
+            "(z. B. andere Schreibweise oder Plural). Groß und Kleinschreibung ist "
+            "egal. Keine options, kein correct_index/solution."
+        )
+    elif question_type == "numeric":
+        lines.append(
+            "Fragetyp: numeric. Rechenwert oder Messwert. correct_value ist die "
+            "richtige Zahl (als Zahl, nicht als Text), tolerance die erlaubte "
+            "Abweichung nach oben und unten (>= 0, bei exakten Ergebnissen 0). "
+            "Keine options, kein correct_index/solution."
         )
     else:
         lines.append(

@@ -31,6 +31,8 @@ def test_richtige_antwort_liefert_feedback(test_app) -> None:
         "correct_order": None,
         "solution": None,
         "correct_value": None,
+        "accepted_answers": None,
+        "tolerance": None,
         "correct_blanks": None,
         "blank_results": None,
         "explanation": "Erklärung zu Frage 1.",
