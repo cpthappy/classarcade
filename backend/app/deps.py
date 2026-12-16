@@ -11,10 +11,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
+from app.clientip import resolve_client_ip
 from app.db import get_session
 from app.errors import ApiError
 from app.models import Game
-from app.ratelimit import DailyBudget, RateLimiter
+from app.ratelimit import DailyBudget, RateLimiter, StreamLimiter
 from app.services.events import EventBus
 from app.services.generation import GenerationService
 
@@ -27,11 +28,11 @@ MESSAGES = {
 
 
 def client_ip(request: Request) -> str:
-    """Hinter Caddy liegt die echte Adresse in X-Forwarded-For."""
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    """Hinter Caddy liegt die echte Adresse im letzten X-Forwarded-For-Eintrag."""
+    return resolve_client_ip(
+        request.headers.get("x-forwarded-for"),
+        request.client.host if request.client else None,
+    )
 
 
 def get_rate_limiter(request: Request) -> RateLimiter:
@@ -40,6 +41,14 @@ def get_rate_limiter(request: Request) -> RateLimiter:
 
 def get_daily_budget(request: Request) -> DailyBudget:
     return request.app.state.daily_budget
+
+
+def get_daily_answers_budget(request: Request) -> DailyBudget:
+    return request.app.state.daily_answers_budget
+
+
+def get_stream_limiter(request: Request) -> StreamLimiter:
+    return request.app.state.stream_limiter
 
 
 def get_event_bus(request: Request) -> EventBus:

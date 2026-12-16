@@ -203,7 +203,11 @@ async def _run(db_url: str) -> list[tuple[str, float, float, int]]:
         rate_limit_games_per_hour=100_000,
         rate_limit_regenerate_per_hour=100_000,
         rate_limit_answers_per_hour=1_000_000,
+        rate_limit_requests_per_minute=1_000_000,
+        rate_limit_sse_streams_per_ip=1_000,
+        rate_limit_sse_streams_global=10_000,
         budget_games_per_day=1_000_000,
+        budget_answers_per_day=1_000_000,
     )
 
     async def override_session():
@@ -238,6 +242,7 @@ async def _run(db_url: str) -> list[tuple[str, float, float, int]]:
 
     transport = httpx.ASGITransport(app=app)
     async with app.router.lifespan_context(app):
+        app.state.settings = settings
         async with httpx.AsyncClient(transport=transport, base_url="http://bench") as client:
             rows = [
                 await _time(

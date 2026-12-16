@@ -103,6 +103,7 @@ Spiels geliefert, wenn das Spiel bekannt ist, sonst Deutsch.
 | 410 | `game_expired` | `expires_at` überschritten |
 | 410 | `game_closed` | Lehrkraft hat das Spiel beendet (`closed_at`) |
 | 413 | `source_too_large` | Datei oder Download über 5 MB |
+| 413 | `request_too_large` | Request-Body über 6 MB (DoS-Schutz, Middleware) |
 | 422 | `validation_error` | Pydantic-Validierung; `details` enthält die Feldpfade |
 | 422 | `source_unreadable` | Quelle nicht lesbar: Scan ohne Text, Seite ohne Text, kein Transkript, SSRF-Abwehr |
 | 429 | `rate_limited` | zu viele Anfragen (Rate-Limit); `Retry-After`-Header sagt, wann es wieder geht |
@@ -320,6 +321,11 @@ data: {"status":"partial"}
   (`game_closed`) oder gelöscht wird (`game_not_found`).
 - Unbekannte ID → 404, abgelaufen → 410 `game_expired`, beendet → 410 `game_closed`,
   jeweils **vor** dem Stream-Beginn.
+- Erreichtes Stream-Limit (60 pro IP, 500 global) → 429 `rate_limited` mit
+  `Retry-After` (5 s), **vor** dem Stream-Beginn.
+- Nach 300 s (`SSE_MAX_STREAM_SECONDS`) schließt der Server den Stream auch ohne
+  `done`-Event. Der Client gleicht dann über `GET /play` ab und öffnet den Stream
+  bei Bedarf neu.
 - Implementierungshinweis Caddy (bestehende `Caddyfile`): `handle_path /api/*`
   entfernt das Präfix, im Backend ist es also `/games/{id}/events`. `reverse_proxy`
   braucht für diese Route `flush_interval -1`, und der Pfad muss vom
@@ -609,11 +615,18 @@ Beendet ein Spiel für die Klasse (z. B. nach der Stunde).
 
 ## 9. Offene Punkte
 
-- [x] Rate-Limit (entschieden 15.12.2026): In-Memory-Sliding-Window, eine Stunde.
-      `POST /games` 5/h pro IP, `regenerate` 20/h pro Token, `POST /answers` 200/h pro IP.
-      Limits per Env (`RATE_LIMIT_*`), 429 mit `Retry-After`. Dazu ein **globales
-      Tagesbudget** (`BUDGET_GAMES_PER_DAY`, Default 200) gegen verteilte Angriffe (#32).
-      Redis/verteiltes Limit erst, wenn es mehrere Backend-Instanzen gibt.
+- [x] Rate-Limit & DoS-Schutz (entschieden 15.12.2026, In-Memory, ein Worker):
+      - **Request-Limit:** 600 Anfragen/Minute pro IP über alle Endpunkte außer `/health`
+        (`RATE_LIMIT_REQUESTS_PER_MINUTE`), Middleware, 429 mit `Retry-After`
+      - **Kosten-Endpunkte:** `POST /games` 5/h pro IP, `regenerate` 20/h pro Token,
+        `POST /answers` 2000/h pro IP (Schul-NAT: 30 Schüler:innen teilen eine IP)
+      - **Tagesbudgets:** `BUDGET_GAMES_PER_DAY` 200, `BUDGET_ANSWERS_PER_DAY` 50.000
+        gegen verteilte Angriffe
+      - **SSE:** max. 60 offene Streams pro IP, 500 global, Stream-Lebensdauer 300 s
+      - **Body-Limit:** 6 MB (`MAX_REQUEST_BYTES`) → 413 `request_too_large`
+      - **Modellaufrufe:** max. 10 gleichzeitig (`MODEL_MAX_CONCURRENCY`), Semaphore
+        im Generator
+      Redis/verteilte Limits erst, wenn es mehrere Backend-Instanzen gibt.
 - [ ] Punkte: bleibt es bei 1 pro richtiger Antwort, oder kommt ein Zeitbonus
       fürs „Rennen"? Entscheidung beeinflusst nur `points`/`score`, nicht die Form.
 - [x] Migrationswerkzeug: **Alembic** (entschieden 15.12.2026). Erste Revision in

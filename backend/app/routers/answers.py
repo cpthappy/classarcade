@@ -11,10 +11,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
 from app.db import get_session
-from app.deps import client_ip, get_rate_limiter, is_closed, is_expired
+from app.deps import (
+    client_ip,
+    get_daily_answers_budget,
+    get_rate_limiter,
+    is_closed,
+    is_expired,
+)
 from app.errors import ApiError
 from app.models import Answer, Game, GameQuestion
-from app.ratelimit import RateLimiter
+from app.ratelimit import DailyBudget, RateLimiter
 from schemas.api import AnswerFeedback, AnswerSubmit, GivenIndex, GivenIndices
 from schemas.game import QuizQuestion
 
@@ -95,6 +101,7 @@ async def submit_answer(
     session: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
     limiter: RateLimiter = Depends(get_rate_limiter),
+    answers_budget: DailyBudget = Depends(get_daily_answers_budget),
 ) -> AnswerFeedback:
     allowed, retry_after = limiter.allow(
         f"answers:{client_ip(request)}", settings.rate_limit_answers_per_hour
@@ -150,6 +157,17 @@ async def submit_answer(
             409,
             "answer_already_submitted",
             "Für diese Frage liegt schon eine Antwort vor.",
+        )
+
+    # Erst nach Validierung und Idempotenzprüfung belasten: Fehlversuche und
+    # Wiederholungen dürfen das globale Tagesbudget nicht aufbrauchen.
+    allowed, retry_after = answers_budget.allow(settings.budget_answers_per_day)
+    if not allowed:
+        raise ApiError(
+            429,
+            "rate_limited",
+            "Das Tagesbudget für Antworten ist erreicht.",
+            headers={"Retry-After": str(retry_after)},
         )
 
     correct = question.is_correct_given(given)

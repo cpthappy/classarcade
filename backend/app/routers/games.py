@@ -25,6 +25,7 @@ from app.deps import (
     get_event_bus,
     get_generator,
     get_rate_limiter,
+    get_stream_limiter,
     load_game,
     load_game_with_questions,
     require_result_token,
@@ -33,7 +34,7 @@ from app.deps import (
 )
 from app.errors import ApiError
 from app.models import Game, GameQuestion
-from app.ratelimit import DailyBudget, RateLimiter
+from app.ratelimit import DailyBudget, RateLimiter, StreamLimiter
 from app.services.events import EventBus
 from app.services.generation import GenerationService
 from app.services.sources import (
@@ -283,8 +284,10 @@ async def _event_stream(
     session_factory: async_sessionmaker[AsyncSession],
     game_id: UUID,
     bus: EventBus | None = None,
+    max_seconds: float = 300.0,
 ) -> AsyncIterator[str]:
     queue = bus.subscribe(game_id) if bus is not None else None
+    deadline = time.monotonic() + max_seconds
     seen: dict[int, str] = {}
     try:
         async with session_factory() as session:
@@ -315,11 +318,14 @@ async def _event_stream(
         heartbeat = time.monotonic()
 
         while True:
+            now = time.monotonic()
+            if now >= deadline:
+                return
             message: dict | None = None
             if queue is not None:
                 wait = max(
                     0.0,
-                    min(next_resync, heartbeat + HEARTBEAT_SECONDS) - time.monotonic(),
+                    min(next_resync, heartbeat + HEARTBEAT_SECONDS, deadline) - now,
                 )
                 try:
                     message = await asyncio.wait_for(queue.get(), timeout=wait)
@@ -328,7 +334,7 @@ async def _event_stream(
             else:
                 wait = max(
                     0.0,
-                    min(next_resync, heartbeat + HEARTBEAT_SECONDS) - time.monotonic(),
+                    min(next_resync, heartbeat + HEARTBEAT_SECONDS, deadline) - now,
                 )
                 await asyncio.sleep(wait)
 
@@ -435,14 +441,40 @@ def _sse_question(data: dict, ordinal: int) -> str:
 @router.get("/games/{game_id}/events")
 async def events(
     game_id: UUID,
+    request: Request,
     session_factory: async_sessionmaker[AsyncSession] = Depends(get_session_factory_dep),
     bus: EventBus = Depends(get_event_bus),
+    settings: Settings = Depends(get_settings),
+    streams: StreamLimiter = Depends(get_stream_limiter),
 ) -> StreamingResponse:
     # Kurzlebige Session: sie darf nicht über die ganze Streamdauer offen bleiben.
     async with session_factory() as session:
         await load_game(session, game_id)
+
+    ip = client_ip(request)
+    if not streams.acquire(
+        ip,
+        settings.rate_limit_sse_streams_per_ip,
+        settings.rate_limit_sse_streams_global,
+    ):
+        raise ApiError(
+            429,
+            "rate_limited",
+            "Zu viele offene Streams. Bitte kurz warten.",
+            headers={"Retry-After": "5"},
+        )
+
+    async def guarded() -> AsyncIterator[str]:
+        try:
+            async for chunk in _event_stream(
+                session_factory, game_id, bus, settings.sse_max_stream_seconds
+            ):
+                yield chunk
+        finally:
+            streams.release(ip)
+
     return StreamingResponse(
-        _event_stream(session_factory, game_id, bus),
+        guarded(),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
