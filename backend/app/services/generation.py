@@ -150,12 +150,18 @@ def build_prompt(
                 f"Erklärung: ein Satz mit höchstens {COMPACT_MAX_EXPLANATION} Zeichen, "
                 "warum die richtige Antwort stimmt."
             )
-        lines.append(
+        compact_line = (
             f"Kurzmodus: prompt höchstens {COMPACT_MAX_PROMPT} Zeichen, jede Option "
             f"höchstens {COMPACT_MAX_OPTION} Zeichen (max. drei Wörter), "
             "time_limit_seconds 10–15. Wenn ein Diagramm hilft, nutze es statt "
             "langer Beschreibung."
         )
+        if question_type == "cloze":
+            compact_line += (
+                f" Lückentext höchstens {COMPACT_MAX_EXPLANATION} Zeichen, "
+                f"Optionen je Lücke höchstens {COMPACT_MAX_OPTION} Zeichen."
+            )
+        lines.append(compact_line)
     elif question_type in {"ordering", "anagram"}:
         lines.append(
             "Erklärung: 2–3 Sätze. Erkläre, warum die Lösung stimmt und welche Regel "

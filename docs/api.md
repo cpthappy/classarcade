@@ -579,7 +579,8 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
   Option einzeln, die Summe kann also größer als `answered` sein. Bei `ordering`
   zählt `given_counts[i]`, wie oft Option `i` an der richtigen Position stand; bei
   `true_false` ist `given_counts = [falsch, richtig]`; bei `cloze` stehen die
-  Verteilungen je Lücke in `blank_counts`.
+  Verteilungen je Lücke in `blank_counts`. `blanks` ist bei `cloze` die
+  Optionsliste je Lücke (verschachtelt); `options` und `given_counts` sind leer.
 - `correct_rate` ist `correct / answered` oder `null` bei `answered = 0` — damit
   „niemand hat geantwortet" nicht als „alle falsch" gelesen wird.
 - 404 für unbekannte Tokens, **ohne** Hinweis, ob die ID existiert; 410 abgelaufen.

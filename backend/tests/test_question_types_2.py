@@ -211,3 +211,20 @@ def test_prompt_fordert_true_false_und_cloze() -> None:
             question_types=(question_type,),
         )
         assert needle in build_prompt(context, 1)
+
+
+def test_prompt_cloze_im_kurzmodus_nennt_laengengrenzen() -> None:
+    from app.services.generation import GameContext, build_prompt
+
+    context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=2,
+        question_types=("cloze",),
+        compact=True,
+    )
+    prompt = build_prompt(context, 1)
+
+    assert "Lückentext höchstens 160 Zeichen" in prompt
+    assert "Optionen je Lücke höchstens 30 Zeichen" in prompt
