@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { Card } from "@/components/ui/card";
+import { joinBaseUrl, teacherBaseUrl } from "@/lib/hosts";
 import { readResultToken } from "@/lib/share";
 
 import { QrCode } from "./qr-code";
@@ -24,8 +25,10 @@ export function ShareView({ gameId }: ShareViewProps) {
     setToken(readResultToken(gameId));
   }, [gameId]);
 
-  const playUrl = origin ? `${origin}/play/${gameId}` : "";
-  const resultUrl = origin && token ? `${origin}/results/${token}` : "";
+  // Der Spiel Link zeigt immer auf die Join Domain, der Auswertungslink bleibt
+  // auf der Lehrkraft Domain.
+  const playUrl = origin ? `${joinBaseUrl(origin)}/play/${gameId}` : "";
+  const resultUrl = origin && token ? `${teacherBaseUrl(origin)}/results/${token}` : "";
 
   return (
     <div className={styles.layout}>

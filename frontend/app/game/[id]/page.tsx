@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { GamePreview } from "@/components/game/game-preview";
 import { PageHead } from "@/components/page-head";
 import { ShareView } from "@/components/share/share-view";
 import { Card } from "@/components/ui/card";
@@ -29,8 +30,9 @@ export default async function GameSharePage({ params }: GameSharePageProps) {
           </>
         }
         title="Teilen"
-        lead="Link und QR Code für die Klasse."
+        lead="Vorschau der Fragen, Link und QR Code für die Klasse."
       />
+      <GamePreview gameId={id} />
       <ShareView gameId={id} />
     </div>
   );

@@ -25,6 +25,17 @@ Domains anfordern. Lokal reicht `make up` (ohne Caddy).
 Der Code liegt unter `/srv/classarcade`, die `.env` daneben mit `0600`.
 Deployt wird per `make deploy` (rsync + `docker compose up`).
 
+## Domains
+
+- `playclassarcade.com`: Lehrkraftansicht mit Erstellen, Teilen und Auswertung.
+- `joinclassarcade.com`: nur `/play/{id}`. Alle anderen Pfade leiten auf
+  `playclassarcade.com` um, `/play/*` auf der Lehrkraft Domain leitet auf
+  `joinclassarcade.com` um. Die Trennung macht `frontend/proxy.ts` anhand des
+  Hostnamens, lokal (localhost) wird nichts umgeleitet.
+
+Teilen Links und QR Codes zeigen immer auf `joinclassarcade.com`. Die Basis setzt
+`NEXT_PUBLIC_JOIN_URL` zur Build Zeit, Standard ist `https://joinclassarcade.com`.
+
 ## Notfall
 
 ```sh
