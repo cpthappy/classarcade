@@ -42,13 +42,19 @@ class Game(Base):
     ui_language: Mapped[str] = mapped_column(String(10), nullable=False)
     question_count: Mapped[int] = mapped_column(Integer, nullable=False)
     difficulty: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    compact: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     question_types: Mapped[list | None] = mapped_column(JSONType, nullable=True)
     source_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     source_kind: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
 
     questions: Mapped[list[GameQuestion]] = relationship(
         back_populates="game",

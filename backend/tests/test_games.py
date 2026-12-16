@@ -344,3 +344,72 @@ def test_upload_unbekannte_schwierigkeit_422(test_app) -> None:
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_kurzmodus_wird_gespeichert(test_app) -> None:
+    response = _create(test_app.client, compact=True)
+
+    assert response.status_code == 201
+    assert response.json()["compact"] is True
+    game = _stored_game(test_app, response.json()["game_id"])
+    assert game is not None
+    assert game.compact is True
+
+
+def test_unbekannter_kurzmodus_wird_abgelehnt(test_app) -> None:
+    response = _create(test_app.client, compact="vielleicht")
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_upload_kurzmodus_wird_gespeichert(test_app) -> None:
+    response = test_app.client.post(
+        "/games/upload",
+        files={"file": ("notizen.txt", b"Photosynthese braucht Licht.", "text/plain")},
+        data={
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "question_count": "1",
+            "content_language": "de",
+            "ui_language": "de",
+            "compact": "true",
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["compact"] is True
+    game = _stored_game(test_app, response.json()["game_id"])
+    assert game is not None
+    assert game.compact is True
+
+
+def test_upload_unbekannter_kurzmodus_422(test_app) -> None:
+    response = test_app.client.post(
+        "/games/upload",
+        files={"file": ("notizen.txt", b"Photosynthese braucht Licht.", "text/plain")},
+        data={
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "question_count": "1",
+            "content_language": "de",
+            "ui_language": "de",
+            "compact": "vielleicht",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_ordering_und_anagram_ueber_die_api(test_app) -> None:
+    response = _create(
+        test_app.client,
+        question_count=2,
+        question_types=["ordering", "anagram"],
+    )
+
+    assert response.status_code == 201
+    snapshot = test_app.wait_status(response.json()["game_id"])
+    types = [question["type"] for question in snapshot["game"]["questions"]]
+    assert types == ["ordering", "anagram"]

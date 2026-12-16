@@ -247,3 +247,211 @@ def test_prompt_typabhaengige_antwortregel() -> None:
     assert "genau eine ist richtig" in single
     assert "mindestens zwei sind" in multi
     assert "genau eine" not in multi
+
+class _CaptureClient:
+    def __init__(self, response: _FakeResponse, captured: dict) -> None:
+        self._response = response
+        self._captured = captured
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        return False
+
+    async def post(self, url, json=None, headers=None):
+        self._captured["payload"] = json
+        self._captured["headers"] = headers
+        self._captured["url"] = url
+        return self._response
+
+
+def test_call_model_payload_und_timeouts(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict = {}
+    response = _FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]})
+
+    def factory(**kwargs):
+        captured["client_kwargs"] = kwargs
+        return _CaptureClient(response, captured)
+
+    monkeypatch.setattr(generation.httpx, "AsyncClient", factory)
+    settings = Settings(
+        fireworks_api_key="key",
+        model_first="modell-eins",
+        model_questions="modell-rest",
+        model_temperature=0.3,
+        model_max_tokens=123,
+        model_timeout_first_seconds=11,
+        model_timeout_seconds=22,
+    )
+
+    asyncio.run(call_model(settings, [{"role": "user", "content": "x"}], 1))
+
+    payload = captured["payload"]
+    assert payload["model"] == "modell-eins"
+    assert payload["temperature"] == 0.3
+    assert payload["max_tokens"] == 123
+    assert payload["response_format"]["type"] == "json_schema"
+    assert payload["response_format"]["json_schema"]["name"] == "quiz_question"
+    assert "prompt" in payload["response_format"]["json_schema"]["schema"]["properties"]
+    assert captured["headers"]["Authorization"] == "Bearer key"
+    assert captured["url"] == "/chat/completions"
+    assert captured["client_kwargs"]["timeout"] == 11
+
+    asyncio.run(call_model(settings, [], 2))
+    assert captured["payload"]["model"] == "modell-rest"
+    assert captured["client_kwargs"]["timeout"] == 22
+
+
+def test_call_model_meldet_netzwerkfehler(monkeypatch: pytest.MonkeyPatch) -> None:
+    class BrokenClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, *args, **kwargs):
+            raise generation.httpx.ConnectError("kaputt")
+
+    monkeypatch.setattr(
+        generation.httpx, "AsyncClient", lambda **kwargs: BrokenClient()
+    )
+
+    with pytest.raises(GenerationError, match="nicht erreichbar"):
+        asyncio.run(call_model(Settings(fireworks_api_key="test"), [], 1))
+
+
+def test_prompt_fordert_skill_und_tiefe_erklaerung() -> None:
+    prompt = build_prompt(CONTEXT, 1)
+
+    assert "Kognitive Stufe (skill)" in prompt
+    assert "recall" in prompt and "analyze" in prompt
+    assert "2–3 Sätze" in prompt
+
+
+def test_prompt_enthaelt_kurzmodus() -> None:
+    context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=3,
+        compact=True,
+    )
+
+    prompt = build_prompt(context, 1)
+
+    assert "Kurzmodus" in prompt
+    assert "90 Zeichen" in prompt
+    assert "time_limit_seconds 10–15" in prompt
+    assert "2–3 Sätze" not in prompt
+    assert "160 Zeichen" in prompt
+
+
+def test_kurzmodus_erzwingt_kurze_antworten(monkeypatch: pytest.MonkeyPatch) -> None:
+    long_question = json.dumps(
+        {
+            "prompt": "x" * 120,
+            "options": ["A", "B", "C", "D"],
+            "correct_index": 1,
+            "explanation": "Weil B.",
+        }
+    )
+    short_question = json.dumps(
+        {
+            "prompt": "Kurz?",
+            "options": ["A", "B", "C", "D"],
+            "correct_index": 1,
+            "explanation": "Weil B.",
+            "time_limit_seconds": 12,
+        }
+    )
+    responses = iter([long_question, short_question])
+
+    async def fake_call(settings, messages, ordinal):
+        return next(responses)
+
+    monkeypatch.setattr(generation, "call_model", fake_call)
+    context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=2,
+        compact=True,
+    )
+
+    question, attempts = asyncio.run(
+        generate_question(Settings(fireworks_api_key="test"), context, 1)
+    )
+
+    assert attempts == 2
+    assert len(question.prompt) <= 90
+
+
+def test_kurzmodus_erzwingt_kurzes_zeitlimit(monkeypatch: pytest.MonkeyPatch) -> None:
+    slow_question = json.dumps(
+        {
+            "prompt": "Kurz?",
+            "options": ["A", "B", "C", "D"],
+            "correct_index": 1,
+            "explanation": "Weil B.",
+            "time_limit_seconds": 20,
+        }
+    )
+    fast_question = json.dumps(
+        {
+            "prompt": "Kurz?",
+            "options": ["A", "B", "C", "D"],
+            "correct_index": 1,
+            "explanation": "Weil B.",
+            "time_limit_seconds": 12,
+        }
+    )
+    responses = iter([slow_question, fast_question])
+
+    async def fake_call(settings, messages, ordinal):
+        return next(responses)
+
+    monkeypatch.setattr(generation, "call_model", fake_call)
+    context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=2,
+        compact=True,
+    )
+
+    question, attempts = asyncio.run(
+        generate_question(Settings(fireworks_api_key="test"), context, 1)
+    )
+
+    assert attempts == 2
+    assert question.time_limit_seconds == 12
+
+
+def test_prompt_fordert_ordering_und_anagram_an() -> None:
+    ordering_context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=2,
+        question_types=("ordering",),
+    )
+    anagram_context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=2,
+        question_types=("anagram",),
+    )
+
+    ordering_prompt = build_prompt(ordering_context, 1)
+    anagram_prompt = build_prompt(anagram_context, 1)
+    assert "Fragetyp: ordering" in ordering_prompt
+    assert "Optionen müssen eindeutig" in ordering_prompt
+    assert "Fragetyp: anagram" in anagram_prompt
+    assert "solution" in anagram_prompt
+    assert "2–30 Zeichen" in anagram_prompt
+    assert "Optionen müssen eindeutig" not in anagram_prompt
+    assert "naheliegendste falsche Antwort" not in ordering_prompt
+    assert "naheliegendste falsche Antwort" not in anagram_prompt
