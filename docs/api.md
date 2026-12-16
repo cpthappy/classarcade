@@ -261,7 +261,8 @@ SSE-Event kommt — ein Format, zwei Transportwege.
         "ordinal": 1,
         "prompt": "Welcher Teil der Pflanze fängt Licht ein?",
         "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
-        "time_limit_seconds": 20
+        "time_limit_seconds": 20,
+        "skill": "understand"
       }
     ]
   }
@@ -510,11 +511,21 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
       "prompt": "Welcher Teil der Pflanze fängt Licht ein?",
       "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
       "correct_index": 2,
+      "skill": "understand",
       "explanation": "Das Blatt enthält Chloroplasten und liegt flach im Licht.",
       "answered": 3,
       "correct": 2,
       "correct_rate": 0.667,
       "given_counts": [0, 1, 2, 0]
+    }
+  ],
+  "skills": [
+    {
+      "skill": "understand",
+      "questions": 1,
+      "answered": 3,
+      "correct": 2,
+      "correct_rate": 0.667
     }
   ]
 }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+from typing import get_args
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
@@ -23,6 +24,7 @@ from schemas.api import (
     ResultsView,
     SkillSummary,
 )
+from schemas.game import Skill
 
 router = APIRouter(tags=["results"])
 
@@ -127,7 +129,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
             )
         )
 
-    skill_order = ["recall", "understand", "apply", "analyze"]
+    skill_order = list(get_args(Skill))
     skill_totals: dict[str, dict[str, int]] = {}
     for row in question_rows:
         totals = skill_totals.setdefault(

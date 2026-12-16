@@ -69,6 +69,7 @@ def test_unbeantwortete_frage_hat_keine_quote(test_app) -> None:
     body = test_app.client.get(f"/results/{token}").json()
 
     assert body["questions"][0]["correct_rate"] is None
+    assert body["skills"][0]["correct_rate"] is None
     assert body["players"] == []
 
 

@@ -59,7 +59,10 @@ class _QuestionFields(_BaseModel):
     explanation: str = Field(
         min_length=1,
         max_length=1000,
-        description="Ein Satz Begründung; erscheint erst nach der Antwort",
+        description=(
+            "2 bis 3 Sätze: warum die richtige Antwort stimmt und warum die "
+            "naheliegendste falsche nicht; erscheint erst nach der Antwort"
+        ),
     )
     time_limit_seconds: int = Field(default=20, ge=5, le=120)
     skill: Skill = Field(
