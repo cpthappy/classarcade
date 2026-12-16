@@ -24,33 +24,26 @@ from schemas.game import GeneratedQuestion, PublicQuizRaceGame, QuizRaceGame
 
 SCHEMA_DIR = Path(__file__).resolve().parents[2] / "docs" / "schema"
 
-# Alle öffentlichen Request- und Response-Modelle aus ``schemas.api``.
-API_MODELS: tuple[type[BaseModel], ...] = (
-    api.SourceInput,
-    api.GameCreate,
-    api.GameCreated,
-    api.PlaySnapshot,
-    api.GameView,
-    api.FullGameView,
-    api.GivenIndex,
-    api.GivenIndices,
-    api.GivenOrder,
-    api.GivenText,
-    api.GivenValue,
-    api.GivenBlanks,
-    api.AnswerSubmit,
-    api.AnswerFeedback,
-    api.RegenerateResponse,
-    api.CloseResponse,
-    api.ResultGame,
-    api.PlayerAnswer,
-    api.ResultPlayer,
-    api.ResultQuestion,
-    api.SkillSummary,
-    api.ResultsView,
-    api.ErrorBody,
-    api.ErrorEnvelope,
-)
+def _api_models() -> tuple[type[BaseModel], ...]:
+    """Alle öffentlichen Modelle, die in :mod:`schemas.api` definiert sind.
+
+    Abgeleitet statt gepflegt: ein neues Request- oder Response-Modell landet
+    automatisch im Export. Private Basisklassen (``_ApiModel``) und importierte
+    Modelle (z. B. aus :mod:`schemas.game`) bleiben draußen; die kommen bei Bedarf
+    als Abhängigkeit in ``$defs``.
+    """
+    return tuple(
+        value
+        for value in vars(api).values()
+        if isinstance(value, type)
+        and issubclass(value, BaseModel)
+        and value is not BaseModel
+        and value.__module__ == api.__name__
+        and not value.__name__.startswith("_")
+    )
+
+
+API_MODELS: tuple[type[BaseModel], ...] = _api_models()
 
 
 def _write(name: str, schema: dict) -> Path:

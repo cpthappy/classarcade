@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from pydantic import BaseModel
 
 from app import db, deps, errors, ratelimit, views
 from app.config import Settings
 from app.models import Game, GameQuestion
 from app.services.events import EventBus
-from schemas import export
+from schemas import api, export
 from schemas.game import QuizQuestion
 
 
@@ -165,6 +167,59 @@ def test_export_im_repo_ist_aktuell(tmp_path, monkeypatch: pytest.MonkeyPatch) -
 
     fresh = {path.name: path.read_text(encoding="utf-8") for path in tmp_path.iterdir()}
     assert fresh == committed
+
+
+ERWARTETE_API_MODELLE = {
+    "AnswerFeedback",
+    "AnswerSubmit",
+    "CloseResponse",
+    "ErrorBody",
+    "ErrorEnvelope",
+    "FullGameView",
+    "GameCreate",
+    "GameCreated",
+    "GameView",
+    "GivenBlanks",
+    "GivenIndex",
+    "GivenIndices",
+    "GivenOrder",
+    "GivenText",
+    "GivenValue",
+    "PlaySnapshot",
+    "PlayerAnswer",
+    "RegenerateResponse",
+    "ResultGame",
+    "ResultPlayer",
+    "ResultQuestion",
+    "ResultsView",
+    "SkillSummary",
+    "SourceInput",
+}
+
+
+def _oeffentliche_api_modelle() -> set[str]:
+    return {
+        value.__name__
+        for value in vars(api).values()
+        if inspect.isclass(value)
+        and issubclass(value, BaseModel)
+        and value is not BaseModel
+        and value.__module__ == api.__name__
+        and not value.__name__.startswith("_")
+    }
+
+
+def test_api_modelle_werden_abgeleitet(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert _oeffentliche_api_modelle() == ERWARTETE_API_MODELLE
+    assert {model.__name__ for model in export.API_MODELS} == ERWARTETE_API_MODELLE
+    monkeypatch.setattr(export, "SCHEMA_DIR", tmp_path)
+
+    export.main()
+
+    defs = json.loads((tmp_path / "api.v1.json").read_text(encoding="utf-8"))["$defs"]
+    assert ERWARTETE_API_MODELLE <= set(defs)
+    assert "_ApiModel" not in defs
+    assert "BaseModel" not in defs
 
 
 def test_rate_limiter_fenster_laeuft_ab(monkeypatch: pytest.MonkeyPatch) -> None:
