@@ -2,7 +2,9 @@
 
 **Stand:** 15.12.2026 · **Status:** Entwurf zur Abnahme durch Stream A, B und C
 **Grundlage:** `architektur.md` §2–§3 · Spiel-JSON: `backend/schemas/game.py`,
-`docs/schema/game.v1.json`, `docs/schema/game.v1.public.json`
+`docs/schema/game.v1.json`, `docs/schema/game.v1.public.json` ·
+Generierungs-Schema: `docs/schema/question.v1.json` ·
+HTTP-Modelle: `backend/schemas/api.py`, `docs/schema/api.v1.json`
 **Abgeglichen mit:** `backend/app/main.py`, `backend/app/config.py`, `Caddyfile`,
 `docker-compose.yml` (Stand M1)
 
@@ -662,7 +664,7 @@ Beendet ein Spiel für die Klasse (z. B. nach der Stunde).
 | `backend/app/config.py` | unverändert; `CORS_ORIGINS` bleibt für lokale Entwicklung |
 | Migrationen | **entschieden:** Alembic. `backend/migrations/`, erste Revision legt `games`, `games_questions`, `answers` an; CI und Container starten mit `alembic upgrade head` |
 | `backend/tests/` | pro Endpunkt ein Erfolgs- und ein Fehlerfall (404, 410, 409, fehlender Token); CI ruft `pytest backend` schon auf |
-| `docs/schema/` | `question.v1.json` liegt vor (Generierungs-Schema); `api.v1.json` folgt, plus Tests für Fehlerfälle |
+| `docs/schema/` | vier Dateien aus `python -m schemas.export`: `game.v1.json`, `game.v1.public.json`, `question.v1.json` (Generierungs-Schema, ohne `ordinal`) und `api.v1.json` (alle Request/Response-Modelle unter `$defs`); Tests decken den Export ab |
 
 ---
 
@@ -695,6 +697,8 @@ Beendet ein Spiel für die Klasse (z. B. nach der Stunde).
       das Feedback zu bekommen (§4.6). Alternative: der 409 Body trägt `correct`,
       `correct_index`, `explanation`, `points` und `total_score` der gespeicherten
       Antwort. Das wäre eine Vertragsänderung, Absprache mit Stream B nötig.
-- [ ] Export des Frage Teil Schemas: `docs/schema/question.v1.json` aus
-      `QuizQuestion`, damit die Generierung ihr `response_format` nicht aus dem Spiel
-      Schema ableiten muss. Kommt in M2 zusammen mit `api.v1.json` (§8).
+- [x] Export des Frage Teil Schemas: `docs/schema/question.v1.json` kommt aus
+      `GeneratedQuestion` (dieselben Felder wie `QuizQuestion`, ohne `ordinal`), damit
+      die Generierung ihr `response_format` nicht aus dem Spiel Schema ableiten muss.
+      `docs/schema/api.v1.json` exportiert alle Request/Response-Modelle aus
+      `backend/schemas/api.py` unter `$defs` (§8).
