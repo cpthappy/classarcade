@@ -1,0 +1,457 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import type { FullGameView, PreviewQuestion } from "@/lib/game-preview-types";
+import type { ApiErrorBody, GameStatus } from "@/lib/play-types";
+import { readResultToken } from "@/lib/share";
+import { useGameStream, type GameStreamEvent } from "@/lib/use-game-stream";
+
+import styles from "./game-preview.module.css";
+
+const LETTERS = ["A", "B", "C", "D", "E", "F"];
+const POLL_MS = 4000;
+const STALL_SECONDS = 60;
+
+const STATUS_LABEL: Record<GameStatus, string> = {
+  generating: "Entsteht gerade",
+  ready: "Fertig",
+  partial: "Fast fertig",
+  failed: "Nicht geklappt",
+};
+
+type LoadError = {
+  message: string;
+  terminal: boolean;
+};
+
+type GamePreviewProps = {
+  gameId: string;
+};
+
+function isCorrect(question: PreviewQuestion, index: number): boolean {
+  if (question.correct_indices && question.correct_indices.length > 0) {
+    return question.correct_indices.includes(index);
+  }
+  return question.correct_index === index;
+}
+
+export function GamePreview({ gameId }: GamePreviewProps) {
+  // undefined: noch nicht aus dem Speicher gelesen, null: nicht vorhanden.
+  const [token, setToken] = useState<string | null | undefined>(undefined);
+  const [view, setView] = useState<FullGameView | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<LoadError | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [streamError, setStreamError] = useState<string | null>(null);
+  const [regenerating, setRegenerating] = useState<number[]>([]);
+  const [stalled, setStalled] = useState(false);
+  const [streamNonce, setStreamNonce] = useState(0);
+
+  const viewRef = useRef<FullGameView | null>(null);
+  const lastActivity = useRef(0);
+  const signature = useRef("");
+
+  viewRef.current = view;
+
+  useEffect(() => {
+    setToken(undefined);
+    setView(null);
+    setLoadError(null);
+    setActionError(null);
+    setStreamError(null);
+    setRegenerating([]);
+    setStalled(false);
+    setLoading(true);
+    signature.current = "";
+    setToken(readResultToken(gameId));
+  }, [gameId]);
+
+  const loadView = useCallback(async () => {
+    if (!token) {
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const response = await fetch(`/api/games/${gameId}`, {
+        cache: "no-store",
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as ApiErrorBody | null;
+        const terminal =
+          response.status === 401 || response.status === 404 || response.status === 410;
+
+        setLoadError({
+          message:
+            body?.error?.message ??
+            (terminal
+              ? "Der Zugang zu diesem Spiel ist nicht mehr gültig."
+              : "Die Vorschau konnte nicht geladen werden."),
+          terminal,
+        });
+        return;
+      }
+
+      const data = (await response.json()) as FullGameView;
+      const nextSignature = `${data.status}:${data.game?.questions.length ?? 0}`;
+      if (nextSignature !== signature.current) {
+        signature.current = nextSignature;
+        lastActivity.current = Date.now();
+      }
+
+      setView(data);
+      setLoadError(null);
+
+      if (data.status !== "generating") {
+        setRegenerating([]);
+        setStreamError(null);
+      }
+    } catch {
+      // Ein kurzer Aussetzer beim Nachladen darf die sichtbare Vorschau nicht
+      // wegnehmen. Der nächste Abgleich versucht es erneut.
+      if (!viewRef.current) {
+        setLoadError({
+          message: "Die Vorschau konnte nicht geladen werden. Prüfe deine Verbindung.",
+          terminal: false,
+        });
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [gameId, token]);
+
+  useEffect(() => {
+    if (typeof token === "string") {
+      void loadView();
+    }
+  }, [loadView, token]);
+
+  const handleStream = useCallback(
+    (event: GameStreamEvent) => {
+      lastActivity.current = Date.now();
+      setStalled(false);
+
+      if (event.kind === "error") {
+        setStreamError(event.message);
+      }
+
+      // Der Stream liefert die Spieler-Sicht ohne Lösungen. Jede Änderung holt
+      // deshalb die Vollansicht frisch.
+      void loadView();
+    },
+    [loadView],
+  );
+
+  useGameStream(
+    gameId,
+    typeof token === "string" && view?.status === "generating",
+    handleStream,
+    streamNonce,
+  );
+
+  // Sicherheitsnetz, falls der Stream hängt oder der Mobilfunk ihn kappt.
+  useEffect(() => {
+    if (typeof token !== "string" || view?.status !== "generating") {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      void loadView();
+    }, POLL_MS);
+
+    return () => window.clearInterval(timer);
+  }, [loadView, token, view?.status]);
+
+  useEffect(() => {
+    if (view?.status !== "generating") {
+      setStalled(false);
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setStalled(
+        lastActivity.current > 0 &&
+          Date.now() - lastActivity.current > STALL_SECONDS * 1000,
+      );
+    }, 5000);
+
+    return () => window.clearInterval(timer);
+  }, [view?.status]);
+
+  async function regenerate(ordinal: number) {
+    if (!token || regenerating.includes(ordinal)) {
+      return;
+    }
+
+    setActionError(null);
+    setRegenerating((current) => [...current, ordinal]);
+
+    try {
+      const response = await fetch(
+        `/api/games/${gameId}/questions/${ordinal}/regenerate`,
+        {
+          method: "POST",
+          headers: { authorization: `Bearer ${token}` },
+        },
+      );
+
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as ApiErrorBody | null;
+        setActionError(
+          body?.error?.message ??
+            "Die Frage konnte nicht neu erzeugt werden. Bitte versuch es nochmal.",
+        );
+        setRegenerating((current) => current.filter((value) => value !== ordinal));
+        if (response.status === 409) {
+          void loadView();
+        }
+        return;
+      }
+
+      lastActivity.current = Date.now();
+      setView((current) => (current ? { ...current, status: "generating" } : current));
+      void loadView();
+    } catch {
+      setActionError("Die Verbindung war kurz weg. Bitte versuch es nochmal.");
+      setRegenerating((current) => current.filter((value) => value !== ordinal));
+    }
+  }
+
+  const questionsByOrdinal = useMemo(() => {
+    const map = new Map<number, PreviewQuestion>();
+    for (const question of view?.game?.questions ?? []) {
+      map.set(question.ordinal, question);
+    }
+    return map;
+  }, [view]);
+
+  if (token === null) {
+    return (
+      <Card className={styles.stateCard}>
+        <span className={styles.eyebrow}>Vorschau</span>
+        <h2 className={styles.stateTitle}>Vorschau nur auf dem Erstellgerät</h2>
+        <p className={styles.lead}>
+          Der Zugang zum Spiel ist auf diesem Gerät nicht gespeichert. Öffne diese Seite
+          auf dem Gerät, auf dem du das Spiel erzeugt hast.
+        </p>
+      </Card>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <Card className={styles.stateCard}>
+        <span className={styles.eyebrow}>Vorschau</span>
+        <h2 className={styles.stateTitle}>
+          {loadError.terminal ? "Nicht mehr verfügbar" : "Das hat nicht geklappt"}
+        </h2>
+        <p className={styles.lead}>{loadError.message}</p>
+        {loadError.terminal ? (
+          <Link className={styles.linkButton} href="/create">
+            Neues Spiel anlegen
+          </Link>
+        ) : (
+          <Button variant="primary" onClick={() => void loadView()}>
+            Nochmal versuchen
+          </Button>
+        )}
+      </Card>
+    );
+  }
+
+  if (!view || (loading && !view)) {
+    return (
+      <Card className={styles.stateCard}>
+        <p className={styles.lead} role="status">
+          Vorschau wird geladen …
+        </p>
+      </Card>
+    );
+  }
+
+  const expected = view.expected_question_count;
+  const readyCount = questionsByOrdinal.size;
+  const status = view.status;
+  const title = view.game?.title ?? "Dein Spiel";
+
+  return (
+    <section className={styles.preview} aria-labelledby="preview-title">
+      <Card className={styles.summary}>
+        <div className={styles.summaryHead}>
+          <div>
+            <span className={styles.eyebrow}>Vorschau</span>
+            <h2 id="preview-title" className={styles.summaryTitle}>
+              {title}
+            </h2>
+            <p className={styles.meta}>
+              {view.game?.grade_level ?? "Klassenstufe offen"} · {readyCount} von {expected}{" "}
+              {expected === 1 ? "Frage" : "Fragen"} fertig
+            </p>
+          </div>
+          <span className={`${styles.status} ${styles[status]}`} role="status">
+            {STATUS_LABEL[status]}
+          </span>
+        </div>
+
+        <Progress
+          value={readyCount}
+          max={Math.max(expected, 1)}
+          label={`${readyCount} von ${expected} Fragen fertig`}
+        />
+
+        {status === "generating" ? (
+          <p className={styles.notice} role="status">
+            Die Fragen entstehen gerade. Diese Seite aktualisiert sich von selbst.
+          </p>
+        ) : null}
+
+        {status === "partial" ? (
+          <p className={styles.noticeWarm} role="status">
+            Nicht alle Fragen konnten erzeugt werden. Du kannst die fehlenden Fragen neu
+            erzeugen.
+          </p>
+        ) : null}
+
+        {status === "failed" ? (
+          <p className={styles.error} role="alert">
+            Es sind keine Fragen entstanden. Erzeuge die Fragen neu oder lege ein neues
+            Spiel an.
+          </p>
+        ) : null}
+
+        {streamError ? (
+          <p className={styles.noticeWarm} role="status">
+            {streamError}
+          </p>
+        ) : null}
+
+        {stalled ? (
+          <p className={styles.noticeWarm} role="status">
+            Das dauert länger als sonst.
+          </p>
+        ) : null}
+
+        {status === "generating" ? (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setStreamNonce((value) => value + 1);
+              void loadView();
+            }}
+          >
+            Nochmal verbinden
+          </Button>
+        ) : null}
+
+        {actionError ? (
+          <p className={styles.error} role="alert">
+            {actionError}
+          </p>
+        ) : null}
+      </Card>
+
+      <ol className={styles.questions}>
+        {Array.from({ length: expected }, (_, index) => index + 1).map((ordinal) => {
+          const question = questionsByOrdinal.get(ordinal);
+          const busy = regenerating.includes(ordinal);
+
+          if (!question) {
+            return (
+              <li key={ordinal}>
+                <Card className={`${styles.question} ${styles.missing}`}>
+                  <div className={styles.questionHead}>
+                    <span className={styles.number}>Frage {ordinal}</span>
+                    {busy || status === "generating" ? (
+                      <span className={styles.busy} role="status">
+                        Entsteht gerade …
+                      </span>
+                    ) : (
+                      <Button
+                        variant="soft"
+                        onClick={() => void regenerate(ordinal)}
+                        disabled={busy}
+                      >
+                        Neu erzeugen
+                      </Button>
+                    )}
+                  </div>
+                  <p className={styles.missingText}>
+                    {status === "generating"
+                      ? "Diese Frage wird gerade erzeugt."
+                      : "Diese Frage fehlt noch."}
+                  </p>
+                </Card>
+              </li>
+            );
+          }
+
+          return (
+            <li key={ordinal}>
+              <Card className={styles.question}>
+                <div className={styles.questionHead}>
+                  <span className={styles.number}>Frage {ordinal}</span>
+                  <div className={styles.questionActions}>
+                    {busy ? (
+                      <span className={styles.busy} role="status">
+                        Wird neu erzeugt …
+                      </span>
+                    ) : null}
+                    <Button
+                      variant="ghost"
+                      onClick={() => void regenerate(ordinal)}
+                      disabled={busy}
+                    >
+                      Neu erzeugen
+                    </Button>
+                  </div>
+                </div>
+
+                <p className={styles.prompt}>{question.prompt}</p>
+
+                {question.diagram_svg ? (
+                  <div
+                    className={styles.diagram}
+                    role="img"
+                    aria-label={question.alt_text ?? "Diagramm zur Frage"}
+                    dangerouslySetInnerHTML={{ __html: question.diagram_svg }}
+                  />
+                ) : null}
+
+                <ul className={styles.options}>
+                  {question.options.map((option, index) => {
+                    const correct = isCorrect(question, index);
+                    return (
+                      <li
+                        key={index}
+                        className={
+                          correct ? `${styles.option} ${styles.correct}` : styles.option
+                        }
+                      >
+                        <span className={styles.letter}>{LETTERS[index] ?? index + 1}</span>
+                        <span className={styles.optionText}>{option}</span>
+                        {correct ? <span className={styles.correctBadge}>Richtig</span> : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                <div className={styles.explanation}>
+                  <span className={styles.explanationLabel}>Erklärung</span>
+                  <p>{question.explanation}</p>
+                </div>
+              </Card>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
