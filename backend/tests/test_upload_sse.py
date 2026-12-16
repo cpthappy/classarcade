@@ -276,6 +276,13 @@ def test_sse_stream_liefert_fragen_status_und_done(test_app) -> None:
 
         async for raw in stream:
             names.append(_event_name(raw))
+            if names[-1] == "question":
+                data_line = next(
+                    line for line in raw.splitlines() if line.startswith("data: ")
+                )
+                data = json.loads(data_line.removeprefix("data: "))
+                assert "correct_index" not in data
+                assert "explanation" not in data
             if names[-1] == "done":
                 break
         return names
@@ -389,9 +396,34 @@ def test_sse_meldet_beendetes_spiel_als_fehler(test_app) -> None:
 def test_sse_stream_endet_wenn_spiel_weg_ist(test_app) -> None:
     async def run() -> list[str]:
         stream = _event_stream(test_app.factory, uuid4())
-        return [chunk async for chunk in stream]
+        chunks = [chunk async for chunk in stream]
+        assert len(chunks) == 1
+        payload = json.loads(
+            next(
+                line for line in chunks[0].splitlines() if line.startswith("data: ")
+            ).removeprefix("data: ")
+        )
+        assert payload["error"]["code"] == "game_not_found"
+        return [_event_name(chunks[0])]
 
-    assert asyncio.run(asyncio.wait_for(run(), timeout=2)) == []
+    assert asyncio.run(asyncio.wait_for(run(), timeout=2)) == ["error"]
+
+
+def test_close_publiziert_game_closed_auf_dem_bus(test_app) -> None:
+    game_id, token = test_app.create_game_row(count=1)
+    bus = test_app.client.app.state.event_bus
+    queue = bus.subscribe(game_id)
+    try:
+        response = test_app.client.post(
+            f"/games/{game_id}/close", headers={"Authorization": f"Bearer {token}"}
+        )
+        assert response.status_code == 200
+        message = queue.get_nowait()
+    finally:
+        bus.unsubscribe(game_id, queue)
+
+    assert message["type"] == "error"
+    assert message["error"]["code"] == "game_closed"
 
 
 def test_sse_resync_meldet_abgelaufenes_spiel(test_app, monkeypatch) -> None:

@@ -290,7 +290,18 @@ async def _event_stream(
         async with session_factory() as session:
             try:
                 game = await load_game_with_questions(session, game_id)
-            except ApiError:
+            except ApiError as exc:
+                yield _sse(
+                    "error",
+                    json.dumps(
+                        {
+                            "error": {
+                                "code": exc.code,
+                                "message": exc.message,
+                            }
+                        }
+                    ),
+                )
                 return
             questions = questions_from_rows(list(game.questions))
         yield _sse("snapshot", json.dumps(snapshot(game, questions)))

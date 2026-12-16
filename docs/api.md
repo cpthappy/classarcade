@@ -547,8 +547,8 @@ Beendet ein Spiel für die Klasse (z. B. nach der Stunde).
   lesbar und zeigt `closed_at`.
 - Laufende SSE-Streams werden über den Event-Bus mit einem `error`-Event
   (`game_closed`) beendet.
-- Eine bereits laufende Generierung kann noch Fragen ergänzen; die Auswertung
-  bleibt davon unberührt.
+- Eine bereits laufende Generierung bricht beim nächsten Schreibschritt ab und
+  ergänzt keine Fragen mehr; die Auswertung bleibt davon unberührt.
 - Abgelaufen geht vor: ist `expires_at` überschritten, kommt `game_expired`.
 - 401 bei fehlendem/falschem Token, 404 bei unbekannter ID.
 

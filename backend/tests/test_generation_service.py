@@ -148,6 +148,91 @@ def test_service_failed_wenn_alle_fragen_kaputt_sind(test_app, monkeypatch) -> N
     assert game.status == "failed"
 
 
+def test_service_bricht_bei_beendetem_spiel_ab(test_app, monkeypatch) -> None:
+    game_id, _ = test_app.create_game_row(
+        status="generating", count=2, with_questions=False, closed=True
+    )
+    calls: list[int] = []
+
+    async def fake_call(settings, messages, ordinal):
+        calls.append(ordinal)
+        return _valid_json(f"Frage {ordinal}?")
+
+    monkeypatch.setattr(generation, "call_model", fake_call)
+    service = GenerationService(test_app.factory, test_app.settings)
+
+    async def run() -> Game:
+        service.start(game_id)
+        await asyncio.sleep(0.05)
+        await service.shutdown()
+        async with test_app.factory() as session:
+            game = await session.get(Game, game_id)
+        assert game is not None
+        return game
+
+    game = asyncio.run(run())
+
+    assert calls == []
+    assert game.status == "generating"
+    assert game.closed_at is not None
+
+    async def ordinals() -> list[int]:
+        async with test_app.factory() as session:
+            rows = (
+                await session.execute(
+                    select(GameQuestion.ordinal).where(GameQuestion.game_id == game_id)
+                )
+            ).scalars().all()
+        return list(rows)
+
+    assert asyncio.run(ordinals()) == []
+
+
+def test_service_schreibt_nicht_in_waehrend_generierung_beendetes_spiel(
+    test_app, monkeypatch
+) -> None:
+    from datetime import UTC, datetime
+
+    game_id, _ = test_app.create_game_row(
+        status="generating", count=1, with_questions=False
+    )
+
+    async def fake_call(settings, messages, ordinal):
+        async with test_app.factory() as session:
+            game = await session.get(Game, game_id)
+            assert game is not None
+            game.closed_at = datetime.now(UTC)
+            await session.commit()
+        return _valid_json(f"Frage {ordinal}?")
+
+    monkeypatch.setattr(generation, "call_model", fake_call)
+    service = GenerationService(test_app.factory, test_app.settings)
+
+    async def run() -> Game:
+        service.start(game_id)
+        await asyncio.sleep(0.05)
+        await service.shutdown()
+        async with test_app.factory() as session:
+            game = await session.get(Game, game_id)
+        assert game is not None
+        return game
+
+    game = asyncio.run(run())
+
+    assert game.status == "generating"
+
+    async def ordinals() -> list[int]:
+        async with test_app.factory() as session:
+            rows = (
+                await session.execute(
+                    select(GameQuestion.ordinal).where(GameQuestion.game_id == game_id)
+                )
+            ).scalars().all()
+        return list(rows)
+
+    assert asyncio.run(ordinals()) == []
+
+
 def test_service_nutzt_fragetyp_der_position(test_app, monkeypatch) -> None:
     game_id, _ = test_app.create_game_row(
         status="generating",

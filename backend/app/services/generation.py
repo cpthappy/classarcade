@@ -259,7 +259,7 @@ class GenerationService:
         try:
             async with self._session_factory() as session:
                 game = await session.get(Game, game_id)
-                if game is None:
+                if game is None or game.closed_at is not None:
                     return
                 count = game.question_count
                 context = context_from_game(game)
@@ -314,7 +314,7 @@ class GenerationService:
             if context is None:
                 async with self._session_factory() as session:
                     game = await session.get(Game, game_id)
-                    if game is None:
+                    if game is None or game.closed_at is not None:
                         return
                     reference = await self._reference_prompt(session, game_id)
                     context = context_from_game(game)
@@ -331,6 +331,9 @@ class GenerationService:
                 )
 
             async with self._session_factory() as session:
+                game = await session.get(Game, game_id)
+                if game is None or game.closed_at is not None:
+                    return
                 row = await session.get(GameQuestion, (game_id, ordinal))
                 payload = question.model_dump(mode="json")
                 if row is None:
@@ -360,7 +363,7 @@ class GenerationService:
     async def _finalize(self, game_id: UUID) -> None:
         async with self._session_factory() as session:
             game = await session.get(Game, game_id)
-            if game is None:
+            if game is None or game.closed_at is not None:
                 return
             rows = (
                 await session.execute(

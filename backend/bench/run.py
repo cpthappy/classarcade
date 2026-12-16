@@ -261,7 +261,10 @@ async def _run(db_url: str) -> list[tuple[str, float, float, int]]:
                 await _time(
                     "POST /answers (neu)",
                     200,
-                    lambda: client.post("/answers", json=answer_body),
+                    lambda: client.post(
+                        "/answers",
+                        json={**answer_body, "player_id": str(uuid4())},
+                    ),
                     select_count,
                 ),
                 await _time(
