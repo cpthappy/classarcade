@@ -240,6 +240,8 @@ class GenerationService:
         key = (game_id, ordinal)
         if key in self._running:
             return False
+        # Sofort reservieren: sonst können zwei Aufrufe vor dem Task-Start beide True sehen.
+        self._running.add(key)
         self._spawn(self._regenerate(game_id, ordinal))
         return True
 
@@ -271,7 +273,7 @@ class GenerationService:
 
     async def _regenerate(self, game_id: UUID, ordinal: int) -> None:
         try:
-            await self._generate_question(game_id, ordinal)
+            await self._generate_question(game_id, ordinal, reserved=True)
         except Exception:
             logger.exception("Regenerierung von Frage %s in %s abgebrochen", ordinal, game_id)
         finally:
@@ -283,11 +285,14 @@ class GenerationService:
         except Exception:
             logger.exception("Status für Spiel %s konnte nicht gesetzt werden", game_id)
 
-    async def _generate_question(self, game_id: UUID, ordinal: int) -> None:
+    async def _generate_question(
+        self, game_id: UUID, ordinal: int, *, reserved: bool = False
+    ) -> None:
         key = (game_id, ordinal)
-        if key in self._running:
-            return
-        self._running.add(key)
+        if not reserved:
+            if key in self._running:
+                return
+            self._running.add(key)
         try:
             async with self._session_factory() as session:
                 game = await session.get(Game, game_id)

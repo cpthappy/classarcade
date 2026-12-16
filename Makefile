@@ -31,6 +31,9 @@ lint: ## Ruff
 
 test: lint backend-test frontend-check ## Alles, was CI auch macht
 
+coverage: ## Backend-Tests mit Coverage-Report
+	cd backend && python -m pytest --cov=app --cov=schemas --cov=eval --cov-report=term-missing
+
 eval: ## Generierungs-Eval gegen Fireworks (kostet Tokens)
 	cd backend && python -m eval.run
 
