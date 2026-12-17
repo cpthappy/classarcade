@@ -18,14 +18,28 @@ const GAME: PublicGame = {
 
 const QUESTION: PublicQuestion = {
   ordinal: 1,
+  type: "single_choice",
   prompt: "Welcher Teil der Pflanze fängt Licht ein?",
   options: ["Wurzel", "Stängel", "Blatt", "Blüte"],
+  scrambled: null,
+  text: null,
+  blanks: null,
   time_limit_seconds: 20,
+  skill: "recall",
+  format: "plain",
+  diagram_svg: null,
+  alt_text: null,
 };
 
 const FEEDBACK: AnswerFeedback = {
   correct: true,
   correct_index: 2,
+  correct_indices: null,
+  correct_order: null,
+  solution: null,
+  correct_value: null,
+  correct_blanks: null,
+  blank_results: null,
   explanation: "Das Blatt enthält Chloroplasten.",
   points: 1,
   total_score: 3,
