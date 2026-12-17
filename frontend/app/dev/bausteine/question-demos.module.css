@@ -1,0 +1,15 @@
+.demos {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.demoCard {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.demoLabel {
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+}
