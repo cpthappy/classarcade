@@ -225,18 +225,12 @@ async def _submit_match_pairs(
         )
     correct = right_map[right_id] == pair_ordinal - 1
 
+    existing = await _locked_answer(
+        session, game.id, payload.player_id, payload.item_ref
+    )
+    # Erst nach dem Lock lesen: die Zeile ist jetzt frisch, der Punktestand
+    # schließt also auch eine parallele Antwort mit ein.
     answers = await _player_answers(session, game.id, payload.player_id)
-    existing = (
-        await session.execute(
-            select(Answer)
-            .where(
-                Answer.game_id == game.id,
-                Answer.player_id == payload.player_id,
-                Answer.item_ref == payload.item_ref,
-            )
-            .with_for_update()
-        )
-    ).scalar_one_or_none()
     prior_total = sum(answer.points for answer in answers)
     if existing is not None:
         if existing.given.get("right_id") == right_id:
@@ -314,6 +308,29 @@ async def _submit_match_pairs(
         total_score=await _total_score(session, game.id, payload.player_id),
         correct_right_id=right_id,
     )
+
+
+async def _locked_answer(
+    session: AsyncSession, game_id: UUID, player_id: UUID, item_ref: str
+) -> Answer | None:
+    """Antwortzeile unter Zeilenlock laden und Werte aus der DB auffrischen.
+
+    Die Zeile kann durch eine frühere Abfrage schon in der Identity Map liegen.
+    Ohne ``populate_existing`` liefert die Query trotz Lock die alten Attribute,
+    und zwei parallele Retries könnten sich gegenseitig überschreiben.
+    """
+    return (
+        await session.execute(
+            select(Answer)
+            .where(
+                Answer.game_id == game_id,
+                Answer.player_id == player_id,
+                Answer.item_ref == item_ref,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
 
 
 async def _player_answers(

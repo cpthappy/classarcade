@@ -9,7 +9,11 @@ from uuid import UUID, uuid4
 import pytest
 from pydantic import ValidationError
 
-from app.models import Game
+from app.config import Settings, get_settings
+from app.deps import get_daily_answers_budget
+from app.models import Answer, Game
+from app.ratelimit import DailyBudget
+from app.routers.answers import _locked_answer
 from app.services import generation
 from app.services.generation import GameContext, GenerationService
 from schemas.game import (
@@ -257,6 +261,94 @@ def test_match_pairs_regenerate_und_validierung(test_app) -> None:
     )
     assert stimulus.status_code == 422
     assert stimulus.json()["error"]["code"] == "validation_error"
+
+
+def test_match_pairs_retry_hat_tagesbudget(test_app) -> None:
+    game_id, _ = test_app.create_game_row(count=3, game_type="match_pairs")
+    tiny = Settings(
+        database_url=test_app.settings.database_url,
+        fireworks_api_key="test",
+        rate_limit_answers_per_hour=10_000,
+        budget_answers_per_day=1,
+    )
+    budget = DailyBudget()
+    test_app.client.app.dependency_overrides[get_settings] = lambda: tiny
+    test_app.client.app.dependency_overrides[get_daily_answers_budget] = lambda: budget
+    player = uuid4()
+
+    def answer(right_id: str):
+        return test_app.client.post(
+            "/answers",
+            json={
+                "game_id": str(game_id),
+                "player_id": str(player),
+                "player_name": "Anna",
+                "item_ref": "p1",
+                "given": {"right_id": right_id},
+            },
+        )
+
+    correct = _correct_right(game_id, 0)
+    pairs = [MatchPair.model_validate(pair) for pair in _pairs()]
+    rights = match_pairs_public_rights(game_id, pairs, ["Zellkern"])
+    wrong_ids = [public_id for public_id, _text, _index in rights if public_id != correct]
+
+    first = answer(wrong_ids[0])
+    assert first.status_code == 200
+    assert first.json()["correct"] is False
+    # Gleiche Zuordnung nochmal ist idempotent und kostet kein Budget.
+    assert answer(wrong_ids[0]).status_code == 200
+    blocked = answer(wrong_ids[1])
+    assert blocked.status_code == 429
+    assert blocked.json()["error"]["code"] == "rate_limited"
+    assert "Tagesbudget" in blocked.json()["error"]["message"]
+
+
+def test_locked_answer_liest_aktuelle_werte_nach_dem_lock(test_app) -> None:
+    game_id, _ = test_app.create_game_row(count=3, game_type="match_pairs")
+    player_id = uuid4()
+    answer_id = uuid4()
+
+    async def run() -> None:
+        async with test_app.factory() as reader:
+            reader.add(
+                Answer(
+                    id=answer_id,
+                    game_id=game_id,
+                    player_id=player_id,
+                    player_name="Anna",
+                    item_ref="p1",
+                    given={"right_id": "r1"},
+                    correct=False,
+                    points=0,
+                    attempts=1,
+                )
+            )
+            await reader.commit()
+            cached = await reader.get(Answer, answer_id)
+            assert cached is not None
+            assert cached.points == 0
+
+            async with test_app.factory() as writer:
+                row = await writer.get(Answer, answer_id)
+                assert row is not None
+                row.given = {"right_id": "r2"}
+                row.correct = True
+                row.points = 1
+                row.attempts = 2
+                await writer.commit()
+
+            # Die Identity Map hält noch die alten Werte.
+            assert cached.points == 0
+            locked = await _locked_answer(reader, game_id, player_id, "p1")
+            assert locked is cached
+            assert locked.given == {"right_id": "r2"}
+            assert locked.correct is True
+            assert locked.points == 1
+            assert locked.attempts == 2
+            await reader.rollback()
+
+    asyncio.run(run())
 
 
 def test_match_pairs_generating_ist_409_und_langer_item_ref_422(test_app) -> None:

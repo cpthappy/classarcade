@@ -198,10 +198,10 @@ kommt über `/events` oder den Snapshot.
 | `ui_language` | ja | Sprache der Oberfläche |
 | `difficulty` | nein | `easy`, `medium` (Default) oder `hard`; steuert den Prompt (Grundlagen vs. Transfer) |
 | `compact` | nein | Kurzmodus (`true`): Prompt ≤ 90 Zeichen, Option ≤ 30 Zeichen, Erklärung ≤ 160 Zeichen, `time_limit_seconds` 10–15; Verstöße lösen den Retry aus |
-| `stimulus` | nein | Gemeinsame Passage (`true`): erzeugt eine Passage (oder nutzt das Quellmaterial, wenn `source` gesetzt ist) und verweist alle Fragen mit `passage_id` darauf |
+| `stimulus` | nein | Gemeinsame Passage (`true`): erzeugt eine Passage (oder nutzt das Quellmaterial, wenn `source` gesetzt ist) und verweist alle Fragen mit `passage_id` darauf. Bei `type=match_pairs` wird `stimulus=true` mit 422 abgelehnt |
 | `feedback` | nein | `immediate` (Default: Rückmeldung nach jeder Antwort) oder `end` (Rückmeldung erst nach Abgabe, z. B. Probeklausur); der Prompt nutzt bei `end` den Probeklausur-Block und lässt die Zeitlimit-Vorgabe weg (nur `quiz_race`), das Verhalten der Endpunkte bleibt in diesem Schritt noch `immediate` |
 | `time_limit_seconds` | nein | 5–120, Default 20. Spielweite Vorgabe für das Zeitlimit aller Fragen; bei `quiz_race` nennt der Prompt sie (außer bei `feedback="end"`), das Modell darf pro Frage abweichen. Im Kurzmodus gilt weiterhin 10–15. |
-| `question_types` | nein | `single_choice`, `multi_select`, `ordering`, `anagram`, `true_false`, `cloze`, `hotspot` (bis zu sieben); wird reihum auf die Fragen verteilt. Default: `["single_choice"]` |
+| `question_types` | nein | `single_choice`, `multi_select`, `ordering`, `anagram`, `true_false`, `cloze`, `hotspot` (bis zu sieben); wird reihum auf die Fragen verteilt. Default: `["single_choice"]`. Bei `type=match_pairs` wird der Wert ignoriert |
 | `source` | nein | `type`: `url` oder `youtube`; `url` http(s). Das Material wird bei der Erstellung extrahiert und im Spiel gespeichert. |
 
 **Titel.** Der Request hat kein `title` Feld. Das Backend setzt `title` beim Anlegen
