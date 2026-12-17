@@ -7,7 +7,6 @@ Antworten und Auswertung.
 
 from __future__ import annotations
 
-import math
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -26,6 +25,7 @@ from schemas.game import (
     QuestionType,
     QuizQuestion,
     Skill,
+    is_finite_number,
 )
 
 
@@ -77,7 +77,7 @@ class GameCreate(_ApiModel):
     question_types: list[QuestionType] = Field(
         default_factory=lambda: ["single_choice"],
         min_length=1,
-        max_length=7,
+        max_length=9,
         description="Erlaubte Fragetypen; werden reihum auf die Fragen verteilt",
     )
 
@@ -177,6 +177,19 @@ class GivenValue(_ApiModel):
     value: bool
 
 
+class GivenNumber(_ApiModel):
+    value: int | float
+
+    @field_validator("value", mode="before")
+    @classmethod
+    def value_is_finite_number(cls, value: object) -> object:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("value muss eine Zahl sein")
+        if not is_finite_number(value):
+            raise ValueError("value muss eine endliche Zahl sein")
+        return value
+
+
 class GivenBlanks(_ApiModel):
     blanks: list[Annotated[int, Field(ge=0)]] = Field(min_length=1, max_length=4)
 
@@ -194,7 +207,7 @@ class GivenPoint(_ApiModel):
     def coordinate_is_finite_number(cls, value: object) -> object:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError("Koordinate muss eine Zahl sein")
-        if not math.isfinite(value):
+        if not is_finite_number(value):
             raise ValueError("Koordinate muss endlich sein")
         return value
 
@@ -205,6 +218,7 @@ GivenAnswer = (
     | GivenOrder
     | GivenText
     | GivenValue
+    | GivenNumber
     | GivenBlanks
     | GivenRight
     | GivenPoint
@@ -225,7 +239,9 @@ class AnswerFeedback(_ApiModel):
     correct_indices: list[int] | None = None
     correct_order: list[int] | None = None
     solution: str | None = None
-    correct_value: bool | None = None
+    correct_value: bool | int | float | None = None
+    accepted_answers: list[str] | None = None
+    tolerance: float | None = None
     correct_blanks: list[int] | None = None
     blank_results: list[bool] | None = None
     correct_right_id: str | None = None
@@ -284,6 +300,7 @@ class PlayerAnswer(_ApiModel):
     given_order: list[int] | None = None
     given_text: str | None = None
     given_value: bool | None = None
+    given_number: float | None = None
     given_blanks: list[int] | None = None
     given_right_id: str | None = None
     given_x: float | None = None
@@ -315,11 +332,14 @@ class ResultQuestion(_ApiModel):
     solution: str | None = None
     text: str | None = None
     blanks: list[list[str]] | None = None
-    correct_value: bool | None = None
+    correct_value: bool | int | float | None = None
+    accepted_answers: list[str] | None = None
+    tolerance: float | None = None
     correct_blanks: list[int] | None = None
     blank_counts: list[list[int]] | None = None
     hotspot: HotspotArea | None = None
     explanation: str
+    format: Literal["plain", "markdown"] = "markdown"
     answered: int
     correct: int
     correct_rate: float | None

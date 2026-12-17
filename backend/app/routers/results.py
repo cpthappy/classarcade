@@ -103,6 +103,17 @@ def _option_texts(question: ResultQuestion, indices: list[int] | None) -> str:
     )
 
 
+def _number_text(value: float) -> str:
+    """Zahl ohne überflüssige Nachkommastellen, etwa 42 statt 42.0."""
+    if float(value).is_integer():
+        return str(int(value))
+    return f"{value:g}"
+
+
+def _point_text(x: float, y: float) -> str:
+    return f"x {_number_text(x)}, y {_number_text(y)}"
+
+
 def _solution_text(question: ResultQuestion) -> str:
     if question.type == "multi_select":
         return _option_texts(question, question.correct_indices)
@@ -110,6 +121,21 @@ def _solution_text(question: ResultQuestion) -> str:
         return " > ".join(question.options)
     if question.type == "anagram":
         return question.solution or ""
+    if question.type == "short_answer":
+        return " | ".join(question.accepted_answers or [])
+    if question.type == "numeric":
+        value = question.correct_value
+        if value is None or isinstance(value, bool):
+            return ""
+        text = _number_text(float(value))
+        if question.tolerance:
+            return f"{text} ± {_number_text(question.tolerance)}"
+        return text
+    if question.type == "hotspot":
+        area = question.hotspot
+        if area is None:
+            return ""
+        return f"{_point_text(area.x, area.y)}, Radius {_number_text(area.radius)}"
     if question.type == "true_false":
         if question.correct_value is None:
             return ""
@@ -140,6 +166,16 @@ def _given_text(question: ResultQuestion, answer: PlayerAnswer | None) -> str:
         )
     if question.type == "anagram":
         return answer.given_text or ""
+    if question.type == "short_answer":
+        return answer.given_text or ""
+    if question.type == "numeric":
+        if answer.given_number is None:
+            return ""
+        return _number_text(answer.given_number)
+    if question.type == "hotspot":
+        if answer.given_x is None or answer.given_y is None:
+            return ""
+        return _point_text(answer.given_x, answer.given_y)
     if question.type == "true_false":
         if answer.given_value is None:
             return ""
@@ -197,6 +233,13 @@ async def results_csv_download(
     token: str, session: AsyncSession = Depends(get_session)
 ) -> Response:
     return _render(await _load_view(token, session), "csv")
+
+
+def _given_number(answer: Answer) -> float | None:
+    value = answer.given.get("value")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
 
 
 def _given_point(answer: Answer) -> tuple[float | None, float | None]:
@@ -282,6 +325,7 @@ async def _load_view(token: str, session: AsyncSession) -> ResultsView:
         given_index, given_indices = _given_fields(answer)
         given_order, given_text = _given_order_text(answer)
         given_value, given_blanks = _given_value_blanks(answer)
+        given_number = _given_number(answer)
         given_x, given_y = _given_point(answer)
         player.answers.append(
             PlayerAnswer(
@@ -291,6 +335,7 @@ async def _load_view(token: str, session: AsyncSession) -> ResultsView:
                 given_order=given_order,
                 given_text=given_text,
                 given_value=given_value,
+                given_number=given_number,
                 given_blanks=given_blanks,
                 given_x=given_x,
                 given_y=given_y,
@@ -432,14 +477,19 @@ async def _load_view(token: str, session: AsyncSession) -> ResultsView:
                 if question.type == "cloze"
                 else None,
                 correct_value=question.correct_value
-                if question.type == "true_false"
+                if question.type in {"true_false", "numeric"}
                 else None,
+                accepted_answers=question.accepted_answers
+                if question.type == "short_answer"
+                else None,
+                tolerance=question.tolerance if question.type == "numeric" else None,
                 correct_blanks=[blank.correct_index for blank in blanks]
                 if question.type == "cloze"
                 else None,
                 blank_counts=blank_counts,
                 hotspot=question.hotspot if question.type == "hotspot" else None,
                 explanation=question.explanation,
+                format=question.format,
                 answered=answered,
                 correct=correct,
                 correct_rate=(correct / answered) if answered else None,

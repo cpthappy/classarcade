@@ -1,8 +1,9 @@
 "use client";
 
+import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Feedback } from "@/components/ui/feedback";
-import type { AnswerFeedback } from "@/lib/play-types";
+import type { AnswerFeedback, ContentFormat } from "@/lib/play-types";
 
 import styles from "./question-feedback.module.css";
 
@@ -11,6 +12,7 @@ type QuestionFeedbackProps = {
   pending: boolean;
   error: string | null;
   hint: string;
+  format?: ContentFormat;
   onContinue: () => void;
 };
 
@@ -19,6 +21,7 @@ export function QuestionFeedback({
   pending,
   error,
   hint,
+  format,
   onContinue,
 }: QuestionFeedbackProps) {
   return (
@@ -36,7 +39,7 @@ export function QuestionFeedback({
               tone={feedback.correct ? "good" : "bad"}
               title={feedback.correct ? "Richtig!" : "Leider falsch."}
             >
-              {feedback.explanation}
+              <RichText text={feedback.explanation} format={format} />
             </Feedback>
             <div className={styles.scoreRow}>
               <span>

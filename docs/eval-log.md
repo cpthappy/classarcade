@@ -27,3 +27,42 @@ La familia y la casa (Klasse 8, Spanisch), Lineare Gleichungen (Klasse 8).
 
 **Kriterium für M2:** gültiges JSON **und** keine fachlich falsche Frage in der
 Sichtprüfung. Dopplungen sind ein offener Qualitätspunkt, kein Abnahmekriterium.
+
+## Judge und Inhaltskennzahlen (#64)
+
+Seit 16.12.2026 misst die Eval zusätzlich einen Judge (zweiter Modellaufruf, nur in
+der Eval, nie in der Produktgenerierung) und deterministische Kennzahlen. Jeder
+Lauf schreibt beides ins JSON (`judge`, `content`, `thresholds`,
+`model_change_acceptable`, `verdict_reasons`) und bekommt hier eine Zeile.
+
+**Rubrik (1 bis 5 je Frage):** fachliche Korrektheit, Klarheit und Eindeutigkeit
+der Lösung, Qualität der Distraktoren, Erklärungsqualität, Passung zu Klassenstufe
+und skill. Ein Judge Fehler beendet die Eval nicht; die Frage bleibt ohne Urteil
+und wird als Fehler gezählt.
+
+**Deterministische Kennzahlen:** durchschnittliche Erklärungslänge in Wörtern,
+Anteil der Erklärungen, die einen Distraktor wörtlich nennen, Skill Verteilung und
+Anteil Trivialfragen (richtige Antwort steht wörtlich im Prompt oder bei
+single_choice ist die richtige Option deutlich länger als alle Distraktoren).
+Mit `python -m eval.run --no-judge` laufen nur diese Kennzahlen.
+
+**Schwellen für „Modellwechsel akzeptabel“:**
+
+| Kriterium | Schwelle |
+|---|---|
+| Judge Mittelwert fachliche Korrektheit | ≥ 4,5 |
+| Judge Mittelwert Klarheit der Lösung | ≥ 4,5 |
+| Judge Mittelwert Distraktoren | ≥ 3,5 |
+| Judge Mittelwert Erklärungsqualität | ≥ 4,0 |
+| Judge Mittelwert Passung | ≥ 4,0 |
+| Judge Abdeckung | alle gültigen Fragen bewertet, keine Fehler |
+| Trivialfragen | ≤ 15 % |
+| Distraktor in der Erklärung genannt | ≥ 50 % der Fragen mit Distraktoren |
+| Erklärungslänge | Ø ≥ 10 Wörter |
+
+Die Läufe vom 15.12.2026 fanden vor dem Judge statt und haben dafür noch keine
+Werte. Der nächste Lauf mit echtem Key trägt sich hier ein:
+
+| Datum | Fragen | Modell | Erkl. Ø Wörter | Distraktor genannt | Trivialfragen | Judge Ø | akzeptabel |
+|---|---|---|---|---|---|---|---|
+| offen | noch kein Lauf mit Judge | | | | | | |
