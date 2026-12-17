@@ -98,6 +98,7 @@ Spiels geliefert, wenn das Spiel bekannt ist, sonst Deutsch.
 | 401 | `invalid_token` | `result_token` fehlt oder passt nicht |
 | 404 | `game_not_found` | unbekannte `game_id` oder unbekannter Token — **nie** unterscheiden |
 | 404 | `question_not_found` | `ordinal` außerhalb von `1..expected_question_count` |
+| 404 | `template_not_found` | unbekannte `template_id` bei `POST /templates/{id}/copy` |
 | 409 | `answer_already_submitted` | für dieses Item liegt bereits eine **andere** Antwort vor |
 | 409 | `game_not_ready` | Aktion setzt `status=ready` voraus (z. B. Auswertung) |
 | 410 | `game_expired` | `expires_at` überschritten |
@@ -147,6 +148,8 @@ damit Compose-Healthcheck und Deploy-Skripte nicht angefasst werden müssen.
 | `POST` | `/api/answers` | Spieler:in | Antwort abgeben, sofortiges Feedback |
 | `GET` | `/api/results/{token}` | Lehrkraft 🔒 | Auswertung pro Frage und pro Person |
 | `POST` | `/api/games/{id}/close` | Lehrkraft 🔒 | Spiel beenden; danach 410 `game_closed`, Auswertung bleibt lesbar |
+| `GET` | `/api/templates` | Lehrkraft | feste Vorlagen auflisten |
+| `POST` | `/api/templates/{id}/copy` | Lehrkraft | Vorlage als eigenes, sofort spielbares Spiel übernehmen |
 | `GET` | `/api/health/live`, `/api/health/ready` | Infra | Liveness/Readiness (bestehend, Route ohne Präfix: `/health/...`) |
 
 🔒 = `Authorization: Bearer <result_token>` erforderlich.
@@ -654,6 +657,44 @@ Beendet ein Spiel für die Klasse (z. B. nach der Stunde).
   ergänzt keine Fragen mehr; die Auswertung bleibt davon unberührt.
 - Abgelaufen geht vor: ist `expires_at` überschritten, kommt `game_expired`.
 - 401 bei fehlendem/falschem Token, 404 bei unbekannter ID.
+
+---
+
+### 4.9 `GET /api/templates` und `POST /api/templates/{id}/copy`
+
+Feste, vorab kuratierte Vorlagen. Sie sind ohne Modellaufruf sofort spielbar und
+dienen als Fallback, wenn die Generierung nicht verfügbar ist. Alle Fragen sind
+`single_choice`.
+
+**Response 200** für `GET /api/templates`
+
+```json
+{
+  "templates": [
+    {
+      "id": "photosynthese_klasse_7",
+      "title": "Photosynthese",
+      "topic": "Photosynthese",
+      "grade_level": "Klasse 7",
+      "content_language": "de",
+      "question_count": 5,
+      "description": "Wie Pflanzen aus Licht, Wasser und Kohlenstoffdioxid Glucose und Sauerstoff herstellen."
+    }
+  ]
+}
+```
+
+Die Liste enthält keine Fragen und keine Lösungen.
+
+**Response 201** für `POST /api/templates/{id}/copy` · `Location: /api/games/{id}/play`
+
+Antwort wie §4.1 (`GameCreated`), mit `status: "ready"` und
+`expected_question_count` aus der Vorlage. Das neue Spiel hat eine eigene `game_id`
+und einen eigenen `result_token`, läuft nach sieben Tagen ab und wird wie jedes
+andere Spiel über `/play/{id}`, `/answers` und `/results/{token}` gespielt und
+ausgewertet. Kein Modellaufruf, kein Tagesbudget; die DoS-Middleware gilt.
+
+Fehler: 404 `template_not_found` bei unbekannter `id`.
 
 ---
 
