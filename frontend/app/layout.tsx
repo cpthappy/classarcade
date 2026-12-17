@@ -4,6 +4,7 @@ import { Inter, Manrope } from "next/font/google";
 import { AppShell } from "@/components/app-shell";
 import { THEME_STORAGE_KEY } from "@/lib/theme";
 
+import "katex/dist/katex.min.css";
 import "./globals.css";
 
 const manrope = Manrope({

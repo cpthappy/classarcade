@@ -124,7 +124,7 @@ beide Ansichten.
 - **Klassenstufe:** Kacheln als Radiogruppe, neun in einer Reihe, auf dem Handy drei mal drei. Trefferfläche mindestens 44 px. Gewählt: Fläche `--primary`, Text `--primary-ink`.
 - **Symbol:** eigene Linienzeichnung, 20 px, `currentColor`. Kein Iconpaket.
 - **Materialien:** gestrichelte Fläche in `--surface-2`, eine Datei auswählen (PDF, DOCX, TXT, MD, maximal 5 MB), gewählte Datei mit Name und Größe, dazu ein Linkfeld für Website oder YouTube. Eine gewählte Datei hat Vorrang vor dem Link.
-- **Teilen:** Linkfeld mit Kopierknopf, QR Platzhalter mit Beschriftung.
+- **Teilen:** Linkfeld mit Kopierknopf, QR Platzhalter mit Beschriftung. Der Auswertungslink ist standardmäßig geblurrt und nicht auswählbar, dazu die Knöpfe Anzeigen und Verbergen, Kopieren und In neuem Tab öffnen. Kopieren und Öffnen gehen auch im geblurrten Zustand.
 - **Schritte:** nummerierte Abschnitte im Formular. Quiz: `1 · Thema`, `2 · Klassenstufe`, `3 · Anzahl Fragen`, `4 · Schwierigkeit`, `5 · Fragetypen`, `6 · Kurzmodus`, `7 · Quelle (optional)`. Probeklausuren: `1 · Thema`, `2 · Klassenstufe`, `3 · Schwierigkeit`, `4 · Fragetypen`, `5 · Kurzmodus`, `6 · Materialien`.
 - **Schwierigkeit, Fragetypen, Kurzmodus:** Chips als Auswahl. Schwierigkeit einfach (Leicht, Mittel, Schwer, Vorgabe Mittel), Fragetypen mehrfach (Eine Antwort, Mehrfachauswahl, Sortieren, Anagramm, Richtig oder falsch, Lückentext, Vorgabe Eine Antwort, mindestens einer), Kurzmodus Aus oder An (Vorgabe Aus).
 - **Anzahl Fragen:** Zähler mit 1 bis 10, Vorgabe aus dem Modus, Trefferfläche 44 px.
@@ -132,6 +132,7 @@ beide Ansichten.
 - **Eingabe:** `--surface`, 1 px `--line-strong`, Radius `--r-sm`. Label sichtbar darüber.
 - **Antwort:** `--surface`, 1 px `--line`, Radius `--r-sm`, links Buchstabe in eigener Farbe. Gewählt: Ring in `--primary`. Richtig: `--good-soft` und `--good`. Falsch: `--bad-soft` und `--bad`.
 - **Rückmeldung:** Fläche `--good-soft` oder `--bad-soft`, linker Rand 3 px, immer mit Wort.
+- **Reicher Text:** Fragen, Optionen und Erklärungen werden als Markdown mit Formeln (`$...$`, `$$...$$`, KaTeX) gerendert, `format: plain` bleibt reiner Text mit Zeilenumbrüchen. Code auf `--surface-2` mit `--line`, Formeln laufen auf dem Handy waagerecht scrollbar, nie über den Rand. Kein rohes HTML aus Modell Ausgaben, Bilder werden nicht geladen, nur der Alternativtext erscheint.
 - **Kachel:** `--surface`, Label oben, große Zahl, eine Zeile darunter.
 - **Tabelle:** Kopfzeile `--muted`, dünne Linien, Zahlen rechtsbündig.
 - **Fortschritt:** 6 px, Fläche `--line`, Füllung `--primary`.
