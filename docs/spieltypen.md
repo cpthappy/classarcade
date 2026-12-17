@@ -14,7 +14,7 @@
 | Typ | Status | Schema-Aufwand | Renderer-Aufwand | Demo-Wert |
 |---|---|---|---|---|
 | **Quiz-Rennen** (`quiz_race`) | **implementiert** (Schema v1) | — | — | hoch |
-| **Zuordnungsspiel** (`match_pairs`) | im Brainstorming vorgesehen, zweiter Typ | klein | **groß** (Drag & Drop, Touch) | hoch |
+| **Zuordnungsspiel** (`match_pairs`) | Backend umgesetzt (#82); Renderer offen | — | **groß** (Drag & Drop, Touch) | hoch |
 | **Lückentext** (`cloze`) | **implementiert als Fragetyp** im Quiz-Rennen (#48); Renderer offen | — | klein | mittel |
 | **Escape Room** | Stretch, bewusst nicht MVP | groß | groß | Teaser |
 
@@ -76,7 +76,7 @@ Brainstorming: „nur wenn der Kern steht".
 - **Bedienung ohne Drag:** Tippen auf links, dann rechts, als gleichwertiger Weg.
   Drag & Drop ist auf Schultablets und mit Tastatur sonst schnell kaputt.
 - **`item_ref`** in der Antwort-Tabelle ist die Paar-ID (`p1`), `given` ist
-  `{"right_id": "p2"}` — deshalb steht in `architektur.md` schon `given jsonb`
+  `{"right_id": "r2"}` (öffentliche ID der gemischten rechten Seite) — deshalb steht in `architektur.md` schon `given jsonb`
   statt `given_index int`.
 
 **Aufwand:** Schema + Prompt + Scoring etwa ein halber Tag, der Renderer

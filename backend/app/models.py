@@ -10,6 +10,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -43,6 +44,11 @@ class Game(Base):
     question_count: Mapped[int] = mapped_column(Integer, nullable=False)
     difficulty: Mapped[str | None] = mapped_column(String(10), nullable=True)
     compact: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    stimulus: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    feedback: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    passages: Mapped[list | None] = mapped_column(JSONType, nullable=True)
+    pairs: Mapped[list | None] = mapped_column(JSONType, nullable=True)
+    extra_right: Mapped[list | None] = mapped_column(JSONType, nullable=True)
     time_limit_seconds: Mapped[int] = mapped_column(
         Integer, nullable=False, default=20, server_default="20"
     )
@@ -78,6 +84,21 @@ class GameQuestion(Base):
     game: Mapped[Game] = relationship(back_populates="questions")
 
 
+class QuestionImage(Base):
+    __tablename__ = "question_images"
+
+    game_id: Mapped[UUID] = mapped_column(
+        ForeignKey("games.id", ondelete="CASCADE"), primary_key=True
+    )
+    ordinal: Mapped[int] = mapped_column(Integer, primary_key=True)
+    content_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    alt_text: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class Answer(Base):
     __tablename__ = "answers"
     __table_args__ = (
@@ -94,6 +115,7 @@ class Answer(Base):
     given: Mapped[dict] = mapped_column(JSONType, nullable=False)
     correct: Mapped[bool] = mapped_column(Boolean, nullable=False)
     points: Mapped[int] = mapped_column(Integer, nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
