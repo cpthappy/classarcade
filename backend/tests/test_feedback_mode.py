@@ -42,7 +42,6 @@ def test_feedback_schema_default_und_public() -> None:
             }
         ],
     }
-    data["questions"][0]["ordinal"] = 1
     game = QuizRaceGame.model_validate(data)
     assert game.feedback == "immediate"
     assert game.to_public().feedback == "immediate"
@@ -51,6 +50,27 @@ def test_feedback_schema_default_und_public() -> None:
     public = end.to_public()
     assert isinstance(public, PublicQuizRaceGame)
     assert public.feedback == "end"
+
+    from schemas.game import MatchPairsGame
+
+    pairs = MatchPairsGame.model_validate(
+        {
+            "schema_version": 1,
+            "game_id": str(uuid4()),
+            "type": "match_pairs",
+            "title": "Paare",
+            "content_language": "de",
+            "ui_language": "de",
+            "grade_level": "Klasse 7",
+            "feedback": "end",
+            "pairs": [
+                {"id": "p1", "left": "A", "right": "B"},
+                {"id": "p2", "left": "C", "right": "D"},
+                {"id": "p3", "left": "E", "right": "F"},
+            ],
+        }
+    )
+    assert pairs.to_public().feedback == "end"
 
     with pytest.raises(ValidationError):
         QuizRaceGame.model_validate({**data, "feedback": "später"})
@@ -142,3 +162,18 @@ def test_feedback_prompt_block() -> None:
     )
     assert "Kontext: Probeklausur" not in immediate
     assert "Zeitlimit: Setze time_limit_seconds" in immediate
+
+    compact_end = build_prompt(
+        GameContext(
+            topic="Photosynthese",
+            grade_level="Klasse 7",
+            content_language="de",
+            question_count=2,
+            compact=True,
+            feedback="end",
+        ),
+        1,
+    )
+    assert "Kontext: Probeklausur" in compact_end
+    assert "time_limit_seconds 10–15" not in compact_end
+    assert "2 bis 3 Sätzen" not in compact_end

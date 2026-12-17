@@ -136,7 +136,7 @@
       "properties": {
         "type": {
           "default": "single_choice",
-          "description": "single_choice: genau eine Antwort; multi_select: mehrere; ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort; true_false: Aussage richtig/falsch; cloze: Lückentext",
+          "description": "single_choice: genau eine Antwort; multi_select: mehrere; ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort; true_false: Aussage richtig/falsch; cloze: Lückentext; hotspot: Tippen auf eine Stelle im Diagramm",
           "enum": [
             "single_choice",
             "multi_select",
@@ -323,7 +323,7 @@
             }
           ],
           "default": null,
-          "description": "hotspot: Zielbereich x/y/radius normiert auf 0..1 relativ zu diagram_svg/image_url; nie an Spieler:innen ausliefern"
+          "description": "hotspot: Zielbereich x/y/radius normiert auf 0..1 relativ zu diagram_svg; nie an Spieler:innen ausliefern"
         },
         "correct_index": {
           "anyOf": [

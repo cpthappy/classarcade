@@ -77,7 +77,7 @@ class GameCreate(_ApiModel):
     question_types: list[QuestionType] = Field(
         default_factory=lambda: ["single_choice"],
         min_length=1,
-        max_length=6,
+        max_length=7,
         description="Erlaubte Fragetypen; werden reihum auf die Fragen verteilt",
     )
 

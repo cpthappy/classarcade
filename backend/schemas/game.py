@@ -208,7 +208,8 @@ class _QuestionFields(_BaseModel):
         description=(
             "single_choice: genau eine Antwort; multi_select: mehrere; "
             "ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort; "
-            "true_false: Aussage richtig/falsch; cloze: Lückentext"
+            "true_false: Aussage richtig/falsch; cloze: Lückentext; "
+            "hotspot: Tippen auf eine Stelle im Diagramm"
         ),
     )
     prompt: str = Field(min_length=1, max_length=500)
@@ -280,7 +281,7 @@ class _QuestionFields(_BaseModel):
         default=None,
         description=(
             "hotspot: Zielbereich x/y/radius normiert auf 0..1 relativ zu "
-            "diagram_svg/image_url; nie an Spieler:innen ausliefern"
+            "diagram_svg; nie an Spieler:innen ausliefern"
         ),
     )
 

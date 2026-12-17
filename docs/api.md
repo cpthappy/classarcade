@@ -681,7 +681,7 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
   `correct_order` (bei `ordering`: `options` in richtiger Reihenfolge,
   `correct_order = [0..n-1]`), `solution` (bei `anagram`, `options = []`),
   `correct_value` (bei `true_false`) oder `text`/`blanks`/`correct_blanks` (bei
-  `cloze`) oder `hotspot` (`x`, `y`, `radius`, bei `hotspot`); die jeweils anderen sind `null`.
+  `cloze`) oder `hotspot` (`x`, `y`, `radius`); die jeweils anderen sind `null`.
 - `questions[].skill` ist die Kompetenzstufe der Frage (`recall`, `understand`,
   `apply`, `analyze`). `skills` fasst das Spiel nach Stufe zusammen: `questions`,
   `answered`, `correct`, `correct_rate` (oder `null` ohne Antworten), feste

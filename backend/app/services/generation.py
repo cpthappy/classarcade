@@ -186,9 +186,14 @@ def build_prompt(
             )
         compact_line = (
             f"Kurzmodus: prompt höchstens {COMPACT_MAX_PROMPT} Zeichen, jede Option "
-            f"höchstens {COMPACT_MAX_OPTION} Zeichen (max. drei Wörter), "
-            f"time_limit_seconds 10–15 (Standard {default_time_limit(context)}). "
-            "Wenn ein Diagramm hilft, nutze es statt langer Beschreibung."
+            f"höchstens {COMPACT_MAX_OPTION} Zeichen (max. drei Wörter)"
+        )
+        if context.feedback != "end":
+            compact_line += (
+                f", time_limit_seconds 10–15 (Standard {default_time_limit(context)})"
+            )
+        compact_line += (
+            ". Wenn ein Diagramm hilft, nutze es statt langer Beschreibung."
         )
         if question_type == "cloze":
             compact_line += (
@@ -210,9 +215,7 @@ def build_prompt(
         lines.append(
             "Kontext: Probeklausur. Die Schüler:innen sehen die Rückmeldung erst nach "
             "der Abgabe. Formuliere die Fragen wie in einer Klassenarbeit: klar und "
-            "eindeutig, ohne Hinweise auf die Lösung im Fragetext. Erkläre in der "
-            "explanation in 2 bis 3 Sätzen, warum die richtige Antwort stimmt und "
-            "warum die naheliegendste falsche Antwort nicht stimmt."
+            "eindeutig, ohne Hinweise auf die Lösung im Fragetext."
         )
     elif not context.compact:
         lines.append(

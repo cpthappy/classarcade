@@ -56,6 +56,19 @@ def test_hotspot_schema_regeln() -> None:
         QuizQuestion.model_validate(_payload(options=["A", "B"]))
     with pytest.raises(ValidationError):
         QuizQuestion.model_validate(_payload(correct_index=0))
+    with pytest.raises(ValidationError):
+        QuizQuestion.model_validate(
+            _payload(
+                text="A {{1}}",
+                blanks=[{"options": ["x", "y"], "correct_index": 0}],
+            )
+        )
+    with pytest.raises(ValidationError):
+        QuizQuestion.model_validate(_payload(correct_value=True))
+    with pytest.raises(ValidationError):
+        QuizQuestion.model_validate(_payload(hotspot={"x": 0.5, "y": 0.5, "radius": 0.005}))
+    with pytest.raises(ValidationError):
+        QuizQuestion.model_validate(_payload(hotspot={"x": 0.5, "y": 0.5, "radius": 0.6}))
 
 
 def test_hotspot_bewertung_grenzen() -> None:
@@ -113,6 +126,43 @@ def test_results_mit_hotspot(test_app) -> None:
     assert answer["given_y"] == 0.5
 
 
+def test_sieben_fragetypen_erlaubt(test_app) -> None:
+    types = [
+        "single_choice",
+        "multi_select",
+        "ordering",
+        "anagram",
+        "true_false",
+        "cloze",
+        "hotspot",
+    ]
+    response = test_app.client.post(
+        "/games",
+        json={
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "question_count": 7,
+            "content_language": "de",
+            "ui_language": "de",
+            "question_types": types,
+        },
+    )
+    assert response.status_code == 201
+
+    too_many = test_app.client.post(
+        "/games",
+        json={
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "question_count": 7,
+            "content_language": "de",
+            "ui_language": "de",
+            "question_types": [*types, "single_choice"],
+        },
+    )
+    assert too_many.status_code == 422
+
+
 def test_prompt_fordert_hotspot_an() -> None:
     from app.services.generation import GameContext, build_prompt
 
@@ -128,3 +178,17 @@ def test_prompt_fordert_hotspot_an() -> None:
     assert "diagram_svg" in prompt
     assert "Optionen müssen eindeutig" not in prompt
     assert "naheliegendste falsche Antwort" not in prompt
+
+    compact_prompt = build_prompt(
+        GameContext(
+            topic="Photosynthese",
+            grade_level="Klasse 7",
+            content_language="de",
+            question_count=2,
+            question_types=("hotspot",),
+            compact=True,
+        ),
+        1,
+    )
+    assert "warum die Lösung stimmt" in compact_prompt
+    assert "Fragetyp: hotspot" in compact_prompt
