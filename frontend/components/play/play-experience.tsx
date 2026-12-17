@@ -335,6 +335,31 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
 
   const Renderer = snapshot?.game ? getRenderer(snapshot.game.type) : null;
 
+  const questionFocusRef = useRef<HTMLDivElement>(null);
+  const previousOrdinal = useRef<number | null>(null);
+
+  // Nach "Weiter" landet der Fokus auf der ersten Antwort der neuen Frage,
+  // damit die Tastatur nicht im Nichts steht. Die erste Frage bleibt unberührt.
+  useEffect(() => {
+    const ordinal = currentQuestion?.ordinal ?? null;
+    if (ordinal === null) {
+      return;
+    }
+    if (previousOrdinal.current === null) {
+      previousOrdinal.current = ordinal;
+      return;
+    }
+    if (previousOrdinal.current === ordinal) {
+      return;
+    }
+    previousOrdinal.current = ordinal;
+
+    const target = questionFocusRef.current?.querySelector<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])',
+    );
+    target?.focus();
+  }, [currentQuestion]);
+
   const submitAnswer = useCallback(
     async (given: AnswerGiven) => {
       if (!currentQuestion || !playerId || !playerName || pending) {
@@ -529,17 +554,19 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
               label={`${answeredCount} von ${expected} beantwortet`}
             />
 
-            <Renderer
-              key={currentQuestion.ordinal}
-              game={snapshot.game}
-              question={currentQuestion}
-              given={answers[currentQuestion.ordinal]?.given ?? null}
-              feedback={answers[currentQuestion.ordinal]?.feedback ?? null}
-              pending={pending}
-              error={answerError}
-              onSubmit={submitAnswer}
-              onContinue={continuePlaying}
-            />
+            <div ref={questionFocusRef}>
+              <Renderer
+                key={currentQuestion.ordinal}
+                game={snapshot.game}
+                question={currentQuestion}
+                given={answers[currentQuestion.ordinal]?.given ?? null}
+                feedback={answers[currentQuestion.ordinal]?.feedback ?? null}
+                pending={pending}
+                error={answerError}
+                onSubmit={submitAnswer}
+                onContinue={continuePlaying}
+              />
+            </div>
           </Card>
         ) : snapshot.status === "ready" || snapshot.status === "partial" ? (
           <Card className={styles.card}>

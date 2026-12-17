@@ -190,7 +190,7 @@ Ist die Generierung nicht konfiguriert, zeigt `/create` die Meldung des Backends
 |---|---|---|
 | `/create` | Thema, Klassenstufe, Spieltyp, Generierung verfolgen | C |
 | `/probeklausuren` | Ablauf mit mehr Fragen und Materialien | C |
-| `/hausaufgaben` | Platzhalter, später derselbe Ablauf mit sofortiger Rückmeldung | C |
+| `/hausaufgaben` | Ablauf mit drei Fragen und sofortiger Rückmeldung | C |
 | `/game/{id}` | Vorschau, Link, QR Code, geheimer Auswertungslink | C |
 | `/game/demo` | Demo der Teilen Seite: Link und QR Platzhalter, Teil des Erstell Ablaufs | C |
 | `/results/{token}` | Teilnahme, Punkte, schwere Fragen | C |
@@ -200,9 +200,9 @@ Gemeinsame Bausteine gehören beiden Streams. Änderungen daran gehen durch beid
 
 Modi wie Probeklausuren oder Hausaufgaben haben eigene Routen, rendern aber
 denselben Formularbaustein mit einer `mode` Eigenschaft. Es gibt keine
-Platzhalterseiten. Probeklausuren zeigen keine Spieltypen, das Quiz zeigt
-Quiz, Zuordnung und Lückentext. Hausaufgaben ist in der Leiste als „Bald“
-markiert und nicht klickbar.
+Platzhalterseiten. Probeklausuren und Hausaufgaben zeigen keine Spieltypen, das
+Quiz zeigt Quiz, Zuordnung und Lückentext. Hausaufgaben hat drei Fragen und
+sofortige Rückmeldung.
 
 Zwei Hostnamen, eine App: `playclassarcade.com` zeigt die Lehrkraftansicht mit
 Seitenleiste, `joinclassarcade.com` nur `/play/{id}`. Teilen Links und QR Codes
