@@ -130,6 +130,12 @@ Antwort für dasselbe Item gibt 409 `answer_already_submitted`.
    die gespeicherte Antwort statt 409 zu liefern. Gleicher Body bleibt
    idempotent und liefert dieselbe Antwort. Gespeichert wird immer die zuletzt
    abgegebene Antwort; `correct` und `points` werden dabei neu berechnet.
+   Beim Überschreiben setzt die Zeile `updated_at`, `created_at` bleibt die
+   erste Abgabe (siehe §5). Idempotenz und Auswertung beziehen sich auf den
+   zuletzt gespeicherten Body; die Auswertung liest ausschließlich die
+   gespeicherte Zeile. In der Umsetzung deckt ein eigener Testfall ab: zweite
+   Antwort überschreibt die erste, gleicher Body bleibt idempotent, und
+   `finish` sowie `/results` sehen die letzte Antwort.
 
 3. **Abschluss durch die Person.** Es braucht einen ausdrücklichen Schritt
    „Abgeben“, sonst ist „bis zum Abschluss“ nicht definiert. Vorschlag:
@@ -244,9 +250,9 @@ Antwort für dasselbe Item gibt 409 `answer_already_submitted`.
 
 | Ort | Änderung |
 |---|---|
-| `games` | neue Spalte `feedback varchar(10) null` (wie `difficulty` und `compact`), Migration `0008_feedback` |
+| `games` | neue Spalte `feedback varchar(10) null` (wie `difficulty` und `compact`), Migration `0009_feedback` (`0008` ist durch das Zeitlimit belegt) |
 | `games` | alte Zeilen mit `NULL` werden beim Lesen als `immediate` behandelt |
-| `answers` | bei `feedback = "end"` wird `given`, `correct`, `points` überschrieben; optional `updated_at` für Nachvollziehbarkeit |
+| `answers` | bei `feedback = "end"` wird `given`, `correct`, `points` überschrieben, `updated_at` hält den Zeitpunkt der letzten Änderung fest, `created_at` bleibt die erste Abgabe |
 | neue Tabelle | `game_players` (`game_id`, `player_id`, `player_name`, `finished_at`) für den Abschluss, Unique `(game_id, player_id)`, Löschung per `ON DELETE CASCADE` mit dem Spiel |
 | `backend/schemas/game.py` | `FeedbackMode = Literal["immediate", "end"]`, Feld in `QuizRaceGame` und `PublicQuizRaceGame` mit Default `immediate` |
 | `backend/schemas/api.py` | `GameCreate.feedback`, `GameCreated.feedback`, `PlaySnapshot.feedback`, `GameView.feedback`, `ResultGame.feedback`, `AnswerAck`, `FinishRequest`, `FinishResult`, `PlayerAnswer` unverändert |
@@ -265,7 +271,8 @@ Antwort für dasselbe Item gibt 409 `answer_already_submitted`.
 - Der neue Fehlercode `answers_locked` tritt nur im Modus `end` auf.
 - Bestehende Tests für `POST /answers` bleiben gültig; neue Tests decken beide
   Modi und die Fehlerfälle ab (409 `answers_locked`, 409 nach `finish`, 410
-  nach `close`, 422 bei unbekanntem `feedback`).
+  nach `close`, 422 bei unbekanntem `feedback`), dazu das Überschreiben in
+  `feedback = "end"` (§3.3).
 
 ---
 
