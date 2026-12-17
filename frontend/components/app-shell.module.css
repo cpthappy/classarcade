@@ -46,6 +46,8 @@
   flex: 1 1 auto;
   min-width: 0;
   padding: var(--s-6);
+  /* Farbe immer aus dem Theme, nie von eingeschleusten body Regeln erben. */
+  color: var(--ink);
 }
 
 .main > * {

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GamePreview } from "@/components/game/game-preview";
 import type { FullGameView } from "@/lib/game-preview-types";
+import { readMyGames } from "@/lib/my-games";
 import { saveResultToken } from "@/lib/share";
 
 vi.mock("@/lib/use-game-stream", () => ({
@@ -90,6 +91,36 @@ describe("GamePreview", () => {
         headers: { authorization: `Bearer ${TOKEN}` },
       }),
     );
+  });
+
+  it("merkt sich das Spiel nach dem Laden unter Meine Spiele", async () => {
+    saveResultToken(GAME_ID, TOKEN);
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValue(okResponse(readyView()));
+
+    render(<GamePreview gameId={GAME_ID} />);
+
+    await screen.findByText("Photosynthese Quiz");
+    await waitFor(() => expect(readMyGames()).toHaveLength(1));
+    expect(readMyGames()[0]).toEqual({
+      gameId: GAME_ID,
+      resultToken: TOKEN,
+      title: "Photosynthese Quiz",
+      topic: "Photosynthese Quiz",
+      gradeLevel: "Klasse 7",
+      createdAt: "2026-12-16T10:00:00Z",
+    });
+  });
+
+  it("merkt sich ein Spiel nicht bei einem Fehler", async () => {
+    saveResultToken(GAME_ID, TOKEN);
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValue(errorResponse(401, "Der Zugang ist ungültig."));
+
+    render(<GamePreview gameId={GAME_ID} />);
+
+    await screen.findByText("Nicht mehr verfügbar");
+    expect(readMyGames()).toEqual([]);
   });
 
   it("zeigt ohne Token eine klare Meldung und fragt nicht ab", async () => {
