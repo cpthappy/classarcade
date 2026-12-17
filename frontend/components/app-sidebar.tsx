@@ -99,16 +99,21 @@ export function AppSidebar({ collapsed, mobileOpen }: AppSidebarProps) {
         </span>
 
         <span className={styles.groupLabel}>Bibliothek</span>
-        <span className={styles.item} aria-disabled="true" title="Meine Spiele, in Vorbereitung">
+        <Link
+          href="/meine-spiele"
+          className={styles.item}
+          aria-current={pathname === "/meine-spiele" ? "page" : undefined}
+          aria-label="Meine Spiele"
+          title="Meine Spiele"
+        >
           <span className={styles.icon}>
             <IconStack />
           </span>
           <span className={styles.itemText}>
             <span className={styles.itemName}>Meine Spiele</span>
-            <span className={styles.itemDescription}>In Vorbereitung.</span>
+            <span className={styles.itemDescription}>Erstellte Spiele auf diesem Gerät.</span>
           </span>
-          <span className={styles.badge}>Bald</span>
-        </span>
+        </Link>
         <span className={styles.item} aria-disabled="true" title="Vorlagen, in Vorbereitung">
           <span className={styles.icon}>
             <IconLayers />
