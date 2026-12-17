@@ -59,9 +59,11 @@ Eine App, drei Sichten, die dieselben Daten lesen:
 | Route | Rolle | Daten |
 |---|---|---|
 | `/create` | Lehrkraft: Thema + Klassenstufe (optional Quelle/PDF), Generierung live verfolgen, Fragen einzeln neu erzeugen | `POST /games`, `POST /games/upload`, SSE (`GET /games/{id}/events`), `POST /games/{id}/questions/{ordinal}/regenerate` |
+| `/vorlagen` | Lehrkraft: feste Vorlagen ansehen und als eigenes Quiz nutzen | `GET /templates`, `POST /templates/{id}/copy` |
 | `/game/{id}` | Vorschau + Teilen: QR-Code, Spiel-Link, geheimer Auswertungs-Link | `GET /games/{id}` (voll, inkl. Lösungen, **nur mit `result_token`**) |
 | `/play/{id}` | Schüler:in: Name eingeben, Spiel spielen, Punkte | `GET /games/{id}/play` (ohne Lösungen), `POST /answers` |
 | `/results/{token}` | Lehrkraft: wer hatte was falsch, welche Frage war zu schwer | `GET /results/{token}` |
+| `/meine-spiele` | Lehrkraft: lokal gespeicherte Spiele dieses Browsers, Links zu Teilen und Auswertung | nur `localStorage` (`classarcade.my-games.v1`), kein API-Aufruf |
 
 Der HTTP-Vertrag im Detail (Bodies, Fehlercodes, SSE-Events) steht in
 [`api.md`](api.md).

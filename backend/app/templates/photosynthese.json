@@ -1,0 +1,81 @@
+{
+  "id": "photosynthese_klasse_7",
+  "title": "Photosynthese",
+  "topic": "Photosynthese",
+  "grade_level": "Klasse 7",
+  "content_language": "de",
+  "ui_language": "de",
+  "description": "Wie Pflanzen aus Licht, Wasser und Kohlenstoffdioxid Glucose und Sauerstoff herstellen.",
+  "questions": [
+    {
+      "ordinal": 1,
+      "type": "single_choice",
+      "prompt": "In welchem Bestandteil der Pflanzenzelle findet die Photosynthese hauptsächlich statt?",
+      "options": ["Zellkern", "Mitochondrien", "Chloroplasten", "Vakuole"],
+      "correct_index": 2,
+      "explanation": "In den Chloroplasten sitzt der grüne Farbstoff Chlorophyll, der Lichtenergie aufnimmt. Mitochondrien dienen der Zellatmung, und im Zellkern liegt die Erbinformation.",
+      "skill": "recall",
+      "format": "plain",
+      "time_limit_seconds": 20
+    },
+    {
+      "ordinal": 2,
+      "type": "single_choice",
+      "prompt": "Welches Gas nehmen Pflanzen bei der Photosynthese aus der Luft auf?",
+      "options": ["Sauerstoff", "Stickstoff", "Kohlenstoffdioxid", "Wasserstoff"],
+      "correct_index": 2,
+      "explanation": "Pflanzen binden Kohlenstoffdioxid aus der Luft und bauen den Kohlenstoff in Glucose ein. Sauerstoff entsteht dabei als Produkt und wird an die Luft abgegeben.",
+      "skill": "recall",
+      "format": "plain",
+      "time_limit_seconds": 20
+    },
+    {
+      "ordinal": 3,
+      "type": "single_choice",
+      "prompt": "Welche beiden Stoffe entstehen bei der Photosynthese?",
+      "options": [
+        "Glucose und Sauerstoff",
+        "Kohlenstoffdioxid und Wasser",
+        "Glucose und Kohlenstoffdioxid",
+        "Sauerstoff und Wasser"
+      ],
+      "correct_index": 0,
+      "explanation": "Aus Kohlenstoffdioxid und Wasser entstehen mit Hilfe von Lichtenergie Glucose und Sauerstoff. Kohlenstoffdioxid und Wasser sind die Ausgangsstoffe, nicht die Produkte.",
+      "skill": "understand",
+      "format": "plain",
+      "time_limit_seconds": 20
+    },
+    {
+      "ordinal": 4,
+      "type": "single_choice",
+      "prompt": "Warum ist die Photosynthese für das Leben auf der Erde so wichtig?",
+      "options": [
+        "Sie erzeugt Wärme, die Pflanzen im Winter schützt",
+        "Sie wandelt Sauerstoff in Kohlenstoffdioxid um",
+        "Sie liefert Sauerstoff und speichert Energie in Glucose",
+        "Sie reinigt das Grundwasser von Salzen"
+      ],
+      "correct_index": 2,
+      "explanation": "Die Photosynthese ist die Grundlage fast aller Nahrungsketten und setzt den Sauerstoff frei, den Tiere und Menschen atmen. Wärme oder Wasserreinigung sind keine Aufgaben der Photosynthese.",
+      "skill": "understand",
+      "format": "plain",
+      "time_limit_seconds": 20
+    },
+    {
+      "ordinal": 5,
+      "type": "single_choice",
+      "prompt": "Eine Pflanze steht mehrere Tage in einem dunklen Raum. Was passiert mit ihr?",
+      "options": [
+        "Sie bildet mehr Chlorophyll und wächst schneller",
+        "Sie kann keine Photosynthese betreiben und verbraucht ihre Reserven",
+        "Sie nimmt mehr Kohlenstoffdioxid aus der Luft auf",
+        "Sie stellt weiter Glucose her, weil Wasser vorhanden ist"
+      ],
+      "correct_index": 1,
+      "explanation": "Ohne Licht fehlt die Energie für die Photosynthese, deshalb verbraucht die Pflanze ihre gespeicherten Reserven. Mehr Chlorophyll oder Glucose entstehen nur mit Licht.",
+      "skill": "apply",
+      "format": "plain",
+      "time_limit_seconds": 20
+    }
+  ]
+}

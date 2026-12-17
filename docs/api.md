@@ -103,6 +103,7 @@ Spiels geliefert, wenn das Spiel bekannt ist, sonst Deutsch.
 | 404 | `question_not_found` | `ordinal` außerhalb von `1..expected_question_count` |
 | 404 | `pair_not_found` | `item_ref` verweist auf kein Paar (nur `match_pairs`) |
 | 404 | `image_not_found` | kein Bild zu dieser Frage hochgeladen |
+| 404 | `template_not_found` | unbekannte `template_id` bei `POST /templates/{id}/copy` |
 | 409 | `answer_already_submitted` | für dieses Item liegt bereits eine **andere** Antwort vor |
 | 409 | `game_not_ready` | Aktion setzt `status=ready` voraus (z. B. Auswertung, Bild-Upload zu noch nicht erzeugter Frage) |
 | 410 | `game_expired` | `expires_at` überschritten |
@@ -157,6 +158,8 @@ damit Compose-Healthcheck und Deploy-Skripte nicht angefasst werden müssen.
 | `GET` | `/api/results/{token}` | Lehrkraft 🔒 | Auswertung pro Frage und pro Person |
 | `GET` | `/api/results/{token}.csv` | Lehrkraft 🔒 | dasselbe als CSV für Excel (gleichwertig `?format=csv`) |
 | `POST` | `/api/games/{id}/close` | Lehrkraft 🔒 | Spiel beenden; danach 410 `game_closed`, Auswertung bleibt lesbar |
+| `GET` | `/api/templates` | Lehrkraft | feste Vorlagen auflisten |
+| `POST` | `/api/templates/{id}/copy` | Lehrkraft | Vorlage als eigenes, sofort spielbares Spiel übernehmen |
 | `GET` | `/api/health/live`, `/api/health/ready` | Infra | Liveness/Readiness (bestehend, Route ohne Präfix: `/health/...`) |
 
 🔒 = `Authorization: Bearer <result_token>` erforderlich.
@@ -429,6 +432,7 @@ Vollansicht für die Lehrkraft: Vorschau, Regenerate-Buttons, Lösungen.
     "game_id": "3f2a9c1e-7b4d-4e2f-9a10-5c8d6e7f8a90",
     "type": "quiz_race",
     "title": "Photosynthese-Quiz",
+    "topic": "Photosynthese",
     "content_language": "de",
     "ui_language": "de",
     "grade_level": "Klasse 7",
@@ -794,6 +798,44 @@ Beendet ein Spiel für die Klasse (z. B. nach der Stunde).
   ergänzt keine Fragen mehr; die Auswertung bleibt davon unberührt.
 - Abgelaufen geht vor: ist `expires_at` überschritten, kommt `game_expired`.
 - 401 bei fehlendem/falschem Token, 404 bei unbekannter ID.
+
+---
+
+### 4.9 `GET /api/templates` und `POST /api/templates/{id}/copy`
+
+Feste, vorab kuratierte Vorlagen. Sie sind ohne Modellaufruf sofort spielbar und
+dienen als Fallback, wenn die Generierung nicht verfügbar ist. Alle Fragen sind
+`single_choice`.
+
+**Response 200** für `GET /api/templates`
+
+```json
+{
+  "templates": [
+    {
+      "id": "photosynthese_klasse_7",
+      "title": "Photosynthese",
+      "topic": "Photosynthese",
+      "grade_level": "Klasse 7",
+      "content_language": "de",
+      "question_count": 5,
+      "description": "Wie Pflanzen aus Licht, Wasser und Kohlenstoffdioxid Glucose und Sauerstoff herstellen."
+    }
+  ]
+}
+```
+
+Die Liste enthält keine Fragen und keine Lösungen.
+
+**Response 201** für `POST /api/templates/{id}/copy` · `Location: /api/games/{id}/play`
+
+Antwort wie §4.1 (`GameCreated`), mit `status: "ready"` und
+`expected_question_count` aus der Vorlage. Das neue Spiel hat eine eigene `game_id`
+und einen eigenen `result_token`, läuft nach sieben Tagen ab und wird wie jedes
+andere Spiel über `/play/{id}`, `/answers` und `/results/{token}` gespielt und
+ausgewertet. Kein Modellaufruf, kein Tagesbudget; die DoS-Middleware gilt.
+
+Fehler: 404 `template_not_found` bei unbekannter `id`.
 
 ---
 

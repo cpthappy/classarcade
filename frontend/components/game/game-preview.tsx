@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import type { FullGameView, PreviewQuestion } from "@/lib/game-preview-types";
+import { addMyGame } from "@/lib/my-games";
 import type { ApiErrorBody, GameStatus } from "@/lib/play-types";
 import {
   clozeSegments,
@@ -206,6 +207,7 @@ export function GamePreview({ gameId }: GamePreviewProps) {
   const viewRef = useRef<FullGameView | null>(null);
   const lastActivity = useRef(0);
   const signature = useRef("");
+  const recorded = useRef("");
 
   viewRef.current = view;
 
@@ -219,6 +221,7 @@ export function GamePreview({ gameId }: GamePreviewProps) {
     setStalled(false);
     setLoading(true);
     signature.current = "";
+    recorded.current = "";
     setToken(readResultToken(gameId));
   }, [gameId]);
 
@@ -269,6 +272,24 @@ export function GamePreview({ gameId }: GamePreviewProps) {
 
       setView(data);
       setLoadError(null);
+
+      // Nach erfolgreichem Laden erscheint das Spiel unter "Meine Spiele".
+      // Der Merker verhindert, dass Polling und Stream denselben Eintrag bei
+      // jedem Abgleich erneut schreiben.
+      if (data.game) {
+        const recordKey = `${data.game.game_id}:${data.game.title}:${data.created_at}`;
+        if (recordKey !== recorded.current) {
+          recorded.current = recordKey;
+          addMyGame({
+            gameId: data.game.game_id,
+            resultToken: readResultToken(gameId),
+            title: data.game.title,
+            topic: data.game.topic ?? data.game.title,
+            gradeLevel: data.game.grade_level,
+            createdAt: data.created_at,
+          });
+        }
+      }
 
       if (data.status !== "generating") {
         setRegenerating([]);

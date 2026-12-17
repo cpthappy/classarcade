@@ -33,6 +33,9 @@ export type PreviewGame = {
   game_id: string;
   type: string;
   title: string;
+  // Die Vollansicht liefert das Thema noch nicht immer mit. Fehlt es, dient
+  // der Titel als Ersatz in "Meine Spiele".
+  topic?: string;
   content_language: string;
   ui_language: string;
   grade_level: string;

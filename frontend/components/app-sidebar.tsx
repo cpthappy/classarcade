@@ -99,26 +99,36 @@ export function AppSidebar({ collapsed, mobileOpen }: AppSidebarProps) {
         </span>
 
         <span className={styles.groupLabel}>Bibliothek</span>
-        <span className={styles.item} aria-disabled="true" title="Meine Spiele, in Vorbereitung">
+        <Link
+          href="/meine-spiele"
+          className={styles.item}
+          aria-current={pathname === "/meine-spiele" ? "page" : undefined}
+          aria-label="Meine Spiele"
+          title="Meine Spiele"
+        >
           <span className={styles.icon}>
             <IconStack />
           </span>
           <span className={styles.itemText}>
             <span className={styles.itemName}>Meine Spiele</span>
-            <span className={styles.itemDescription}>In Vorbereitung.</span>
+            <span className={styles.itemDescription}>Erstellte Spiele auf diesem Gerät.</span>
           </span>
-          <span className={styles.badge}>Bald</span>
-        </span>
-        <span className={styles.item} aria-disabled="true" title="Vorlagen, in Vorbereitung">
+        </Link>
+        <Link
+          href="/vorlagen"
+          className={styles.item}
+          aria-current={pathname === "/vorlagen" ? "page" : undefined}
+          aria-label="Vorlagen"
+          title="Vorlagen"
+        >
           <span className={styles.icon}>
             <IconLayers />
           </span>
           <span className={styles.itemText}>
             <span className={styles.itemName}>Vorlagen</span>
-            <span className={styles.itemDescription}>In Vorbereitung.</span>
+            <span className={styles.itemDescription}>Fertige Quiz zum Nutzen.</span>
           </span>
-          <span className={styles.badge}>Bald</span>
-        </span>
+        </Link>
       </nav>
     </aside>
   );

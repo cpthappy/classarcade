@@ -1,0 +1,86 @@
+{
+  "id": "franzoesische_revolution_klasse_9",
+  "title": "Französische Revolution",
+  "topic": "Französische Revolution",
+  "grade_level": "Klasse 9",
+  "content_language": "de",
+  "ui_language": "de",
+  "description": "Ursachen, Höhepunkte und Folgen der Französischen Revolution von 1789 bis 1799.",
+  "questions": [
+    {
+      "ordinal": 1,
+      "type": "single_choice",
+      "prompt": "In welchem Jahr begann die Französische Revolution mit dem Sturm auf die Bastille?",
+      "options": ["1776", "1789", "1799", "1815"],
+      "correct_index": 1,
+      "explanation": "Am 14. Juli 1789 stürmten Pariser Bürger die Bastille, das Symbol der königlichen Macht. 1776 begann die Unabhängigkeit der USA, 1799 übernahm Napoleon die Macht.",
+      "skill": "recall",
+      "format": "plain",
+      "time_limit_seconds": 20
+    },
+    {
+      "ordinal": 2,
+      "type": "single_choice",
+      "prompt": "Welche drei Stände bildeten die Gesellschaft Frankreichs im 18. Jahrhundert?",
+      "options": [
+        "Bauern, Handwerker und Kaufleute",
+        "Klerus, Adel und Dritter Stand",
+        "König, Parlament und Volk",
+        "Adel, Bürgertum und Militär"
+      ],
+      "correct_index": 1,
+      "explanation": "Die Gesellschaft war in Klerus, Adel und Dritten Stand geteilt. Klerus und Adel hatten Steuerprivilegien, während der Dritte Stand fast alle Steuern zahlte.",
+      "skill": "recall",
+      "format": "plain",
+      "time_limit_seconds": 20
+    },
+    {
+      "ordinal": 3,
+      "type": "single_choice",
+      "prompt": "Was forderte der Dritte Stand 1789 in der Nationalversammlung?",
+      "options": [
+        "Gleiche Rechte und Mitsprache für alle Bürger",
+        "Die Rückkehr zur absoluten Monarchie",
+        "Mehr Steuerprivilegien für den Adel",
+        "Die Wiedereinführung der Leibeigenschaft"
+      ],
+      "correct_index": 0,
+      "explanation": "Der Dritte Stand erklärte sich zur Nationalversammlung und verlangte gleiche Rechte sowie politische Mitsprache. Eine Rückkehr zur absoluten Monarchie war das Gegenteil seines Ziels.",
+      "skill": "understand",
+      "format": "plain",
+      "time_limit_seconds": 20
+    },
+    {
+      "ordinal": 4,
+      "type": "single_choice",
+      "prompt": "Welches Grundlagendokument verabschiedete die Nationalversammlung im August 1789?",
+      "options": [
+        "Die Erklärung der Menschen und Bürgerrechte",
+        "Die Verfassung des Deutschen Reiches",
+        "Den Code Civil Napoleons",
+        "Die Unabhängigkeitserklärung der USA"
+      ],
+      "correct_index": 0,
+      "explanation": "Die Erklärung der Menschen und Bürgerrechte von 1789 legte Freiheit, Gleichheit vor dem Gesetz und Eigentum als Grundrechte fest. Der Code Civil entstand erst 1804 unter Napoleon.",
+      "skill": "recall",
+      "format": "plain",
+      "time_limit_seconds": 20
+    },
+    {
+      "ordinal": 5,
+      "type": "single_choice",
+      "prompt": "Welche Folge hatte die Hinrichtung von König Ludwig XVI. im Januar 1793?",
+      "options": [
+        "Frankreich wurde wieder eine absolute Monarchie",
+        "Die Monarchie war endgültig abgeschafft und andere Staaten erklärten Frankreich den Krieg",
+        "Die Revolution endete sofort und alle Parteien versöhnten sich",
+        "Napoleon wurde unmittelbar Kaiser von Frankreich"
+      ],
+      "correct_index": 1,
+      "explanation": "Mit der Hinrichtung des Königs war die Monarchie in Frankreich beendet, und europäische Mächte gingen zum Krieg gegen die Revolution über. Napoleon wurde erst 1804 Kaiser.",
+      "skill": "analyze",
+      "format": "plain",
+      "time_limit_seconds": 20
+    }
+  ]
+}
