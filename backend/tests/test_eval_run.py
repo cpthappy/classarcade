@@ -171,7 +171,7 @@ def test_main_mit_erfolg(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(eval_run, "get_settings", lambda: Settings(fireworks_api_key="x"))
     monkeypatch.setattr(eval_run, "RESULTS_DIR", tmp_path)
 
-    async def fake_topic(settings, topic, count):
+    async def fake_topic(settings, topic, count, judge=False):
         return TopicResult(
             topic=topic.topic,
             grade_level=topic.grade_level,
@@ -210,7 +210,7 @@ def test_main_ungueltige_fragen_exitcode_1(tmp_path, monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(eval_run, "get_settings", lambda: Settings(fireworks_api_key="x"))
     monkeypatch.setattr(eval_run, "RESULTS_DIR", tmp_path)
 
-    async def fake_topic(settings, topic, count):
+    async def fake_topic(settings, topic, count, judge=False):
         return TopicResult(
             topic=topic.topic,
             grade_level=topic.grade_level,
