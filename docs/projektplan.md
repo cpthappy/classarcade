@@ -1,6 +1,6 @@
 # Class Arcade — Projektplan
 
-**Stand:** 15.12.2026 · **Geltungsbereich:** Buildathon-MVP
+**Stand:** 16.12.2026 · **Geltungsbereich:** Buildathon-MVP
 **Grundlage:** `brainstorm.md` (Ziele, Risiken), `architektur.md` (Technik),
 `spieltypen.md` (zweiter Spieltyp)
 
@@ -44,7 +44,8 @@ Dazu gehört ein **vorab generiertes Fallback-Spiel**, falls das Modell in der D
 - [x] Repo-Grundgerüst: Next.js + FastAPI + Compose
 - [x] Health-Endpoints (`/health/live`, `/health/ready`), DB-Verbindung, `.env.example`
 - [ ] Staging-Deploy über play- / joinclassarcade.com — Infrastruktur als Code
-      (Terraform + Ansible) liegt bereit, der Apply braucht `HCLOUD_TOKEN` und DNS
+      (Terraform + Ansible) liegt bereit, der Apply braucht `HCLOUD_TOKEN` und DNS.
+      Die Domain-Trennung (Join Domain, PR #73) ist im Code fertig, siehe `staging.md`
 - [x] `AGENTS.md`: Stack, Konventionen, Definition of Done
 - [x] CI: Lint + Schema-Tests + Compose-Check
 
@@ -63,28 +64,51 @@ Dazu gehört ein **vorab generiertes Fallback-Spiel**, falls das Modell in der D
       Gesamtzeit, gültige Ausgaben ohne Retry und doppelte Fragen. Sichtprüfung
       dokumentiert in `docs/eval-log.md`.
 
-**Zwischenstand:** Die Generierung ist im Backend vorhanden. Ohne `FIREWORKS_API_KEY`
-antwortet sie mit `upstream_unavailable`, und `/create` zeigt die Meldung des Backends
-ohne Statuscode. Vorschau und Teilen warten auf die Spieleransicht.
+Erweiterungen seit dem ersten M2-Stand (alle auf `main`, Stand 16.12.2026):
+
+- [x] Externe Quellen als Spielgrundlage (#33): Website, YouTube-Untertitel und Upload
+      (PDF, DOCX, TXT, MD), Formular auf `/create` mit Link und Datei (PR #72)
+- [x] Schwierigkeitsstufen `difficulty` (#52, PR #57) — Auswahl im Formular folgt mit #77
+- [x] Kurzmodus `compact` (PR #66)
+- [x] Content-Tiefe: Kompetenzstufen `skill`, tiefere Erklärungen, Skill-Auswertung
+      (PR #62); gemeinsamer Stimulus (#63) bleibt offen
+- [x] Fragetypen im Backend: `multi_select` (#47), `ordering` (#49), `anagram` (#67),
+      `true_false` (#65), `cloze` (#48), jeweils mit Prompt, Validierung und Scoring
+      (PRs #68, #69); Renderer im Frontend offen (#77)
+- [x] Rate-Limit und Tagesbudget (#14, #32), DoS-Schutz (PR #61), siehe `api.md` §9
+- [x] Performance: Event-Bus für SSE, Query-Budgets, Benchmark gegen Postgres
+      (PR #60, `performance.md`)
+- [x] Vorschau der Fragen auf der Teilen-Seite mit Status und Neu erzeugen (PR #74)
+
+**Zwischenstand:** Die Generierung ist im Backend vorhanden und um Quellen,
+Schwierigkeitsstufen, Kurzmodus, sechs Fragetypen und Härtung erweitert. Ohne
+`FIREWORKS_API_KEY` antwortet sie mit `upstream_unavailable`, und `/create` zeigt die
+Meldung des Backends ohne Statuscode. Vorschau, Teilen und Join Domain stehen; im
+Frontend fehlen noch die Renderer für die neuen Fragetypen und Formularoptionen (#77).
 
 **Abnahme:** drei Themen, je erste Frage < 3 s und komplett < 12 s, kein kaputtes JSON in der Ausgabe, keine fachlich falsche Frage.
 
 ### M3 — Spielen (Stream B)
 
-- [ ] Renderer-Registry (`type` → Komponente), erster Eintrag `quiz_race`
-- [ ] `/play/{id}`: Name, Fragen, Punkte, Erklärung nach der Antwort
-- [ ] `POST /answers`, Scoring im Backend
-- [ ] Touch- und Tastatur-Politur auf dem Handy
+- [x] Renderer-Registry (`type` → Komponente), erster Eintrag `quiz_race`
+- [x] `/play/{id}`: Name, Fragen, Punkte, Erklärung nach der Antwort
+- [x] `POST /answers`, Scoring im Backend
+- [x] Touch- und Tastatur-Politur auf dem Handy
+- [ ] Renderer für `multi_select`, `ordering`, `anagram`, `true_false` und `cloze` (#77)
+- [ ] Markdown und LaTeX in der Spieleransicht rendern (PR #76, offen)
 
-**Abnahme:** fünf Fragen am Handy durchspielbar, ohne Layoutbruch.
+**Abnahme:** fünf Fragen am Handy durchspielbar, ohne Layoutbruch. Für `single_choice`
+erfüllt; die neuen Fragetypen sind im Backend fertig, brauchen aber noch ihren Renderer.
 
 ### M4 — Teilen, Auswerten, Demo (Stream C + alle)
 
-- [x] `/game/{id}`: QR-Code + Links, ein Klick
-- [ ] `/results/{token}`: pro Frage und pro Name
-- [ ] Fallback-Spiel vorab generiert und getestet
-- [ ] Demo-Video (90 s, Story aus `brainstorm.md` §9)
-- [ ] Deploy-Check am Vortag, zweites Gerät als Schüler-Handy
+- [x] `/game/{id}`: QR-Code + Links, ein Klick; Links zeigen auf die Join Domain (PR #73)
+- [x] `/results/{token}`: pro Frage und pro Name (Backend und Seite stehen)
+- [ ] Auswertungslink geblurrt mit Anzeigen, Kopieren und neuem Tab (PR #75, offen)
+- [ ] Markdown und LaTeX in der Auswertung rendern (PR #76, offen)
+- [ ] Fallback-Spiel vorab generiert und getestet (#81)
+- [ ] Demo-Video (90 s, Story aus `brainstorm.md` §9) (#81)
+- [ ] Deploy-Check am Vortag, zweites Gerät als Schüler-Handy (#81)
 
 **Abnahme:** Demo-Story läuft einmal komplett durch, ohne Nachbessern.
 
@@ -96,10 +120,14 @@ Details und JSON-Beispiele in `spieltypen.md`.
 
 | Typ | Status | Wann | Bedingung |
 |---|---|---|---|
-| **Quiz-Rennen** (`quiz_race`) | MVP | M2–M3 | — |
-| **Zuordnungsspiel** (`match_pairs`) | geplant, nach MVP | nach M4 | Demo-Story läuft ohne ihn; Renderer 1–2 Tage |
-| **Lückentext** (`cloze`) | optional | nach `match_pairs` | nur wenn Zeit bleibt |
-| **Escape Room** | geparkt, in der Leiste als „in Vorbereitung“ sichtbar | nicht im Buildathon | eigene `player_state`-Tabelle nötig |
+| **Quiz-Rennen** (`quiz_race`) | MVP, umgesetzt | M2–M3 | — |
+| **Zuordnungsspiel** (`match_pairs`) | geplant, nach MVP; Tickets #50 und #82 sind doppelt | nach M4 | Demo-Story läuft ohne ihn; Renderer 1–2 Tage |
+| **Lückentext** (`cloze`) | als Fragetyp umgesetzt (#48), nicht als eigener Spieltyp | — | Renderer offen (#77) |
+| **Escape Room** | geparkt, in der Leiste als „in Vorbereitung“ sichtbar; Konzept in #83 | nicht im Buildathon | eigene `player_state`-Tabelle nötig |
+
+**Fragetypen im Quiz-Rennen:** `single_choice`, `multi_select`, `ordering`, `anagram`,
+`true_false` und `cloze` sind im Backend umgesetzt; die Renderer für die neuen Typen
+fehlen noch (#77).
 
 **Regel:** Ein Spieltyp vollständig und poliert schlägt drei halbfertige.
 `match_pairs` wird erst angefangen, wenn M4 steht — nicht parallel zum Quiz.
@@ -130,9 +158,11 @@ M4 braucht M2 und M3.
 - [ ] Zielbild bestätigen (Georg, Sebastian) — ein Absatz, den alle zitieren
 - [ ] Schema v1 abnehmen (Stream B)
 - [ ] API-Vertrag v1 abnehmen (Stream B und C) — `api.md`
-- [ ] Modellwahl konkret: welches Open-Weight-Modell für Fragen, welches für Retries
-- [ ] Rate-Limit für `POST /games` und `regenerate` festlegen (`api.md` §9)
-- [ ] `match_pairs` im Buildathon-Fenster: ja/nein — Entscheidung nach M3
+- [x] Modellwahl: Nexus Auto Router über Fireworks, `MODEL_FIRST` und `MODEL_QUESTIONS` (Default `nexus`)
+- [x] Rate-Limit und DoS-Schutz festgelegt und umgesetzt (15.12.2026, `api.md` §9)
+- [ ] `match_pairs` im Buildathon-Fenster: ja/nein — Entscheidung nach der Demo (#82)
+- [ ] Punkte: 1 pro richtiger Antwort oder Zeitbonus fürs Rennen (#16)
+- [ ] Modus-Unterschiede (Probeklausuren, Hausaufgaben) brauchen ein Feld im Vertrag (#41); Hausaufgaben-Modus freischalten (#79)
 - [ ] Wer schreibt das Demo-Skript
 
 ---
