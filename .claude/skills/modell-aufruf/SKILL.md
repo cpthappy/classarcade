@@ -25,11 +25,13 @@ erwartet, baut gegen die Pipeline.
   ```json
   "response_format": { "type": "json_schema", "name": "quiz_question", "schema": { ... } }
   ```
-  `{ ... }` ist `QuizQuestion.model_json_schema()`, nicht das Spiel Schema.
-  Quelle ist `QuizQuestion` aus `backend/schemas/game.py`. Einen Export dafür gibt
-  es noch nicht — `docs/schema/` hat nur `game.v1.json` und `game.v1.public.json` —
-  bis dahin `QuizQuestion.model_json_schema()` direkt nehmen und **nicht** das Spiel
-  Schema aus der Datei. Ein `question.v1.json` kommt in M2 dazu (`api.md` §9).
+  `{ ... }` ist das Schema von `GeneratedQuestion`, nicht das Spiel Schema.
+  Quelle ist `GeneratedQuestion` aus `backend/schemas/game.py` — dieselben Felder
+  wie `QuizQuestion`, nur **ohne `ordinal`**. Exportiert liegt es als
+  `docs/schema/question.v1.json` (per `python -m schemas.export`), das kann man
+  direkt als `schema` einsetzen; im Code bleibt `GeneratedQuestion.model_json_schema()`
+  die Quelle, damit Modell und Datei nicht auseinanderlaufen. **Nicht** das Spiel
+  Schema aus `game.v1.json` nehmen.
   Das Schema **muss zusätzlich im Prompt stehen** — Fireworks setzt es bei der
   Generierung durch, aber das Modell „sieht" es sonst nicht.
 - **Die Hülle füllt das Backend, nicht das Modell.** `schema_version`, `game_id`,
@@ -38,7 +40,8 @@ erwartet, baut gegen die Pipeline.
   Backend beim Anlegen aus `topic` (`api.md` §4.1). Ließe man den Titel vom Modell
   kommen, hätte dasselbe Spiel n Titel.
 - **`ordinal` setzt der Aufrufer**, nicht das Modell. Frage 3 wird als Frage 3
-  gespeichert. Aus dem Modell kommen Lücken und Dopplungen.
+  gespeichert, erst danach ist sie eine `QuizQuestion`. Aus dem Modell kommen
+  Lücken und Dopplungen.
 - **Achtung:** Mit `json_schema` schaltet Fireworks die Reasoning Ausgabe ab.
   Für uns richtig, wir wollen nur die Frage.
 - **`max_tokens` großzügig** setzen. `finish_reason == "length"` heißt: abgeschnitten
@@ -54,9 +57,10 @@ erwartet, baut gegen die Pipeline.
 
 ## Validieren und reparieren
 
-- Jede Ausgabe durch `QuizQuestion` laufen lassen, **nicht** durch `QuizRaceGame`:
-  ein Aufruf liefert eine Frage, ohne `title` und ohne `questions[]`. Pydantic Fehler
-  sind der Normalfall, kein Absturz.
+- Jede Ausgabe durch `GeneratedQuestion` laufen lassen, **nicht** durch
+  `QuizRaceGame` oder `QuizQuestion`: ein Aufruf liefert eine Frage, ohne `title`,
+  ohne `questions[]` und ohne `ordinal`. Pydantic Fehler sind der Normalfall, kein
+  Absturz.
 - **Ein Retry** mit dem Validierungsfehler im Prompt („Feld `correct_index` lag außerhalb
   von 4 Optionen — korrigiere nur das"). Mehr als ein Retry kostet Latenz, ohne sicher
   zu helfen.

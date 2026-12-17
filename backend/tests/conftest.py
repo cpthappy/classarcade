@@ -100,6 +100,29 @@ def cloze_question_payload(ordinal: int) -> dict[str, Any]:
     }
 
 
+def short_answer_question_payload(ordinal: int) -> dict[str, Any]:
+    return {
+        "ordinal": ordinal,
+        "type": "short_answer",
+        "prompt": f"Frage {ordinal}: Welches Wort beschreibt die Lichtreaktion?",
+        "accepted_answers": ["Photosynthese", "Fotosynthese"],
+        "explanation": f"Erklärung zu Frage {ordinal} (Kurzantwort).",
+        "time_limit_seconds": 20,
+    }
+
+
+def numeric_question_payload(ordinal: int) -> dict[str, Any]:
+    return {
+        "ordinal": ordinal,
+        "type": "numeric",
+        "prompt": f"Frage {ordinal}: Berechne 6 mal 7.",
+        "correct_value": 42,
+        "tolerance": 0.5,
+        "explanation": f"Erklärung zu Frage {ordinal} (Zahl).",
+        "time_limit_seconds": 20,
+    }
+
+
 def hotspot_question_payload(ordinal: int) -> dict[str, Any]:
     return {
         "ordinal": ordinal,
@@ -145,6 +168,10 @@ def payload_for(ordinal: int, question_type: str) -> dict[str, Any]:
         return true_false_question_payload(ordinal)
     if question_type == "cloze":
         return cloze_question_payload(ordinal)
+    if question_type == "short_answer":
+        return short_answer_question_payload(ordinal)
+    if question_type == "numeric":
+        return numeric_question_payload(ordinal)
     if question_type == "hotspot":
         return hotspot_question_payload(ordinal)
     return question_payload(ordinal)
