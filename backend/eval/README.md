@@ -31,7 +31,7 @@ keine Judge Werte vorliegen.
 | doppelt | Anteil der Fragen, die in einem doppelten Paar stecken — fast identischer Prompt (Jaccard ≥ 0,85) **oder** gleiche richtige Antwort (≥ 0,6). Anteil statt Paarzahl, damit Läufe mit unterschiedlicher Fragenzahl vergleichbar sind |
 | skills | Verteilung der Kompetenzstufen (`recall`/`understand`/`apply`/`analyze`) im JSON (`skill_counts`, auch als Gesamtsumme unter `content.skill_counts`) |
 | Erklärungslänge | Durchschnittliche Zeichen und Wörter der Erklärung je Thema (`explanation_avg_chars`, `explanation_avg_words`) |
-| falsche Antwort genannt | Anteil der Fragen mit Distraktoren, deren Erklärung mindestens einen Distraktor wörtlich nennt (`wrong_answer_mention_share`). Fragen ohne Distraktoren (`anagram`, `ordering`, `true_false`) zählen nicht in den Nenner |
+| falsche Antwort genannt | Anteil der Fragen mit Distraktoren, deren Erklärung mindestens einen Distraktor wörtlich nennt (`wrong_answer_mention_share`). Fragen ohne Distraktoren (`anagram`, `ordering`, `true_false`; mit #87 auch `short_answer` und `numeric`) zählen nicht in den Nenner |
 | Trivialfragen | Anteil der Fragen mit Trivialitätsverdacht (`trivial_share`): die richtige Antwort steht wörtlich im Prompt (Giveaway) oder bei `single_choice` ist die richtige Option deutlich länger als alle Distraktoren (mindestens 15 Zeichen, mindestens 1,8 mal so lang wie der längste Distraktor und mindestens 12 Zeichen länger) |
 | Judge | Mittelwerte je Dimension von 1 bis 5 (siehe unten), pro Frage und als Gesamtsumme (`judge.averages`) |
 
@@ -52,6 +52,12 @@ Frage mit 1 bis 5 in fünf Dimensionen:
 | `distractor_quality` | Plausibilität und fachliche Sauberkeit der Distraktoren |
 | `explanation_quality` | Knappe, verständliche Begründung der Lösung und der Distraktoren |
 | `level_fit` | Passung zu Klassenstufe und `skill` |
+
+Der Judge Prompt enthält je Fragetyp die passenden Text und Lösungsfelder:
+Optionen mit Markierung, bei `ordering` die richtige Reihenfolge, bei `cloze` den
+Lückentext samt Lücken und Optionen, bei `anagram` das Lösungswort, bei `true_false`
+den richtigen Wahrheitswert und bei `short_answer` bzw. `numeric` die akzeptierten
+Antworten bzw. den Wert mit Toleranz (ab #87).
 
 Die Antwort wird als JSON geparst und gegen das Schema validiert (`eval/judge.py`).
 **Fehlertolerant:** Transportfehler, HTTP Fehler, kaputtes JSON oder Werte außerhalb

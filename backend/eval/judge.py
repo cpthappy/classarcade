@@ -114,6 +114,64 @@ class JudgeScore:
         return {dimension: getattr(self, dimension) for dimension in DIMENSIONS}
 
 
+def _format_number(value: float) -> str:
+    return f"{value:g}"
+
+
+def _question_answer_lines(question: QuestionResult) -> list[str]:
+    """Fragebezogene Text und Lösungsfelder, passend zum Fragetyp."""
+    lines: list[str] = []
+    if question.type == "ordering" and question.options:
+        # Bei ordering stehen die Optionen im Schema bereits in richtiger Reihenfolge.
+        lines.append("Richtige Reihenfolge (Optionen stehen bereits in der richtigen Reihenfolge):")
+        for position, option in enumerate(question.options, start=1):
+            lines.append(f"  {position}. {option}")
+        return lines
+    if question.options:
+        correct_indices = set(question.correct_indices or [])
+        if question.correct_index is not None:
+            correct_indices.add(question.correct_index)
+        lines.append("Optionen:")
+        for index, option in enumerate(question.options):
+            marker = " (richtig)" if index in correct_indices else ""
+            lines.append(f"  [{index}] {option}{marker}")
+    if question.text:
+        lines.append(f"Lückentext: {question.text}")
+    if question.blanks:
+        lines.append("Lücken:")
+        for position, blank in enumerate(question.blanks, start=1):
+            options = ", ".join(
+                f"{option} (richtig)" if index == blank.correct_index else option
+                for index, option in enumerate(blank.options)
+            )
+            lines.append(f"  Lücke {{{{{position}}}}}: {options}")
+    if question.type == "anagram" and question.solution:
+        lines.append(f"Lösungswort: {question.solution}")
+    elif question.type == "true_false" and isinstance(question.correct_value, bool):
+        lines.append(
+            "Richtige Antwort: " + ("Richtig" if question.correct_value else "Falsch")
+        )
+    elif question.type == "short_answer" and question.accepted_answers:
+        lines.append("Akzeptierte Antworten: " + "; ".join(question.accepted_answers))
+    elif (
+        question.type == "numeric"
+        and isinstance(question.correct_value, (int, float))
+        and not isinstance(question.correct_value, bool)
+    ):
+        answer = f"Richtige Antwort: {_format_number(question.correct_value)}"
+        if question.tolerance is not None:
+            answer += f" (Toleranz ±{_format_number(question.tolerance)})"
+        lines.append(answer)
+    if question.correct_texts and question.type not in {
+        "anagram",
+        "true_false",
+        "short_answer",
+        "numeric",
+    }:
+        lines.append("Richtige Antwort(en): " + "; ".join(question.correct_texts))
+    return lines
+
+
 def build_judge_prompt(
     *,
     topic: str,
@@ -131,16 +189,7 @@ def build_judge_prompt(
         "",
         f"Frage {question.ordinal}: {question.prompt}",
     ]
-    if question.options:
-        correct_indices = set(question.correct_indices or [])
-        if question.correct_index is not None:
-            correct_indices.add(question.correct_index)
-        lines.append("Optionen:")
-        for index, option in enumerate(question.options):
-            marker = " (richtig)" if index in correct_indices else ""
-            lines.append(f"  [{index}] {option}{marker}")
-    if question.correct_texts:
-        lines.append("Richtige Antwort(en): " + "; ".join(question.correct_texts))
+    lines.extend(_question_answer_lines(question))
     lines.append(f"Erklärung: {question.explanation}")
     lines.extend(
         [
@@ -152,7 +201,8 @@ def build_judge_prompt(
             "zweifelsfrei erkennbar?",
             "- distractor_quality: Sind die falschen Antworten plausibel, fachlich sauber "
             "falsch und nicht trivial? Bei Fragetypen ohne Distraktoren (anagram, ordering, "
-            "true_false) bewerte die Qualität der Ablenkung bzw. gib 3, wenn nicht anwendbar.",
+            "true_false, short_answer, numeric) bewerte die Qualität der Ablenkung bzw. "
+            "gib 3, wenn nicht anwendbar.",
             "- explanation_quality: Erklärt die Erklärung knapp und verständlich, warum die "
             "Lösung stimmt (und bei Distraktoren, warum die naheliegendste falsche Antwort "
             "nicht stimmt)?",

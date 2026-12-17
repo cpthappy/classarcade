@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -22,8 +23,10 @@ from eval.judge import (
     parse_judge_output,
 )
 from eval.run import (
+    ClozeBlankResult,
     QuestionResult,
     TopicResult,
+    _answer_texts,
     _judge_questions,
     explanation_word_count,
     is_trivial,
@@ -136,6 +139,216 @@ def test_judge_prompt_enthaelt_rubrik_loesung_und_kontext() -> None:
     assert "Klasse 7" in prompt
     assert "understand" in prompt
     assert GOOD_EXPLANATION in prompt
+
+
+def _prompt_for(question: QuestionResult) -> str:
+    return build_judge_prompt(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question=question,
+    )
+
+
+@pytest.mark.parametrize(
+    ("correct_value", "expected"),
+    [(True, "Richtige Antwort: Richtig"), (False, "Richtige Antwort: Falsch")],
+)
+def test_judge_prompt_true_false_zeigt_richtigen_wert(
+    correct_value: bool, expected: str
+) -> None:
+    prompt = _prompt_for(
+        _result(
+            type="true_false",
+            options=None,
+            correct_index=None,
+            correct_texts=[],
+            wrong_texts=[],
+            correct_value=correct_value,
+        )
+    )
+
+    assert expected in prompt
+
+
+def test_judge_prompt_ordering_zeigt_richtige_reihenfolge() -> None:
+    prompt = _prompt_for(
+        _result(
+            type="ordering",
+            prompt="Bringe die Phasen der Photosynthese in die richtige Reihenfolge.",
+            options=["Lichtreaktion", "Calvin Zyklus", "Glukose"],
+            correct_index=None,
+            correct_texts=[],
+            wrong_texts=[],
+        )
+    )
+
+    assert "Richtige Reihenfolge" in prompt
+    assert "1. Lichtreaktion" in prompt
+    assert "2. Calvin Zyklus" in prompt
+    assert "3. Glukose" in prompt
+    assert "(richtig)" not in prompt
+
+
+def test_judge_prompt_cloze_zeigt_lueckentext_und_luecken() -> None:
+    prompt = _prompt_for(
+        _result(
+            type="cloze",
+            prompt="Ergänze die Lücken",
+            options=None,
+            correct_index=None,
+            correct_texts=["Chloroplasten", "Sauerstoff"],
+            wrong_texts=["Mitochondrien", "Kohlenstoffdioxid"],
+            text="Die Photosynthese findet in den {{1}} statt und setzt {{2}} frei.",
+            blanks=[
+                ClozeBlankResult(
+                    options=["Chloroplasten", "Mitochondrien"], correct_index=0
+                ),
+                ClozeBlankResult(
+                    options=["Sauerstoff", "Kohlenstoffdioxid"], correct_index=0
+                ),
+            ],
+        )
+    )
+
+    assert "Lückentext: Die Photosynthese findet in den {{1}} statt und setzt {{2}} frei." in prompt
+    assert "Lücke {{1}}: Chloroplasten (richtig), Mitochondrien" in prompt
+    assert "Lücke {{2}}: Sauerstoff (richtig), Kohlenstoffdioxid" in prompt
+    assert "Richtige Antwort(en): Chloroplasten; Sauerstoff" in prompt
+
+
+def test_judge_prompt_anagram_zeigt_loesungswort() -> None:
+    prompt = _prompt_for(
+        _result(
+            type="anagram",
+            prompt="Welches Wort ergibt sich aus den Buchstaben?",
+            options=None,
+            correct_index=None,
+            correct_texts=["Chlorophyll"],
+            wrong_texts=[],
+            solution="Chlorophyll",
+        )
+    )
+
+    assert "Lösungswort: Chlorophyll" in prompt
+
+
+def test_judge_prompt_short_answer_zeigt_akzeptierte_antworten() -> None:
+    prompt = _prompt_for(
+        _result(
+            type="short_answer",
+            prompt="Wie heißt die Hauptstadt von Frankreich?",
+            options=None,
+            correct_index=None,
+            correct_texts=[],
+            wrong_texts=[],
+            accepted_answers=["Paris", "paris"],
+        )
+    )
+
+    assert "Akzeptierte Antworten: Paris; paris" in prompt
+
+
+def test_judge_prompt_numeric_zeigt_wert_und_toleranz() -> None:
+    prompt = _prompt_for(
+        _result(
+            type="numeric",
+            prompt="Berechne die Steigung der Geraden.",
+            options=None,
+            correct_index=None,
+            correct_texts=[],
+            wrong_texts=[],
+            correct_value=3.5,
+            tolerance=0.1,
+        )
+    )
+
+    assert "Richtige Antwort: 3.5 (Toleranz ±0.1)" in prompt
+
+
+def test_judge_prompt_nennt_short_answer_und_numeric_als_distraktorlos() -> None:
+    prompt = _prompt_for(_result())
+
+    assert "short_answer" in prompt
+    assert "numeric" in prompt
+
+
+def test_answer_texts_deckt_short_answer_und_numeric_ab() -> None:
+    short = SimpleNamespace(
+        type="short_answer",
+        options=None,
+        correct_index=None,
+        correct_indices=None,
+        blanks=None,
+        solution=None,
+        accepted_answers=["Paris", "paris"],
+    )
+    numeric = SimpleNamespace(
+        type="numeric",
+        options=None,
+        correct_index=None,
+        correct_indices=None,
+        blanks=None,
+        solution=None,
+        correct_value=3.5,
+    )
+    true_false = SimpleNamespace(
+        type="true_false",
+        options=None,
+        correct_index=None,
+        correct_indices=None,
+        blanks=None,
+        solution=None,
+        correct_value=True,
+    )
+
+    assert _answer_texts(short) == (["Paris", "paris"], [])
+    assert _answer_texts(numeric) == (["3.5"], [])
+    assert _answer_texts(true_false) == ([], [])
+
+
+def test_run_topic_fuellt_judge_felder_fuer_true_false_und_cloze(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    questions = [
+        QuizQuestion.model_validate(
+            {
+                "ordinal": 1,
+                "type": "true_false",
+                "prompt": "Pflanzen betreiben Photosynthese.",
+                "correct_value": True,
+                "explanation": "Pflanzen wandeln Licht in chemische Energie um.",
+            }
+        ),
+        QuizQuestion.model_validate(
+            {
+                "ordinal": 2,
+                "type": "cloze",
+                "prompt": "Ergänze die Lücken",
+                "text": "Die Photosynthese findet in den {{1}} statt.",
+                "blanks": [{"options": ["Chloroplasten", "Mitochondrien"], "correct_index": 0}],
+                "explanation": "Chloroplasten enthalten Chlorophyll, Mitochondrien nicht.",
+            }
+        ),
+    ]
+
+    async def fake_generate(settings, context, ordinal, reference=None):
+        return questions[ordinal - 1], 1
+
+    monkeypatch.setattr(eval_run, "generate_question", fake_generate)
+
+    result = asyncio.run(run_topic(SETTINGS, CONTEXT, 2))
+
+    true_false, cloze = result.questions
+    assert true_false.correct_value is True
+    assert "Richtige Antwort: Richtig" in _prompt_for(true_false)
+    assert cloze.text == "Die Photosynthese findet in den {{1}} statt."
+    assert cloze.blanks == [
+        ClozeBlankResult(options=["Chloroplasten", "Mitochondrien"], correct_index=0)
+    ]
+    assert "Lückentext: Die Photosynthese findet in den {{1}} statt." in _prompt_for(cloze)
+    assert cloze.correct_texts == ["Chloroplasten"]
+    assert cloze.wrong_texts == ["Mitochondrien"]
 
 
 def test_parse_judge_output_liefert_score() -> None:

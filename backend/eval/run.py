@@ -85,6 +85,14 @@ TOPICS = [
 
 
 @dataclass
+class ClozeBlankResult:
+    """Eine Lücke des Lückentexts mit Optionen und richtigem Index."""
+
+    options: list[str]
+    correct_index: int
+
+
+@dataclass
 class QuestionResult:
     ordinal: int
     attempts: int
@@ -101,6 +109,14 @@ class QuestionResult:
     correct_indices: list[int] | None = None
     correct_texts: list[str] = field(default_factory=list)
     wrong_texts: list[str] = field(default_factory=list)
+    # Typspezifische Text und Lösungsfelder, damit der Judge alle Fragetypen
+    # vollständig sieht (cloze, anagram, true_false; short_answer/numeric ab #87).
+    text: str | None = None
+    blanks: list[ClozeBlankResult] | None = None
+    solution: str | None = None
+    correct_value: bool | float | None = None
+    tolerance: float | None = None
+    accepted_answers: list[str] = field(default_factory=list)
     judge: JudgeScore | None = None
     judge_error: str | None = None
 
@@ -219,6 +235,16 @@ def _answer_texts(question: QuizQuestion) -> tuple[list[str], list[str]]:
         return correct, wrong
     if question.type == "anagram" and question.solution:
         return [question.solution], []
+    # short_answer und numeric kommen mit #87 ins Schema; getattr hält den Code
+    # bis dahin kompilierbar und deckt beide Typen danach direkt ab.
+    if question.type == "short_answer":
+        accepted = getattr(question, "accepted_answers", None) or []
+        return list(accepted), []
+    if question.type == "numeric":
+        value = getattr(question, "correct_value", None)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return [f"{value:g}"], []
+        return [], []
     return [], []
 
 
@@ -291,6 +317,19 @@ async def _one(
             correct_indices=question.correct_indices,
             correct_texts=correct_texts,
             wrong_texts=wrong_texts,
+            text=question.text,
+            blanks=(
+                [
+                    ClozeBlankResult(options=list(blank.options), correct_index=blank.correct_index)
+                    for blank in question.blanks
+                ]
+                if question.blanks
+                else None
+            ),
+            solution=question.solution,
+            correct_value=question.correct_value,
+            tolerance=getattr(question, "tolerance", None),
+            accepted_answers=list(getattr(question, "accepted_answers", None) or []),
         )
     except GenerationError as exc:
         return QuestionResult(
