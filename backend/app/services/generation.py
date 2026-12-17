@@ -450,6 +450,7 @@ async def call_model(
         "messages": messages,
         "temperature": settings.model_temperature,
         "max_tokens": settings.model_max_tokens,
+        "reasoning_effort": settings.model_reasoning_effort,
         "response_format": {
             "type": "json_schema",
             "json_schema": {
@@ -460,7 +461,6 @@ async def call_model(
     }
     headers = {"Authorization": f"Bearer {settings.fireworks_api_key}"}
     attempts = max(1, settings.model_retry_attempts)
-    response = None
     for attempt in range(1, attempts + 1):
         try:
             async with httpx.AsyncClient(
@@ -491,21 +491,37 @@ async def call_model(
             )
             await asyncio.sleep(retry_delay(settings, attempt, response))
             continue
-        break
+        if response.status_code >= 400:
+            raise GenerationError(f"Fireworks antwortet mit {response.status_code}")
 
-    assert response is not None
-    if response.status_code >= 400:
-        raise GenerationError(f"Fireworks antwortet mit {response.status_code}")
+        try:
+            data = response.json()
+        except ValueError as exc:
+            # HTML-Fehlerseiten von Proxies sind kein JSON — sonst hängt der Status.
+            raise GenerationError("Antwort ist kein JSON") from exc
+        try:
+            choice = data["choices"][0]
+            content = str(choice["message"]["content"])
+        except (KeyError, IndexError, TypeError) as exc:
+            raise GenerationError("Antwort ohne Inhalt") from exc
 
-    try:
-        data = response.json()
-    except ValueError as exc:
-        # HTML-Fehlerseiten von Proxies sind kein JSON — sonst hängt der Status.
-        raise GenerationError("Antwort ist kein JSON") from exc
-    try:
-        return str(data["choices"][0]["message"]["content"])
-    except (KeyError, IndexError, TypeError) as exc:
-        raise GenerationError("Antwort ohne Inhalt") from exc
+        # Leere oder abgeschnittene Antworten sind meist vorübergehend; ein neuer
+        # Versuch liefert oft vollständiges JSON.
+        truncated = choice.get("finish_reason") == "length"
+        if not content.strip() or truncated:
+            if attempt < attempts:
+                logger.warning(
+                    "Fireworks liefert leere oder abgeschnittene Antwort (Versuch %s/%s), "
+                    "versuche es erneut",
+                    attempt,
+                    attempts,
+                )
+                await asyncio.sleep(retry_delay(settings, attempt))
+                continue
+            raise GenerationError("Antwort abgeschnitten oder leer")
+        return content
+
+    raise GenerationError("Antwort ohne Inhalt")
 
 
 async def generate_question(
