@@ -113,13 +113,19 @@ def test_full_view_mit_luecke() -> None:
     assert body["game"]["questions"][0]["ordinal"] == 2
 
 
-def test_export_schreibt_drei_schemata(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_export_schreibt_fuenf_schemata(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(export, "SCHEMA_DIR", tmp_path)
 
     export.main()
 
     names = sorted(path.name for path in tmp_path.iterdir())
-    assert names == ["game.v1.json", "game.v1.public.json", "question.v1.json"]
+    assert names == [
+        "game.v1.json",
+        "game.v1.match_pairs.json",
+        "game.v1.match_pairs.public.json",
+        "game.v1.public.json",
+        "question.v1.json",
+    ]
     question_schema = json.loads((tmp_path / "question.v1.json").read_text())
     assert "ordinal" not in question_schema["properties"]
     assert "diagram_svg" in question_schema["properties"]
