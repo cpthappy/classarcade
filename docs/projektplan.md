@@ -95,6 +95,7 @@ Frontend fehlen noch die Renderer für die neuen Fragetypen und Formularoptionen
 - [x] `/play/{id}`: Name, Fragen, Punkte, Erklärung nach der Antwort
 - [x] `POST /answers`, Scoring im Backend
 - [x] Touch- und Tastatur-Politur auf dem Handy
+- [x] Feedback-Modus `end` im Backend: `AnswerAck`, `finish`, `result`, Sperre (#78)
 - [ ] Renderer für `multi_select`, `ordering`, `anagram`, `true_false` und `cloze` (#77)
 - [ ] Markdown und LaTeX in der Spieleransicht rendern (PR #76, offen)
 
@@ -105,6 +106,7 @@ erfüllt; die neuen Fragetypen sind im Backend fertig, brauchen aber noch ihren 
 
 - [x] `/game/{id}`: QR-Code + Links, ein Klick; Links zeigen auf die Join Domain (PR #73)
 - [x] `/results/{token}`: pro Frage und pro Name (Backend und Seite stehen)
+- [x] Rangliste am Spielende im Backend: `GET /games/{id}/leaderboard` (#110)
 - [ ] Auswertungslink geblurrt mit Anzeigen, Kopieren und neuem Tab (PR #75, offen)
 - [ ] Markdown und LaTeX in der Auswertung rendern (PR #76, offen)
 - [ ] Fallback-Spiel vorab generiert und getestet (#81), teilweise abgedeckt: die festen Vorlagen unter `/vorlagen` sind ohne Modellaufruf sofort spielbar und dienen als Fallback
@@ -162,8 +164,9 @@ M4 braucht M2 und M3.
 - [x] Modellwahl: Nexus Auto Router über Fireworks, `MODEL_FIRST` und `MODEL_QUESTIONS` (Default `nexus`)
 - [x] Rate-Limit und DoS-Schutz festgelegt und umgesetzt (15.12.2026, `api.md` §9)
 - [ ] `match_pairs` im Buildathon-Fenster: ja/nein — Entscheidung nach der Demo (#82)
-- [ ] Punkte: 1 pro richtiger Antwort oder Zeitbonus fürs Rennen (#16)
-- [ ] Modus-Unterschiede (Probeklausuren, Hausaufgaben) brauchen ein Feld im Vertrag (#41); Hausaufgaben-Modus freischalten (#79)
+- [x] Punkte: **1 pro richtiger Antwort, kein Zeitbonus** (entschieden 17.12.2026, #16)
+- [x] Modus-Unterschiede: Feld `feedback` im Vertrag (`immediate` | `end`, #41) und Hausaufgaben-Modus freigeschaltet (#79)
+- [x] Fragen 2–n parallel statt in einem Aufruf (entschieden 17.12.2026, #21, `architektur.md` §2.3)
 - [ ] Wer schreibt das Demo-Skript
 
 ---
