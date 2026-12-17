@@ -67,6 +67,7 @@ class GameContext:
     passage_text: str | None = None
     passage_id: str | None = None
     game_type: str = "quiz_race"
+    feedback: str = "immediate"
 
 
 DIFFICULTY_HINTS = {
@@ -98,6 +99,7 @@ def context_from_game(game: Game) -> GameContext:
         passage_text=passage_text,
         passage_id=passage_id,
         game_type=game.type,
+        feedback=game.feedback or "immediate",
     )
 
 
@@ -202,7 +204,15 @@ def build_prompt(
             "Erklärung: 2–3 Sätze. Erkläre, warum die richtige Antwort stimmt und warum "
             "die naheliegendste falsche Antwort nicht stimmt. Keine Fangfragen."
         )
-    if not context.compact:
+    if context.feedback == "end":
+        lines.append(
+            "Kontext: Probeklausur. Die Schüler:innen sehen die Rückmeldung erst nach "
+            "der Abgabe. Formuliere die Fragen wie in einer Klassenarbeit: klar und "
+            "eindeutig, ohne Hinweise auf die Lösung im Fragetext. Erkläre in der "
+            "explanation in 2 bis 3 Sätzen, warum die richtige Antwort stimmt und "
+            "warum die naheliegendste falsche Antwort nicht stimmt."
+        )
+    elif not context.compact:
         lines.append(
             f"Zeitlimit: Setze time_limit_seconds auf {context.time_limit_seconds} "
             "Sekunden. Weiche nur ab, wenn die Frage es braucht (erlaubt 5–120)."

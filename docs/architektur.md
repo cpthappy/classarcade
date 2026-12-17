@@ -137,6 +137,7 @@ games (
   difficulty      text,                       -- easy | medium | hard (#52)
   compact         boolean,                    -- Kurzmodus (weniger Text)
   stimulus        boolean,                    -- gemeinsame Passage (#63)
+  feedback        varchar(10),                -- immediate | end (#41)
   passages        jsonb,                      -- [{id, title, text, format, diagram_svg, alt_text}]
   pairs           jsonb,                      -- match_pairs: [{id, left, right}] (#82)
   extra_right     jsonb,                      -- match_pairs: optionale Ablenker

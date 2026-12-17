@@ -91,6 +91,15 @@
       "title": "Grade Level",
       "type": "string"
     },
+    "feedback": {
+      "default": "immediate",
+      "enum": [
+        "immediate",
+        "end"
+      ],
+      "title": "Feedback",
+      "type": "string"
+    },
     "left": {
       "items": {
         "$ref": "#/$defs/PublicMatchLeft"

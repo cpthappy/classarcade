@@ -46,6 +46,7 @@ QuestionType = Literal[
     "hotspot",
 ]
 Skill = Literal["recall", "understand", "apply", "analyze"]
+FeedbackMode = Literal["immediate", "end"]
 
 
 class _BaseModel(BaseModel):
@@ -630,6 +631,7 @@ class QuizRaceGame(_BaseModel):
     content_language: LanguageCode = Field(description="Sprache des Spiels")
     ui_language: LanguageCode = Field(description="Sprache der Oberfläche")
     grade_level: str = Field(min_length=1, max_length=50, examples=["Klasse 7"])
+    feedback: FeedbackMode = "immediate"
     passages: list[Passage] = Field(default_factory=list, max_length=3)
     questions: list[QuizQuestion] = Field(min_length=1, max_length=10)
 
@@ -667,6 +669,7 @@ class QuizRaceGame(_BaseModel):
             content_language=self.content_language,
             ui_language=self.ui_language,
             grade_level=self.grade_level,
+            feedback=self.feedback,
             passages=[
                 PublicPassage(
                     id=passage.id,
@@ -692,6 +695,7 @@ class PublicQuizRaceGame(_BaseModel):
     content_language: LanguageCode
     ui_language: LanguageCode
     grade_level: str
+    feedback: FeedbackMode = "immediate"
     passages: list[PublicPassage] = Field(default_factory=list)
     questions: list[PublicQuestion]
 
@@ -706,6 +710,7 @@ class MatchPairsGame(_BaseModel):
     content_language: LanguageCode = Field(description="Sprache des Spiels")
     ui_language: LanguageCode = Field(description="Sprache der Oberfläche")
     grade_level: str = Field(min_length=1, max_length=50, examples=["Klasse 7"])
+    feedback: FeedbackMode = "immediate"
     pairs: list[MatchPair] = Field(min_length=3, max_length=6)
     extra_right: list[str] = Field(default_factory=list, max_length=2)
     time_limit_seconds: int = Field(default=120, ge=5, le=120)
@@ -726,6 +731,7 @@ class MatchPairsGame(_BaseModel):
             content_language=self.content_language,
             ui_language=self.ui_language,
             grade_level=self.grade_level,
+            feedback=self.feedback,
             left=[
                 PublicMatchLeft(id=pair.id, text=pair.left) for pair in self.pairs
             ],
@@ -747,6 +753,7 @@ class PublicMatchPairsGame(_BaseModel):
     content_language: LanguageCode
     ui_language: LanguageCode
     grade_level: str
+    feedback: FeedbackMode = "immediate"
     left: list[PublicMatchLeft]
     right: list[PublicMatchRight]
     time_limit_seconds: int

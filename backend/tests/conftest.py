@@ -257,6 +257,7 @@ class TestApp:
         time_limit_seconds: int = 20,
         stimulus: bool = False,
         passages: list[dict[str, Any]] | None = None,
+        feedback: str = "immediate",
         game_type: str = "quiz_race",
         pairs: list[dict[str, Any]] | None = None,
         extra_right: list[str] | None = None,
@@ -286,6 +287,7 @@ class TestApp:
                         difficulty=difficulty,
                         time_limit_seconds=time_limit_seconds,
                         stimulus=stimulus,
+                        feedback=feedback,
                         passages=(
                             passages
                             if passages is not None

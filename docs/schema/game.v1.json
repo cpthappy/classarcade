@@ -456,6 +456,15 @@
       "title": "Grade Level",
       "type": "string"
     },
+    "feedback": {
+      "default": "immediate",
+      "enum": [
+        "immediate",
+        "end"
+      ],
+      "title": "Feedback",
+      "type": "string"
+    },
     "passages": {
       "items": {
         "$ref": "#/$defs/Passage"

@@ -15,6 +15,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from schemas.game import (
+    FeedbackMode,
     GameType,
     HotspotArea,
     LanguageCode,
@@ -62,6 +63,10 @@ class GameCreate(_ApiModel):
             "und verweist alle Fragen darauf"
         ),
     )
+    feedback: FeedbackMode = Field(
+        default="immediate",
+        description="immediate: Rückmeldung nach jeder Antwort; end: erst nach Abgabe",
+    )
     time_limit_seconds: int = Field(
         default=20,
         ge=5,
@@ -99,6 +104,7 @@ class GameCreated(_ApiModel):
     difficulty: Difficulty = "medium"
     compact: bool = False
     stimulus: bool = False
+    feedback: FeedbackMode = "immediate"
     time_limit_seconds: int = 20
     created_at: datetime
     expires_at: datetime
@@ -108,6 +114,7 @@ class PlaySnapshot(_ApiModel):
     status: str
     expected_question_count: int
     stimulus: bool = False
+    feedback: FeedbackMode = "immediate"
     time_limit_seconds: int = 20
     created_at: datetime
     expires_at: datetime
@@ -128,6 +135,7 @@ class GameView(_ApiModel):
     content_language: str
     ui_language: str
     grade_level: str
+    feedback: FeedbackMode = "immediate"
     passages: list[Passage] = Field(default_factory=list)
     questions: list[QuizQuestion] = Field(default_factory=list)
     pairs: list[MatchPair] = Field(default_factory=list)
@@ -139,6 +147,7 @@ class FullGameView(_ApiModel):
     status: str
     expected_question_count: int
     stimulus: bool = False
+    feedback: FeedbackMode = "immediate"
     time_limit_seconds: int = 20
     missing_ordinals: list[int]
     created_at: datetime
@@ -255,6 +264,7 @@ class ResultGame(_ApiModel):
     difficulty: Difficulty = "medium"
     compact: bool = False
     stimulus: bool = False
+    feedback: FeedbackMode = "immediate"
     time_limit_seconds: int = 20
     status: str
     closed_at: datetime | None = None
