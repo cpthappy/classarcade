@@ -82,6 +82,16 @@ CSV_HEADER = [
 ]
 
 
+CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
+
+
+def _csv_text(value: str) -> str:
+    """Entschärft Textzellen, damit Excel sie nicht als Formel ausführt."""
+    if value.startswith(CSV_FORMULA_PREFIXES):
+        return "'" + value
+    return value
+
+
 def _option_texts(question: ResultQuestion, indices: list[int] | None) -> str:
     options = question.options
     if not indices:
@@ -157,12 +167,12 @@ def results_csv(view: ResultsView) -> bytes:
             answer = by_ordinal.get(question.ordinal)
             writer.writerow(
                 [
-                    player.player_name,
+                    _csv_text(player.player_name),
                     question.ordinal,
                     question.skill,
-                    question.prompt,
-                    _given_text(question, answer),
-                    _solution_text(question),
+                    _csv_text(question.prompt),
+                    _csv_text(_given_text(question, answer)),
+                    _csv_text(_solution_text(question)),
                     "" if answer is None else ("ja" if answer.correct else "nein"),
                     "" if answer is None else answer.points,
                 ]

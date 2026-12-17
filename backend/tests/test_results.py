@@ -341,6 +341,43 @@ def test_csv_alle_fragetypen_lesbar(test_app) -> None:
     assert verdicts[3:] == ["nein", "nein"]
 
 
+def test_csv_entschaerft_formeln(test_app) -> None:
+    import asyncio
+
+    from app.models import GameQuestion
+
+    game_id, token = test_app.create_game_row(count=1, question_types=["anagram"])
+
+    async def set_prompt() -> None:
+        async with test_app.factory() as session:
+            row = await session.get(GameQuestion, (game_id, 1))
+            assert row is not None
+            row.payload = {**row.payload, "prompt": "=1+1"}
+            await session.commit()
+
+    asyncio.run(set_prompt())
+    response = test_app.client.post(
+        "/answers",
+        json={
+            "game_id": str(game_id),
+            "player_id": str(uuid4()),
+            "player_name": "@SUM(A1:A2)",
+            "item_ref": "q1",
+            "given": {"text": "=1+1"},
+        },
+    )
+    assert response.status_code == 200
+
+    rows = _csv_rows(test_app.client.get(f"/results/{token}?format=csv"))
+
+    assert rows[1][0] == "'@SUM(A1:A2)"
+    assert rows[1][3] == "'=1+1"
+    assert rows[1][4] == "'=1+1"
+    # Lösung und Punkte bleiben unverändert, Punkte weiterhin eine Zahl.
+    assert rows[1][5] == "Photosynthese"
+    assert rows[1][7] == "0"
+
+
 def test_csv_ungueltiges_format_ist_422(test_app) -> None:
     _, token = test_app.create_game_row(count=1)
 
