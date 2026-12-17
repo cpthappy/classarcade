@@ -267,6 +267,38 @@ class AnswerFeedback(_ApiModel):
     total_score: int
 
 
+class AnswerAck(_ApiModel):
+    """Schlanke Antwort im Modus ``feedback="end"`` — ohne jede Lösung."""
+
+    accepted: bool = True
+    item_ref: str
+    answered: int
+
+
+class FinishRequest(_ApiModel):
+    player_id: UUID
+    player_name: str = Field(min_length=1, max_length=40)
+
+
+class FinishAnswer(AnswerFeedback):
+    """Bewertung einer Frage im Abschlussergebnis."""
+
+    item_ref: str
+    ordinal: int
+    given: dict
+
+
+class FinishResult(_ApiModel):
+    game_id: UUID
+    player_id: UUID
+    player_name: str
+    finished_at: datetime
+    answered: int
+    expected_question_count: int
+    total_score: int
+    answers: list[FinishAnswer] = Field(default_factory=list)
+
+
 class RegenerateResponse(_ApiModel):
     ordinal: int
     status: Literal["generating"]
@@ -332,6 +364,8 @@ class ResultPlayer(_ApiModel):
     answered: int
     correct: int
     score: int
+    finished: bool = False
+    finished_at: datetime | None = None
     answers: list[PlayerAnswer] = Field(default_factory=list)
 
 

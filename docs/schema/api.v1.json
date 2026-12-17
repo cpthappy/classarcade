@@ -2,6 +2,31 @@
   "title": "Class Arcade API v1",
   "description": "Request- und Response-Modelle aus backend/schemas/api.py.",
   "$defs": {
+    "AnswerAck": {
+      "additionalProperties": false,
+      "description": "Schlanke Antwort im Modus ``feedback=\"end\"`` — ohne jede Lösung.",
+      "properties": {
+        "accepted": {
+          "default": true,
+          "title": "Accepted",
+          "type": "boolean"
+        },
+        "item_ref": {
+          "title": "Item Ref",
+          "type": "string"
+        },
+        "answered": {
+          "title": "Answered",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "item_ref",
+        "answered"
+      ],
+      "title": "AnswerAck",
+      "type": "object"
+    },
     "AnswerFeedback": {
       "additionalProperties": false,
       "properties": {
@@ -350,6 +375,280 @@
         "error"
       ],
       "title": "ErrorEnvelope",
+      "type": "object"
+    },
+    "FinishAnswer": {
+      "additionalProperties": false,
+      "description": "Bewertung einer Frage im Abschlussergebnis.",
+      "properties": {
+        "correct": {
+          "title": "Correct",
+          "type": "boolean"
+        },
+        "correct_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correct Index"
+        },
+        "correct_indices": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correct Indices"
+        },
+        "correct_order": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correct Order"
+        },
+        "solution": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Solution"
+        },
+        "correct_value": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correct Value"
+        },
+        "accepted_answers": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Accepted Answers"
+        },
+        "tolerance": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tolerance"
+        },
+        "correct_blanks": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correct Blanks"
+        },
+        "blank_results": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blank Results"
+        },
+        "correct_right_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correct Right Id"
+        },
+        "correct_hotspot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HotspotArea"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "explanation": {
+          "title": "Explanation",
+          "type": "string"
+        },
+        "points": {
+          "title": "Points",
+          "type": "integer"
+        },
+        "total_score": {
+          "title": "Total Score",
+          "type": "integer"
+        },
+        "item_ref": {
+          "title": "Item Ref",
+          "type": "string"
+        },
+        "ordinal": {
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "given": {
+          "additionalProperties": true,
+          "title": "Given",
+          "type": "object"
+        }
+      },
+      "required": [
+        "correct",
+        "explanation",
+        "points",
+        "total_score",
+        "item_ref",
+        "ordinal",
+        "given"
+      ],
+      "title": "FinishAnswer",
+      "type": "object"
+    },
+    "FinishRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "player_id": {
+          "format": "uuid",
+          "title": "Player Id",
+          "type": "string"
+        },
+        "player_name": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Player Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "player_id",
+        "player_name"
+      ],
+      "title": "FinishRequest",
+      "type": "object"
+    },
+    "FinishResult": {
+      "additionalProperties": false,
+      "properties": {
+        "game_id": {
+          "format": "uuid",
+          "title": "Game Id",
+          "type": "string"
+        },
+        "player_id": {
+          "format": "uuid",
+          "title": "Player Id",
+          "type": "string"
+        },
+        "player_name": {
+          "title": "Player Name",
+          "type": "string"
+        },
+        "finished_at": {
+          "format": "date-time",
+          "title": "Finished At",
+          "type": "string"
+        },
+        "answered": {
+          "title": "Answered",
+          "type": "integer"
+        },
+        "expected_question_count": {
+          "title": "Expected Question Count",
+          "type": "integer"
+        },
+        "total_score": {
+          "title": "Total Score",
+          "type": "integer"
+        },
+        "answers": {
+          "items": {
+            "$ref": "#/$defs/FinishAnswer"
+          },
+          "title": "Answers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "game_id",
+        "player_id",
+        "player_name",
+        "finished_at",
+        "answered",
+        "expected_question_count",
+        "total_score"
+      ],
+      "title": "FinishResult",
       "type": "object"
     },
     "FullGameView": {
@@ -2363,6 +2662,24 @@
         "score": {
           "title": "Score",
           "type": "integer"
+        },
+        "finished": {
+          "default": false,
+          "title": "Finished",
+          "type": "boolean"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Finished At"
         },
         "answers": {
           "items": {
