@@ -1,0 +1,195 @@
+"use client";
+
+import { useEffect, useRef, useId, useState } from "react";
+
+import { IconArrowDown, IconArrowUp } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import type { RendererProps } from "@/lib/renderers";
+
+import { QuestionFeedback } from "./question-feedback";
+import shared from "./question-feedback.module.css";
+import styles from "./ordering-question.module.css";
+
+export function OrderingQuestion({
+  question,
+  given,
+  feedback,
+  pending,
+  error,
+  onSubmit,
+  onContinue,
+}: RendererProps) {
+  const headingId = useId();
+  const options = question.options;
+  const [order, setOrder] = useState<number[]>(() =>
+    options.map((_, index) => index),
+  );
+  const listRef = useRef<HTMLOListElement>(null);
+  const focusAfterMove = useRef<{
+    optionIndex: number;
+    direction: "up" | "down";
+  } | null>(null);
+
+  useEffect(() => {
+    setOrder(options.map((_, index) => index));
+  }, [question.ordinal, options.length]);
+
+  // Nach dem Verschieben bleibt der Fokus am verschobenen Element, auch wenn
+  // die DOM-Knoten ihre Position tauschen.
+  useEffect(() => {
+    const pendingFocus = focusAfterMove.current;
+    if (!pendingFocus) {
+      return;
+    }
+    focusAfterMove.current = null;
+
+    const buttons = Array.from(
+      listRef.current?.querySelectorAll<HTMLButtonElement>(
+        `button[data-option="${pendingFocus.optionIndex}"]`,
+      ) ?? [],
+    );
+    const preferred =
+      buttons.find(
+        (button) =>
+          button.dataset.dir === pendingFocus.direction && !button.disabled,
+      ) ?? buttons.find((button) => !button.disabled);
+    preferred?.focus();
+  }, [order]);
+
+  const shownOrder =
+    feedback && given && "order" in given ? given.order : order;
+  const correctOrder = feedback?.correct_order ?? null;
+
+  function move(position: number, delta: number) {
+    if (pending || feedback) {
+      return;
+    }
+    const target = position + delta;
+    if (target < 0 || target >= order.length) {
+      return;
+    }
+    focusAfterMove.current = {
+      optionIndex: order[position],
+      direction: delta < 0 ? "up" : "down",
+    };
+    setOrder((current) => {
+      const next = [...current];
+      [next[position], next[target]] = [next[target], next[position]];
+      return next;
+    });
+  }
+
+  function submit() {
+    if (pending || feedback) {
+      return;
+    }
+    onSubmit({ order });
+  }
+
+  return (
+    <section className={styles.quiz} aria-labelledby={headingId}>
+      <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
+        {question.prompt}
+      </h2>
+      <p className={styles.instruction}>
+        Bringe die Elemente mit den Pfeilen in die richtige Reihenfolge.
+      </p>
+
+      <ol
+        ref={listRef}
+        className={styles.list}
+        aria-label="Aktuelle Reihenfolge"
+      >
+        {shownOrder.map((optionIndex, position) => {
+          const option = options[optionIndex];
+          if (option === undefined) {
+            return null;
+          }
+
+          const state = feedback
+            ? correctOrder && correctOrder[position] === optionIndex
+              ? "correct"
+              : "wrong"
+            : "idle";
+
+          return (
+            <li
+              key={optionIndex}
+              className={styles.item}
+              data-state={state}
+            >
+              <span className={styles.position} aria-hidden="true">
+                {position + 1}
+              </span>
+              <span className={styles.text}>
+                {option}
+                {state === "correct" ? (
+                  <span className={`${shared.mark} ${shared.markGood}`}>Richtig</span>
+                ) : null}
+                {state === "wrong" ? (
+                  <span className={`${shared.mark} ${shared.markBad}`}>Falsch</span>
+                ) : null}
+              </span>
+              {feedback ? null : (
+                <span className={styles.actions}>
+                  <Button
+                    variant="ghost"
+                    className={styles.moveButton}
+                    data-option={optionIndex}
+                    data-dir="up"
+                    aria-label={`${option} nach oben verschieben`}
+                    disabled={pending || position === 0}
+                    onClick={() => move(position, -1)}
+                  >
+                    <IconArrowUp />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className={styles.moveButton}
+                    data-option={optionIndex}
+                    data-dir="down"
+                    aria-label={`${option} nach unten verschieben`}
+                    disabled={pending || position === order.length - 1}
+                    onClick={() => move(position, 1)}
+                  >
+                    <IconArrowDown />
+                  </Button>
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+
+      {feedback ? null : (
+        <Button
+          variant="primary"
+          className={styles.submit}
+          disabled={pending}
+          onClick={submit}
+        >
+          Reihenfolge absenden
+        </Button>
+      )}
+
+      {feedback && correctOrder ? (
+        <div className={styles.solution}>
+          <p className={styles.solutionLabel}>Richtige Reihenfolge</p>
+          <ol className={styles.solutionList}>
+            {correctOrder.map((optionIndex) => (
+              <li key={optionIndex}>{options[optionIndex]}</li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
+
+      <QuestionFeedback
+        feedback={feedback}
+        pending={pending}
+        error={error}
+        hint="Sortiere die Elemente von oben nach unten."
+        onContinue={onContinue}
+      />
+    </section>
+  );
+}
