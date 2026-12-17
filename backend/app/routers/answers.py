@@ -197,6 +197,8 @@ async def _submit_match_pairs(
             422, "validation_error", "Diese Frage erwartet eine Zuordnung."
         )
     pairs = [MatchPair.model_validate(item) for item in (game.pairs or [])]
+    if game.status == "generating" and not pairs:
+        raise ApiError(409, "game_not_ready", "Die Paare werden noch erzeugt.")
     pair_ordinal = int(payload.item_ref[1:])
     if pair_ordinal < 1 or pair_ordinal > len(pairs):
         raise ApiError(404, "pair_not_found", "Dieses Paar gibt es nicht.")
@@ -215,9 +217,17 @@ async def _submit_match_pairs(
     correct = right_map[right_id] == pair_ordinal - 1
 
     answers = await _player_answers(session, game.id, payload.player_id)
-    existing = next(
-        (answer for answer in answers if answer.item_ref == payload.item_ref), None
-    )
+    existing = (
+        await session.execute(
+            select(Answer)
+            .where(
+                Answer.game_id == game.id,
+                Answer.player_id == payload.player_id,
+                Answer.item_ref == payload.item_ref,
+            )
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
     prior_total = sum(answer.points for answer in answers)
     if existing is not None:
         if existing.given.get("right_id") == right_id:

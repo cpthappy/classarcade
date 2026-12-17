@@ -234,6 +234,102 @@ def test_match_pairs_braucht_drei_bis_sechs_paare(test_app) -> None:
     assert response.json()["error"]["code"] == "validation_error"
 
 
+def test_match_pairs_regenerate_und_validierung(test_app) -> None:
+    game_id, token = test_app.create_game_row(count=3, game_type="match_pairs")
+    response = test_app.client.post(
+        f"/games/{game_id}/questions/1/regenerate",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "question_not_found"
+
+    stimulus = test_app.client.post(
+        "/games",
+        json={
+            "type": "match_pairs",
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "question_count": 3,
+            "content_language": "de",
+            "ui_language": "de",
+            "stimulus": True,
+        },
+    )
+    assert stimulus.status_code == 422
+    assert stimulus.json()["error"]["code"] == "validation_error"
+
+
+def test_match_pairs_generating_ist_409_und_langer_item_ref_422(test_app) -> None:
+    game_id, _ = test_app.create_game_row(
+        status="generating",
+        game_type="match_pairs",
+        count=3,
+        with_questions=False,
+        pairs=[],
+        extra_right=[],
+    )
+    answer = test_app.client.post(
+        "/answers",
+        json={
+            "game_id": str(game_id),
+            "player_id": str(uuid4()),
+            "player_name": "Anna",
+            "item_ref": "p1",
+            "given": {"right_id": "r1"},
+        },
+    )
+    assert answer.status_code == 409
+    assert answer.json()["error"]["code"] == "game_not_ready"
+
+    ready_id, _ = test_app.create_game_row(count=3, game_type="match_pairs")
+    long_ref = test_app.client.post(
+        "/answers",
+        json={
+            "game_id": str(ready_id),
+            "player_id": str(uuid4()),
+            "player_name": "Anna",
+            "item_ref": "p" + "1" * 40,
+            "given": {"right_id": "r1"},
+        },
+    )
+    assert long_ref.status_code == 422
+
+
+def test_match_pairs_generation_failed(test_app, monkeypatch: pytest.MonkeyPatch) -> None:
+    game_id, _ = test_app.create_game_row(
+        status="generating",
+        game_type="match_pairs",
+        count=3,
+        with_questions=False,
+        pairs=[],
+        extra_right=[],
+    )
+
+    async def fake_call(settings, messages, ordinal, **kwargs):
+        return "kein json"
+
+    monkeypatch.setattr(generation, "call_model", fake_call)
+    service = GenerationService(test_app.factory, test_app.settings)
+
+    async def run() -> Game:
+        service.start(game_id)
+        deadline = asyncio.get_running_loop().time() + 3
+        while True:
+            async with test_app.factory() as session:
+                game = await session.get(Game, game_id)
+            assert game is not None
+            if game.status != "generating":
+                await service.shutdown()
+                return game
+            if asyncio.get_running_loop().time() > deadline:
+                raise AssertionError(f"Status blieb {game.status}")
+            await asyncio.sleep(0.02)
+
+    game = asyncio.run(run())
+    assert game.status == "failed"
+    assert not game.pairs
+
+
 def test_prompt_fuer_match_pairs() -> None:
     context = GameContext(
         topic="Photosynthese",

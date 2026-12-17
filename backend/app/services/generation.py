@@ -729,12 +729,13 @@ class GenerationService:
                         payload["image_alt"] = row.payload.get("image_alt")
                     row.payload = payload
                 await session.commit()
+                stored_question = QuizQuestion.model_validate(payload)
             if self._events is not None:
                 self._events.publish(
                     game_id,
                     {
                         "type": "question",
-                        "question": question.to_public(game_id).model_dump(mode="json"),
+                        "question": stored_question.to_public(game_id).model_dump(mode="json"),
                     },
                 )
         except GenerationError as exc:

@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFil
 from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings, get_settings
@@ -289,10 +290,14 @@ async def upload_question_image(
     game: Game = Depends(require_result_token),
     session: AsyncSession = Depends(get_session),
 ) -> QuestionImageResponse:
+    if game.type != "quiz_race":
+        raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
     if ordinal < 1 or ordinal > game.question_count:
         raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
     row = await session.get(GameQuestion, (game.id, ordinal))
     if row is None:
+        if game.status in FINAL_STATUSES:
+            raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
         raise ApiError(
             409, "game_not_ready", "Diese Frage wird noch erzeugt."
         )
@@ -308,28 +313,44 @@ async def upload_question_image(
             "image_invalid",
             "Nur JPEG, PNG oder WebP werden unterstützt.",
         )
-    image_url = f"/api/media/questions/{game.id}/{ordinal}"
-    question = QuizQuestion.model_validate(row.payload)
-    row.payload = question.model_copy(
-        update={"image_url": image_url, "image_alt": alt_text or None}
-    ).model_dump(mode="json")
-    image = await session.get(QuestionImage, (game.id, ordinal))
-    if image is None:
-        session.add(
-            QuestionImage(
-                game_id=game.id,
-                ordinal=ordinal,
-                content_type=content_type,
-                data=data,
-                alt_text=alt_text or None,
+    image_url = f"/api/media/questions/{game.id}/{ordinal}?v={uuid4().hex[:8]}"
+
+    def apply_payload() -> None:
+        question = QuizQuestion.model_validate(row.payload)
+        row.payload = question.model_copy(
+            update={"image_url": image_url, "image_alt": alt_text or None}
+        ).model_dump(mode="json")
+
+    def apply_image(image: QuestionImage | None) -> None:
+        if image is None:
+            session.add(
+                QuestionImage(
+                    game_id=game.id,
+                    ordinal=ordinal,
+                    content_type=content_type,
+                    data=data,
+                    alt_text=alt_text or None,
+                )
             )
-        )
-    else:
-        image.content_type = content_type
-        image.data = data
-        image.alt_text = alt_text or None
-        image.updated_at = datetime.now(UTC)
-    await session.commit()
+        else:
+            image.content_type = content_type
+            image.data = data
+            image.alt_text = alt_text or None
+            image.updated_at = datetime.now(UTC)
+
+    apply_payload()
+    apply_image(await session.get(QuestionImage, (game.id, ordinal)))
+    try:
+        await session.commit()
+    except IntegrityError:
+        # Zwei parallele Uploads: der zweite aktualisiert die gewonnene Zeile.
+        await session.rollback()
+        row = await session.get(GameQuestion, (game.id, ordinal))
+        if row is None:
+            raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.") from None
+        apply_payload()
+        apply_image(await session.get(QuestionImage, (game.id, ordinal)))
+        await session.commit()
     return QuestionImageResponse(
         game_id=game.id,
         ordinal=ordinal,
@@ -354,7 +375,7 @@ async def question_image(
         content=image.data,
         media_type=image.content_type,
         headers={
-            "Cache-Control": "public, max-age=3600",
+            "Cache-Control": "private, max-age=3600",
             "X-Content-Type-Options": "nosniff",
         },
     )
@@ -624,6 +645,8 @@ async def regenerate(
     settings: Settings = Depends(get_settings),
     bus: EventBus = Depends(get_event_bus),
 ) -> RegenerateResponse:
+    if game.type != "quiz_race":
+        raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
     if ordinal < 1 or ordinal > game.question_count:
         raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
 

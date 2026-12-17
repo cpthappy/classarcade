@@ -2,7 +2,8 @@
 
 **Stand:** 15.12.2026 · **Status:** Entwurf zur Abnahme durch Stream A, B und C
 **Grundlage:** `architektur.md` §2–§3 · Spiel-JSON: `backend/schemas/game.py`,
-`docs/schema/game.v1.json`, `docs/schema/game.v1.public.json`
+`docs/schema/game.v1.json`, `docs/schema/game.v1.public.json`,
+`docs/schema/game.v1.match_pairs.json`, `docs/schema/game.v1.match_pairs.public.json`
 **Abgeglichen mit:** `backend/app/main.py`, `backend/app/config.py`, `Caddyfile`,
 `docker-compose.yml` (Stand M1)
 
@@ -101,7 +102,7 @@ Spiels geliefert, wenn das Spiel bekannt ist, sonst Deutsch.
 | 404 | `pair_not_found` | `item_ref` verweist auf kein Paar (nur `match_pairs`) |
 | 404 | `image_not_found` | kein Bild zu dieser Frage hochgeladen |
 | 409 | `answer_already_submitted` | für dieses Item liegt bereits eine **andere** Antwort vor |
-| 409 | `game_not_ready` | Aktion setzt `status=ready` voraus (z. B. Auswertung) |
+| 409 | `game_not_ready` | Aktion setzt `status=ready` voraus (z. B. Auswertung, Bild-Upload zu noch nicht erzeugter Frage) |
 | 410 | `game_expired` | `expires_at` überschritten |
 | 410 | `game_closed` | Lehrkraft hat das Spiel beendet (`closed_at`) |
 | 413 | `source_too_large` | Datei oder Download über 5 MB |
@@ -197,7 +198,7 @@ kommt über `/events` oder den Snapshot.
 | `difficulty` | nein | `easy`, `medium` (Default) oder `hard`; steuert den Prompt (Grundlagen vs. Transfer) |
 | `compact` | nein | Kurzmodus (`true`): Prompt ≤ 90 Zeichen, Option ≤ 30 Zeichen, Erklärung ≤ 160 Zeichen, `time_limit_seconds` 10–15; Verstöße lösen den Retry aus |
 | `stimulus` | nein | Gemeinsame Passage (`true`): erzeugt eine Passage (oder nutzt das Quellmaterial, wenn `source` gesetzt ist) und verweist alle Fragen mit `passage_id` darauf |
-| `time_limit_seconds` | nein | 5–120, Default 20. Spielweite Vorgabe für das Zeitlimit aller Fragen; der Prompt nennt sie, das Modell darf pro Frage abweichen. Im Kurzmodus gilt weiterhin 10–15. |
+| `time_limit_seconds` | nein | 5–120, Default 20. Spielweite Vorgabe für das Zeitlimit aller Fragen; bei `quiz_race` nennt der Prompt sie (außer bei `feedback="end"`), das Modell darf pro Frage abweichen. Im Kurzmodus gilt weiterhin 10–15. |
 | `question_types` | nein | `single_choice`, `multi_select`, `ordering`, `anagram`, `true_false`, `cloze` (bis zu sechs); wird reihum auf die Fragen verteilt. Default: `["single_choice"]` |
 | `source` | nein | `type`: `url` oder `youtube`; `url` http(s). Das Material wird bei der Erstellung extrahiert und im Spiel gespeichert. |
 
@@ -240,7 +241,8 @@ Spiel aus einer Datei, `multipart/form-data`:
 | Feld | Pflicht | Regel |
 |---|---|---|
 | `file` | ja | PDF, DOCX, TXT oder MD, maximal 5 MB |
-| `type`, `topic`, `grade_level`, `question_count`, `content_language`, `ui_language` | ja | wie §4.1 (inkl. optional `type`, `difficulty`, `compact`, `stimulus`, `time_limit_seconds`, `question_types`) |
+| `topic`, `grade_level`, `question_count`, `content_language`, `ui_language` | ja | wie §4.1 (inkl. optional `difficulty`, `compact`, `stimulus`, `feedback`, `time_limit_seconds`, `question_types`) |
+| `type` | nein | `quiz_race` (Default) oder `match_pairs` |
 
 Antwort wie §4.1 (201 + `result_token`). Fehler: 413 `source_too_large`,
 422 `source_unreadable`.
@@ -302,7 +304,8 @@ SSE-Event kommt — ein Format, zwei Transportwege.
 ```
 
 - `game` ist `null`, solange noch keine Frage gültig ist, danach **exakt**
-  `game.v1.public.json`. Es gibt kein Zwischenformat.
+  `game.v1.public.json` (bzw. `game.v1.match_pairs.public.json` bei `match_pairs`).
+  Es gibt kein Zwischenformat.
 - `questions` darf während `generating` Lücken haben; die Ordinalzahlen sagen,
   welche Fragen fehlen. Das Frontend zeigt dafür Platzhalter.
 - **Reiche Inhalte:** `prompt`, `options` und `explanation` dürfen Markdown enthalten;
@@ -454,9 +457,12 @@ Erzeugt genau eine Frage neu — derselbe Pfad wie Frage 1, nur gezielt.
 - Der Spielstatus wechselt auf `generating`, die neue Frage kommt über `/events`
   bzw. den Snapshot. Die alte Frage bleibt sichtbar, bis die neue gültig ist
   (kein Flackern im Vorschau-UI).
+- Nur für `type="quiz_race"`; bei `match_pairs` → 404 `question_not_found`.
 - `ordinal` muss in `1..expected_question_count` liegen → sonst 404 `question_not_found`.
 - Bereits laufende Regenerierung derselben Frage → 409 `game_not_ready` mit
   `message` „Frage wird bereits neu erzeugt".
+- Ein hochgeladenes Bild (`image_url`/`image_alt`) bleibt beim Regenerate erhalten
+  und wird auch im SSE-Event mitgeliefert.
 - Der Endpunkt kostet einen Modellaufruf. Rate-Limit ist offen (§9), aber die
   Token-Pflicht ist die erste Hürde: ohne `result_token` kein Regenerate.
 
@@ -474,7 +480,7 @@ SVG wird abgelehnt; generierte Diagramme laufen weiter über `diagram_svg`.
 {
   "game_id": "3f2a9c1e-7b4d-4e2f-9a10-5c8d6e7f8a90",
   "ordinal": 1,
-  "image_url": "/api/media/questions/3f2a9c1e-7b4d-4e2f-9a10-5c8d6e7f8a90/1",
+  "image_url": "/api/media/questions/3f2a9c1e-7b4d-4e2f-9a10-5c8d6e7f8a90/1?v=a1b2c3d4",
   "content_type": "image/png",
   "size_bytes": 12345,
   "alt_text": "Skizze eines Blattes"
@@ -482,12 +488,14 @@ SVG wird abgelehnt; generierte Diagramme laufen weiter über `diagram_svg`.
 ```
 
 - Die Antwortfelder `image_url`/`image_alt` der Frage werden gesetzt; erneutes
-  Hochladen ersetzt das Bild. Die Antwort der Frage bleibt unberührt.
-- Token-Pflicht (401), Frage muss existieren (404 `question_not_found` bzw. 409
-  `game_not_ready`), zu groß → 413 `image_too_large`, falscher Typ → 422
-  `image_invalid`.
+  Hochladen ersetzt das Bild und erzeugt eine neue Versions-URL (`?v=…`). Die
+  Antwort der Frage bleibt unberührt; beim Regenerate bleibt das Bild erhalten.
+- Token-Pflicht (401), Frage muss existieren (404 `question_not_found` bei
+  unbekannter/final fehlender Frage bzw. 409 `game_not_ready` beim Upload während
+  der Generierung; `match_pairs` → 404), zu groß → 413 `image_too_large`, falscher
+  Typ → 422 `image_invalid`.
 - `GET /api/media/questions/{id}/{ordinal}` liefert die Bytes ohne Token mit
-  `Content-Type`, `Cache-Control: public, max-age=3600` und `nosniff`; 404
+  `Content-Type`, `Cache-Control: private, max-age=3600` und `nosniff`; 404
   `image_not_found`, abgelaufen/beendet → 410 wie beim Spiel.
 
 ---
@@ -561,7 +569,9 @@ Option stimmte, in `blank_results`. Die jeweils anderen Felder sind `null`.
 - Gleicher Body noch einmal → **200 mit der gespeicherten Antwort** (Netzwerk-Retry
   auf Mobilfunk ist unschädlich).
 - Anderer Body für dasselbe Item → **409 `answer_already_submitted`**.
-  Die erste Antwort zählt. Damit ist Nachbessern nach dem Feedback ausgeschlossen.
+  Die erste Antwort zählt. Ausnahme: Bei `match_pairs` darf eine noch falsche
+  Zuordnung mit anderer `right_id` wiederholt werden (Antwort wird überschrieben,
+  `attempts` zählt); eine richtige Zuordnung bleibt gesperrt.
 - 404 unbekannte `game_id`/`item_ref`, 410 abgelaufen, 409 `game_not_ready`
   wenn die Frage noch nicht existiert.
 
@@ -668,8 +678,10 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
 - Bei `match_pairs` ist `questions` leer und `pairs` enthält je Paar `id`, `left`,
   `right`, `rights` (öffentliche rechte Texte in gemischter Reihenfolge),
   `answered`, `correct`, `correct_rate`, `attempts` (Summe der Versuche) und
-  `given_counts` (Verteilung über `rights`). `players[].answers[]` hat dort
-  `pair_id`, `given_right_id` und `attempts`.
+  `given_counts` (Verteilung der jeweils letzten Antwort über `rights`).
+  `players[].answers[]` hat dort `pair_id`, `given_right_id` und `attempts`.
+- Für `match_pairs` gibt es kein `question`-SSE-Event; die Paare stehen nach dem
+  Wechsel auf `ready` über den Snapshot (`GET /play` bzw. `status`/`done`-Neuladen).
 - Bei `players[].answers[]` steht je Typ `given_index`, `given_indices`,
   `given_order` (Original-Indizes der Optionen), `given_text`, `given_value` oder
   `given_blanks`.

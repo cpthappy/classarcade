@@ -113,7 +113,7 @@ def test_full_view_mit_luecke() -> None:
     assert body["game"]["questions"][0]["ordinal"] == 2
 
 
-def test_export_schreibt_drei_schemata(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_export_schreibt_fuenf_schemata(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(export, "SCHEMA_DIR", tmp_path)
 
     export.main()

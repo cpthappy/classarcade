@@ -649,7 +649,7 @@ class MatchPairsGame(_BaseModel):
     grade_level: str = Field(min_length=1, max_length=50, examples=["Klasse 7"])
     pairs: list[MatchPair] = Field(min_length=3, max_length=6)
     extra_right: list[str] = Field(default_factory=list, max_length=2)
-    time_limit_seconds: int = Field(default=120, ge=5, le=120)
+    time_limit_seconds: int = Field(default=20, ge=5, le=120)
 
     @model_validator(mode="after")
     def pairs_are_valid(self) -> MatchPairsGame:

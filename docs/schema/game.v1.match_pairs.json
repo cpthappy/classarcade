@@ -107,7 +107,7 @@
       "type": "array"
     },
     "time_limit_seconds": {
-      "default": 120,
+      "default": 20,
       "maximum": 120,
       "minimum": 5,
       "title": "Time Limit Seconds",

@@ -315,7 +315,8 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
 
 **Erster gemeinsamer Meilenstein:** Spiel-JSON-Schema v1 als Datei im Repo —
 `backend/schemas/game.py` (Pydantic) plus exportiertes JSON-Schema in
-`docs/schema/game.v1.json` und `docs/schema/game.v1.public.json` (ohne Lösungen) —
+`docs/schema/game.v1.json` und `docs/schema/game.v1.public.json` (ohne Lösungen),
+dazu `game.v1.match_pairs.json` und `game.v1.match_pairs.public.json` —
 *bevor* Stream A und B parallel anfangen. Das ist die direkte Umsetzung der
 Risiko-Gegenmaßnahme „Vertrag vor dem ersten Feature festziehen".
 

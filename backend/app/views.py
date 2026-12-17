@@ -47,7 +47,7 @@ def match_pairs_game(game: Game) -> MatchPairsGame:
         grade_level=game.grade_level,
         pairs=match_pairs_of(game),
         extra_right=list(game.extra_right or []),
-        time_limit_seconds=game.time_limit_seconds or 120,
+        time_limit_seconds=game.time_limit_seconds or 20,
     )
 
 
@@ -114,7 +114,7 @@ def full_view(game: Game, questions: list[QuizQuestion]) -> dict:
                 grade_level=game.grade_level,
                 pairs=match_pairs_of(game),
                 extra_right=list(game.extra_right or []),
-                time_limit_seconds=game.time_limit_seconds or 120,
+                time_limit_seconds=game.time_limit_seconds or 20,
             )
             if has_content
             else None

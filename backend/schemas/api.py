@@ -85,6 +85,8 @@ class GameCreate(_ApiModel):
     def match_pairs_count_valid(self) -> GameCreate:
         if self.type == "match_pairs" and not 3 <= self.question_count <= 6:
             raise ValueError("match_pairs braucht 3 bis 6 Paare (question_count)")
+        if self.type == "match_pairs" and self.stimulus:
+            raise ValueError("match_pairs unterstützt keinen stimulus")
         return self
 
 
@@ -187,7 +189,7 @@ class AnswerSubmit(_ApiModel):
     game_id: UUID
     player_id: UUID
     player_name: str = Field(min_length=1, max_length=40)
-    item_ref: str = Field(pattern=r"^[qp][1-9][0-9]*$")
+    item_ref: str = Field(pattern=r"^[qp][1-9][0-9]*$", max_length=10)
     given: GivenAnswer
 
 
