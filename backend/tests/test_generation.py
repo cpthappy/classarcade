@@ -330,6 +330,79 @@ def test_prompt_fordert_skill_und_tiefe_erklaerung() -> None:
     assert "2–3 Sätze" in prompt
 
 
+def test_prompt_nutzt_spiel_zeitlimit_als_vorgabe() -> None:
+    context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=3,
+        time_limit_seconds=45,
+    )
+
+    prompt = build_prompt(context, 1)
+
+    assert "time_limit_seconds auf 45 Sekunden" in prompt
+
+
+def test_fehlendes_zeitlimit_nimmt_spiel_vorgabe(monkeypatch: pytest.MonkeyPatch) -> None:
+    without_limit = json.dumps(
+        {
+            "prompt": "Welcher Teil fängt Licht ein?",
+            "options": ["A", "B", "C", "D"],
+            "correct_index": 1,
+            "explanation": "Weil B.",
+        }
+    )
+
+    async def fake_call(settings, messages, ordinal):
+        return without_limit
+
+    monkeypatch.setattr(generation, "call_model", fake_call)
+    context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=1,
+        time_limit_seconds=45,
+    )
+
+    question, _ = asyncio.run(
+        generate_question(Settings(fireworks_api_key="test"), context, 1)
+    )
+
+    assert question.time_limit_seconds == 45
+
+
+def test_modell_darf_zeitlimit_abweichen(monkeypatch: pytest.MonkeyPatch) -> None:
+    custom_limit = json.dumps(
+        {
+            "prompt": "Rechne aus: 2 + 2?",
+            "options": ["3", "4", "5", "6"],
+            "correct_index": 1,
+            "explanation": "Weil 2 + 2 = 4.",
+            "time_limit_seconds": 70,
+        }
+    )
+
+    async def fake_call(settings, messages, ordinal):
+        return custom_limit
+
+    monkeypatch.setattr(generation, "call_model", fake_call)
+    context = GameContext(
+        topic="Mathe",
+        grade_level="Klasse 5",
+        content_language="de",
+        question_count=1,
+        time_limit_seconds=30,
+    )
+
+    question, _ = asyncio.run(
+        generate_question(Settings(fireworks_api_key="test"), context, 1)
+    )
+
+    assert question.time_limit_seconds == 70
+
+
 def test_prompt_enthaelt_kurzmodus() -> None:
     context = GameContext(
         topic="Photosynthese",

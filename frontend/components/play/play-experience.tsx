@@ -55,7 +55,8 @@ function readStoredAnswers(
         continue;
       }
       if (
-        typeof value?.given?.index !== "number" ||
+        typeof value?.given !== "object" ||
+        value.given === null ||
         typeof value?.feedback?.points !== "number"
       ) {
         continue;

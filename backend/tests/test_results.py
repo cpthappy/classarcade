@@ -133,6 +133,14 @@ def test_auswertung_mit_multi_select(test_app) -> None:
     assert ben_entry["score"] == 0
 
 
+def test_auswertung_zeigt_zeitlimit(test_app) -> None:
+    game_id, token = test_app.create_game_row(time_limit_seconds=60)
+
+    body = test_app.client.get(f"/results/{token}").json()
+
+    assert body["game"]["time_limit_seconds"] == 60
+
+
 def test_auswertung_aggregiert_nach_skill(test_app) -> None:
     import asyncio
 
