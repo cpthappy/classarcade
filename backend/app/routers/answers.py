@@ -27,6 +27,7 @@ from schemas.api import (
     GivenBlanks,
     GivenIndex,
     GivenIndices,
+    GivenNumber,
     GivenOrder,
     GivenPoint,
     GivenRight,
@@ -74,8 +75,12 @@ def _feedback(
         else None,
         solution=question.solution if question.type == "anagram" else None,
         correct_value=question.correct_value
-        if question.type == "true_false"
+        if question.type in {"true_false", "numeric"}
         else None,
+        accepted_answers=question.accepted_answers
+        if question.type == "short_answer"
+        else None,
+        tolerance=question.tolerance if question.type == "numeric" else None,
         correct_blanks=[blank.correct_index for blank in blanks]
         if question.type == "cloze"
         else None,
@@ -159,6 +164,13 @@ def _validated_given(
                 )
         return {"blanks": list(given.blanks)}
 
+    if question.type == "numeric":
+        if not isinstance(given, GivenNumber):
+            raise ApiError(
+                422, "validation_error", "Diese Frage erwartet eine Zahl."
+            )
+        return {"value": float(given.value)}
+
     if question.type == "hotspot":
         if not isinstance(given, GivenPoint):
             raise ApiError(
@@ -166,14 +178,20 @@ def _validated_given(
             )
         return {"x": float(given.x), "y": float(given.y)}
 
-    if not isinstance(given, GivenText):
-        raise ApiError(
-            422, "validation_error", "Diese Frage erwartet ein Lösungswort."
-        )
-    text = " ".join(given.text.split()).casefold()
-    if not text:
-        raise ApiError(422, "validation_error", "Die Antwort ist leer.")
-    return {"text": text}
+    if question.type in {"anagram", "short_answer"}:
+        if not isinstance(given, GivenText):
+            message = (
+                "Diese Frage erwartet eine kurze Antwort."
+                if question.type == "short_answer"
+                else "Diese Frage erwartet ein Lösungswort."
+            )
+            raise ApiError(422, "validation_error", message)
+        text = " ".join(given.text.split()).casefold()
+        if not text:
+            raise ApiError(422, "validation_error", "Die Antwort ist leer.")
+        return {"text": text}
+
+    raise ApiError(422, "validation_error", "Diese Frage erwartet eine Antwort.")
 
 
 def _match_feedback(

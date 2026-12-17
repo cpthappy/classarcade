@@ -254,9 +254,11 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
   `multi_select` (`correct_indices`, mindestens zwei), `ordering` (Elemente sortieren,
   `options` in richtiger Reihenfolge, öffentlich gemischt), `anagram` (Lösungswort,
   öffentlich `scrambled`), `true_false` (`correct_value`), `cloze` (`text` mit
-  `{{1}}`…-Platzhaltern, `blanks` mit Optionen/Lösung je Lücke) oder `hotspot`
-  (`diagram_svg` plus `hotspot`-Zielbereich `x`/`y`/`radius`). Die Typen
-  werden reihum auf die Fragen verteilt (`question_types` am Spiel).
+  `{{1}}`…-Platzhaltern, `blanks` mit Optionen/Lösung je Lücke), `short_answer`
+  (`accepted_answers`, Vergleich ohne Groß und Kleinschreibung), `numeric`
+  (`correct_value` und `tolerance`) oder `hotspot` (`diagram_svg` plus
+  `hotspot`-Zielbereich `x`/`y`/`radius`). Die Typen werden reihum auf die Fragen
+  verteilt (`question_types` am Spiel).
 
 ---
 

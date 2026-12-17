@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 
+import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import type { RendererProps } from "@/lib/renderers";
 
@@ -44,7 +45,7 @@ export function TrueFalseQuestion({
   return (
     <section className={styles.quiz} aria-labelledby={headingId}>
       <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
-        {question.prompt}
+        <RichText text={question.prompt} format={question.format} inline />
       </h2>
 
       <div className={styles.choices} role="group" aria-label="Aussage bewerten">
@@ -90,6 +91,7 @@ export function TrueFalseQuestion({
         pending={pending}
         error={error}
         hint="Entscheide, ob die Aussage stimmt."
+        format={question.format}
         onContinue={onContinue}
       />
     </section>

@@ -103,6 +103,8 @@
             "anagram",
             "true_false",
             "cloze",
+            "short_answer",
+            "numeric",
             "hotspot"
           ],
           "title": "Type",

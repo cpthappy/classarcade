@@ -1,6 +1,6 @@
 # Class Arcade — HTTP-API-Vertrag v1
 
-**Stand:** 15.12.2026 · **Status:** Entwurf zur Abnahme durch Stream A, B und C
+**Stand:** 16.12.2026 · **Status:** Entwurf zur Abnahme durch Stream A, B und C
 **Grundlage:** `architektur.md` §2–§3 · Spiel-JSON: `backend/schemas/game.py`,
 `docs/schema/game.v1.json`, `docs/schema/game.v1.public.json`,
 `docs/schema/game.v1.match_pairs.json`, `docs/schema/game.v1.match_pairs.public.json` ·
@@ -203,7 +203,7 @@ kommt über `/events` oder den Snapshot.
 | `stimulus` | nein | Gemeinsame Passage (`true`): erzeugt eine Passage (oder nutzt das Quellmaterial, wenn `source` gesetzt ist) und verweist alle Fragen mit `passage_id` darauf. Bei `type=match_pairs` wird `stimulus=true` mit 422 abgelehnt |
 | `feedback` | nein | `immediate` (Default: Rückmeldung nach jeder Antwort) oder `end` (Rückmeldung erst nach Abgabe, z. B. Probeklausur); der Prompt nutzt bei `end` den Probeklausur-Block und lässt die Zeitlimit-Vorgabe weg (nur `quiz_race`), das Verhalten der Endpunkte bleibt in diesem Schritt noch `immediate` |
 | `time_limit_seconds` | nein | 5–120, Default 20. Spielweite Vorgabe für das Zeitlimit aller Fragen; bei `quiz_race` nennt der Prompt sie (außer bei `feedback="end"`), das Modell darf pro Frage abweichen. Im Kurzmodus gilt weiterhin 10–15. |
-| `question_types` | nein | `single_choice`, `multi_select`, `ordering`, `anagram`, `true_false`, `cloze`, `hotspot` (bis zu sieben); wird reihum auf die Fragen verteilt. Default: `["single_choice"]`. Bei `type=match_pairs` wird der Wert ignoriert |
+| `question_types` | nein | X (bis zu sieben); wird reihum auf die Fragen verteilt. Default: `["single_choice"]`. Bei `type=match_pairs` wird der Wert ignoriert |
 | `source` | nein | `type`: `url` oder `youtube`; `url` http(s). Das Material wird bei der Erstellung extrahiert und im Spiel gespeichert. |
 
 **Titel.** Der Request hat kein `title` Feld. Das Backend setzt `title` beim Anlegen
@@ -322,14 +322,19 @@ SSE-Event kommt — ein Format, zwei Transportwege.
   Pflicht-`alt_text`. `format` ist `markdown` (Default) oder `plain`.
 - **Fragetyp:** `type` ist `single_choice` (genau eine richtige Antwort),
   `multi_select` (mindestens zwei), `ordering` (Elemente sortieren), `anagram`
-  (Lösungswort), `true_false` (Aussage richtig/falsch, zwei implizite Buttons) oder
-  `cloze` (Lückentext) oder `hotspot` (Tippen auf eine Stelle im Diagramm). Bei
+  (Lösungswort), `true_false` (Aussage richtig/falsch, zwei implizite Buttons),
+  `cloze` (Lückentext), `short_answer` (freie Kurzantwort, z. B. Vokabel),
+  `numeric` (Zahl mit Toleranz, z. B. Rechenergebnis) oder `hotspot` (Tippen auf
+  eine Stelle im Diagramm). Bei
   `ordering` stehen die `options` in der **richtigen Reihenfolge**; die Spieler-Sicht
   mischt sie deterministisch (Seed `game_id` + `ordinal`), die Lösung kommt erst über
   `POST /answers`. Bei `anagram` ist `options` leer (`[]`); die Spieler-Sicht liefert
   `scrambled` (gemischte Buchstaben), die Lösung erst nach der Antwort. Bei `cloze`
   liefert die Spieler-Sicht `text` (Platzhalter `{{1}}`, `{{2}}` …) und `blanks` (nur
-  `options` je Lücke, keine `correct_index`). Bei `hotspot` enthält die Spieler-Sicht
+  `options` je Lücke, keine `correct_index`). Bei `short_answer` und `numeric` ist
+  `options` leer (`[]`); die Spieler-Sicht enthält weder `accepted_answers` noch
+  `correct_value` oder `tolerance` — diese Lösung kommt erst nach der Antwort. Bei
+  `hotspot` enthält die Spieler-Sicht
   `diagram_svg`/`alt_text`; der Zielbereich `hotspot` (`x`, `y`, `radius` normiert
   0..1) bleibt bis zur Antwort verborgen.
 - **Bild:** Hochgeladene Bilder erscheinen als `image_url` (`/api/media/questions/{id}/{ordinal}`)
@@ -534,13 +539,16 @@ schickt nie eine Bewertung.
 | `player_id` | UUIDv4, **vom Client erzeugt** und in `localStorage` gehalten. Trennt zwei „Anna" in derselben Klasse. Kein Account, kein Login. |
 | `player_name` | 1–40 Zeichen, Anzeigename. Änderbar; Ergebnisse gruppieren über `player_id`, nicht über den Namen. |
 | `item_ref` | `q<ordinal>` bei `quiz_race`, `p<ordinal>` beim Zuordnungsspiel `match_pairs` (Paar-ID). Typagnostisch wie die Antwort-Tabelle. |
-| `given` | typabhängig: `single_choice` `{"index": <int>}`, `multi_select` `{"indices": [<int>, …]}` (≥ 2, eindeutig), `ordering` `{"order": [<int>, …]}` (Permutation der öffentlichen Optionen), `anagram` `{"text": "<wort>"}` (Groß-/Kleinschreibung egal), `true_false` `{"value": true|false}`, `cloze` `{"blanks": [<int>, …]}` (eine Auswahl pro Lücke), `match_pairs` `{"right_id": "r<nummer>"}` (öffentliche ID der rechten Seite), `hotspot` `{"x": <0..1>, "y": <0..1>}` |
+| `given` | typabhängig: `single_choice` `{"index": <int>}`, `multi_select` `{"indices": [<int>, …]}` (≥ 2, eindeutig), `ordering` `{"order": [<int>, …]}` (Permutation der öffentlichen Optionen), `anagram` `{"text": "<wort>"}` (Groß-/Kleinschreibung egal), `true_false` `{"value": true|false}`, `cloze` `{"blanks": [<int>, …]}` (eine Auswahl pro Lücke), `short_answer` `{"text": "<antwort>"}` (Groß-/Kleinschreibung egal), `numeric` `{"value": <zahl>}` (Zahl, keine Zeichenkette), `match_pairs` `{"right_id": "r<nummer>"}` (öffentliche ID der rechten Seite), `hotspot` `{"x": <0..1>, "y": <0..1>}` |
 
 **Bewertung:** `single_choice` exakt ein Index; `multi_select` nur, wenn die Menge
 genau der Lösung entspricht (keine Teilpunkte in v1). `ordering` nur bei exakt
 richtiger Reihenfolge; `anagram` bei korrektem Wort (normalisiert); `true_false`
 bei richtiger Aussage; `cloze` nur, wenn **alle** Lücken richtig sind (1 Punkt,
-keine Teilpunkte in v1); `match_pairs` ein Punkt pro korrekt zugeordnetem Paar.
+keine Teilpunkte in v1); `short_answer` bei einer der `accepted_answers`
+(normalisiert: Leerraum zusammengefasst, Groß-/Kleinschreibung egal); `numeric` wenn
+`|given − correct_value| <= tolerance` (Grenze inklusive, dezimal exakt verglichen).
+`match_pairs` ein Punkt pro korrekt zugeordnetem Paar.
 Beim Zuordnungsspiel darf eine falsche Zuordnung mit einer anderen `right_id`
 wiederholt werden; die Antwort wird überschrieben, `attempts` zählt mit, eine
 bereits richtige Zuordnung bleibt gesperrt (409). `hotspot` ist richtig, wenn der
@@ -557,6 +565,8 @@ Reihenfolge der Indizes bei `multi_select` ist egal.
   "correct_order": null,
   "solution": null,
   "correct_value": null,
+  "accepted_answers": null,
+  "tolerance": null,
   "correct_blanks": null,
   "blank_results": null,
   "correct_right_id": null,
@@ -571,8 +581,10 @@ Bei `multi_select` ist `correct_index` `null` und `correct_indices` enthält die
 Lösungsmenge. Bei `ordering` steht in `correct_order` die richtige Reihenfolge als
 Indizes in die **öffentliche** (gemischte) Optionsliste; bei `anagram` steht das
 Lösungswort in `solution`; bei `true_false` die richtige Aussage in `correct_value`;
-bei `cloze` die Lösung je Lücke in `correct_blanks` und pro Lücke, ob die gewählte
-Option stimmte, in `blank_results`; bei `hotspot` der Zielbereich in
+bei `short_answer` die akzeptierten Schreibweisen in `accepted_answers`; bei
+`numeric` die richtige Zahl in `correct_value` und die erlaubte Abweichung in
+`tolerance`; bei `cloze` die Lösung je Lücke in `correct_blanks` und pro Lücke, ob
+die gewählte Option stimmte, in `blank_results`; bei `hotspot` der Zielbereich in
 `correct_hotspot` (`x`, `y`, `radius`). Die jeweils anderen Felder sind `null`.
 
 - `correct_index` und `explanation` kommen **erst hier** — nach der Abgabe.
@@ -644,6 +656,7 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
       "correct_index": 2,
       "skill": "understand",
       "explanation": "Das Blatt enthält Chloroplasten und liegt flach im Licht.",
+      "format": "markdown",
       "answered": 3,
       "correct": 2,
       "correct_rate": 0.667,
@@ -679,11 +692,16 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
   Je Antwort: `given_index` (bei `single_choice`) **oder** `given_indices` (bei
   `multi_select`); das jeweils andere ist `null`.
 - `questions[].type` ist `single_choice`, `multi_select`, `ordering`, `anagram`,
-  `true_false`, `cloze` oder `hotspot`. Die Lösung steht in `correct_index`, `correct_indices`,
-  `correct_order` (bei `ordering`: `options` in richtiger Reihenfolge,
-  `correct_order = [0..n-1]`), `solution` (bei `anagram`, `options = []`),
-  `correct_value` (bei `true_false`) oder `text`/`blanks`/`correct_blanks` (bei
-  `cloze`) oder `hotspot` (`x`, `y`, `radius`); die jeweils anderen sind `null`.
+  `true_false`, `cloze`, `short_answer`, `numeric` oder `hotspot`. Die Lösung steht
+  in `correct_index`, `correct_indices`, `correct_order` (bei `ordering`: `options`
+  in richtiger Reihenfolge, `correct_order = [0..n-1]`), `solution` (bei `anagram`,
+  `options = []`), `correct_value` (bei `true_false` bool, bei `numeric` Zahl),
+  `accepted_answers` (bei `short_answer`), `tolerance` (bei `numeric`),
+  `text`/`blanks`/`correct_blanks` (bei `cloze`) oder `hotspot` (`x`, `y`, `radius`);
+  die jeweils anderen sind `null`.
+- `questions[].format` ist `markdown` (Default) oder `plain` und gilt für `prompt`,
+  `options` und `explanation`; Spieleransicht und Auswertung rendern die Texte
+  entsprechend (Abschnitt 4.2, reiche Inhalte).
 - `questions[].skill` ist die Kompetenzstufe der Frage (`recall`, `understand`,
   `apply`, `analyze`). `skills` fasst das Spiel nach Stufe zusammen: `questions`,
   `answered`, `correct`, `correct_rate` (oder `null` ohne Antworten), feste
@@ -699,7 +717,8 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
 - Für `match_pairs` gibt es kein `question`-SSE-Event; die Paare stehen nach dem
   Wechsel auf `ready` über den Snapshot (`GET /play` bzw. `status`/`done`-Neuladen).
 - Bei `players[].answers[]` steht je Typ `given_index`, `given_indices`,
-  `given_order` (Original-Indizes der Optionen), `given_text`, `given_value`,
+  `given_order` (Original-Indizes der Optionen), `given_text` (bei `anagram` und
+  `short_answer`), `given_value` (bei `true_false`), `given_number` (bei `numeric`),
   `given_blanks` oder `given_x`/`given_y` (bei `hotspot`).
 - `options` und `given_counts` stehen nur hier: die Verteilung „wie oft welche Antwort
   gewählt wurde" braucht die Optionen, und die gibt es sonst nirgends in der Auswertung.
@@ -709,6 +728,7 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
   `true_false` ist `given_counts = [falsch, richtig]`; bei `cloze` stehen die
   Verteilungen je Lücke in `blank_counts`. `blanks` ist bei `cloze` die
   Optionsliste je Lücke (verschachtelt); `options` und `given_counts` sind leer.
+  Bei `short_answer` und `numeric` sind `options` und `given_counts` ebenfalls leer.
   Bei `hotspot` sind `options` und `given_counts` ebenfalls leer; die Lösung steht
   in `hotspot` (`x`, `y`, `radius`).
 - `correct_rate` ist `correct / answered` oder `null` bei `answered = 0` — damit

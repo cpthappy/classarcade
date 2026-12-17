@@ -71,24 +71,6 @@
   border-left: 3px solid var(--coral);
 }
 
-.secretHead {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-}
-
-.secretBadge {
-  display: inline-block;
-  padding: 3px 10px;
-  border-radius: var(--pill);
-  background: var(--coral-soft);
-  color: var(--coral);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .secretTitle {
   font-size: 1.05rem;
 }

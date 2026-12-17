@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
 
+import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import type { RendererProps } from "@/lib/renderers";
@@ -87,7 +88,7 @@ export function ClozeQuestion({
     return (
       <section className={styles.quiz} aria-labelledby={headingId}>
         <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
-          {question.prompt}
+          <RichText text={question.prompt} format={question.format} inline />
         </h2>
         <p className={styles.fallback}>
           Diese Lückentext-Frage konnte nicht dargestellt werden.
@@ -130,7 +131,7 @@ export function ClozeQuestion({
   return (
     <section className={styles.quiz} aria-labelledby={headingId}>
       <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
-        {question.prompt}
+        <RichText text={question.prompt} format={question.format} inline />
       </h2>
 
       <p className={styles.text}>{segments.map(renderSegment)}</p>
@@ -171,7 +172,7 @@ export function ClozeQuestion({
                       disabled={pending || feedback !== null}
                       onClick={() => choose(blankIndex, optionIndex)}
                     >
-                      {option}
+                      <RichText text={option} format={question.format} inline />
                       {state === "correct" ? (
                         <span className={`${shared.mark} ${shared.markGood}`}>
                           Richtig
@@ -207,6 +208,7 @@ export function ClozeQuestion({
         pending={pending}
         error={error}
         hint="Fülle alle Lücken aus und tippe dann auf Absenden."
+        format={question.format}
         onContinue={onContinue}
       />
     </section>

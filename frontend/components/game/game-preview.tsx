@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -423,7 +424,9 @@ export function GamePreview({ gameId }: GamePreviewProps) {
                   </div>
                 </div>
 
-                <p className={styles.prompt}>{question.prompt}</p>
+                <p className={styles.prompt}>
+                  <RichText text={question.prompt} format={question.format} inline />
+                </p>
 
                 {question.diagram_svg ? (
                   <div
@@ -445,7 +448,12 @@ export function GamePreview({ gameId }: GamePreviewProps) {
                         }
                       >
                         <span className={styles.letter}>{LETTERS[index] ?? index + 1}</span>
-                        <span className={styles.optionText}>{option}</span>
+                        <RichText
+                          text={option}
+                          format={question.format}
+                          inline
+                          className={styles.optionText}
+                        />
                         {correct ? <span className={styles.correctBadge}>Richtig</span> : null}
                       </li>
                     );
@@ -454,7 +462,7 @@ export function GamePreview({ gameId }: GamePreviewProps) {
 
                 <div className={styles.explanation}>
                   <span className={styles.explanationLabel}>Erklärung</span>
-                  <p>{question.explanation}</p>
+                  <RichText text={question.explanation} format={question.format} />
                 </div>
               </Card>
             </li>

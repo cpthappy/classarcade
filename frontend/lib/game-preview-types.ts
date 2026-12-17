@@ -1,7 +1,7 @@
 // Vollansicht für die Lehrkraft aus docs/api.md §4.4. Enthält im Unterschied
 // zur Spieler-Sicht auch die Lösungen und Erklärungen.
 
-import type { GameStatus } from "./play-types";
+import type { ContentFormat, GameStatus } from "./play-types";
 
 export type PreviewQuestion = {
   ordinal: number;
@@ -12,7 +12,7 @@ export type PreviewQuestion = {
   correct_indices?: number[] | null;
   explanation: string;
   time_limit_seconds?: number;
-  format?: string;
+  format?: ContentFormat;
   diagram_svg?: string | null;
   alt_text?: string | null;
 };
