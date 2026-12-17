@@ -181,6 +181,7 @@ kommt über `/events` oder den Snapshot.
   "difficulty": "medium",
   "compact": false,
   "stimulus": false,
+  "feedback": "immediate",
   "time_limit_seconds": 20,
   "question_types": ["single_choice", "multi_select"],
   "source": { "type": "url", "url": "https://example.org/photosynthese" }
@@ -198,6 +199,7 @@ kommt über `/events` oder den Snapshot.
 | `difficulty` | nein | `easy`, `medium` (Default) oder `hard`; steuert den Prompt (Grundlagen vs. Transfer) |
 | `compact` | nein | Kurzmodus (`true`): Prompt ≤ 90 Zeichen, Option ≤ 30 Zeichen, Erklärung ≤ 160 Zeichen, `time_limit_seconds` 10–15; Verstöße lösen den Retry aus |
 | `stimulus` | nein | Gemeinsame Passage (`true`): erzeugt eine Passage (oder nutzt das Quellmaterial, wenn `source` gesetzt ist) und verweist alle Fragen mit `passage_id` darauf |
+| `feedback` | nein | `immediate` (Default: Rückmeldung nach jeder Antwort) oder `end` (Rückmeldung erst nach Abgabe, z. B. Probeklausur); der Prompt nutzt bei `end` den Probeklausur-Block und lässt die Zeitlimit-Vorgabe weg (nur `quiz_race`), das Verhalten der Endpunkte bleibt in diesem Schritt noch `immediate` |
 | `time_limit_seconds` | nein | 5–120, Default 20. Spielweite Vorgabe für das Zeitlimit aller Fragen; bei `quiz_race` nennt der Prompt sie (außer bei `feedback="end"`), das Modell darf pro Frage abweichen. Im Kurzmodus gilt weiterhin 10–15. |
 | `question_types` | nein | `single_choice`, `multi_select`, `ordering`, `anagram`, `true_false`, `cloze`, `hotspot` (bis zu sieben); wird reihum auf die Fragen verteilt. Default: `["single_choice"]` |
 | `source` | nein | `type`: `url` oder `youtube`; `url` http(s). Das Material wird bei der Erstellung extrahiert und im Spiel gespeichert. |
@@ -219,6 +221,7 @@ Zeichen. Ein eigener Titel der Lehrkraft wäre eine Vertragsänderung an dieser 
   "difficulty": "medium",
   "compact": false,
   "stimulus": false,
+  "feedback": "immediate",
   "time_limit_seconds": 20,
   "created_at": "2026-12-15T11:50:00Z",
   "expires_at": "2026-12-22T11:50:00Z"
@@ -267,6 +270,7 @@ SSE-Event kommt — ein Format, zwei Transportwege.
 {
   "status": "generating",
   "expected_question_count": 5,
+  "feedback": "immediate",
   "time_limit_seconds": 20,
   "created_at": "2026-12-15T11:50:00Z",
   "expires_at": "2026-12-22T11:50:00Z",
@@ -278,6 +282,7 @@ SSE-Event kommt — ein Format, zwei Transportwege.
     "content_language": "de",
     "ui_language": "de",
     "grade_level": "Klasse 7",
+    "feedback": "immediate",
     "passages": [
       {
         "id": "p1",
@@ -406,6 +411,7 @@ Vollansicht für die Lehrkraft: Vorschau, Regenerate-Buttons, Lösungen.
   "status": "partial",
   "expected_question_count": 5,
   "stimulus": false,
+  "feedback": "immediate",
   "time_limit_seconds": 20,
   "missing_ordinals": [4],
   "created_at": "2026-12-15T11:50:00Z",
@@ -418,6 +424,7 @@ Vollansicht für die Lehrkraft: Vorschau, Regenerate-Buttons, Lösungen.
     "content_language": "de",
     "ui_language": "de",
     "grade_level": "Klasse 7",
+    "feedback": "immediate",
     "passages": [],
     "questions": [
       {
@@ -606,6 +613,7 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
     "difficulty": "medium",
     "compact": false,
     "stimulus": false,
+    "feedback": "immediate",
     "time_limit_seconds": 20,
     "status": "ready",
     "closed_at": null,
@@ -774,7 +782,7 @@ Beendet ein Spiel für die Klasse (z. B. nach der Stunde).
 | Ort | Änderung |
 |---|---|
 | `answers` | zusätzliche Spalte `player_id uuid not null`, Unique-Index `(game_id, player_id, item_ref)` |
-| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47), `difficulty` (#52), `closed_at` (#54), `compact` (Kurzmodus), `time_limit_seconds` (#55), `stimulus`/`passages` (#63), `pairs`/`extra_right` (#82); Migrationen `0002`–`0010` |
+| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47), `difficulty` (#52), `closed_at` (#54), `compact` (Kurzmodus), `time_limit_seconds` (#55), `stimulus`/`passages` (#63), `pairs`/`extra_right` (#82), `feedback` (#41); Migrationen `0002`–`0012` |
 | `answers` | zusätzlich `attempts int not null default 1` (#82) |
 | `question_images` | neu: `game_id`, `ordinal`, `content_type`, `data bytea`, `alt_text`, `updated_at` (#56), Cascade mit dem Spiel |
 | `games_questions` | unverändert |

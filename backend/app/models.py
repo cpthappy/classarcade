@@ -45,6 +45,7 @@ class Game(Base):
     difficulty: Mapped[str | None] = mapped_column(String(10), nullable=True)
     compact: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     stimulus: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    feedback: Mapped[str | None] = mapped_column(String(10), nullable=True)
     passages: Mapped[list | None] = mapped_column(JSONType, nullable=True)
     pairs: Mapped[list | None] = mapped_column(JSONType, nullable=True)
     extra_right: Mapped[list | None] = mapped_column(JSONType, nullable=True)
