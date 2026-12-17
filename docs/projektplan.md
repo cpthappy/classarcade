@@ -106,7 +106,7 @@ erfüllt; die neuen Fragetypen sind im Backend fertig, brauchen aber noch ihren 
 - [x] `/results/{token}`: pro Frage und pro Name (Backend und Seite stehen)
 - [ ] Auswertungslink geblurrt mit Anzeigen, Kopieren und neuem Tab (PR #75, offen)
 - [ ] Markdown und LaTeX in der Auswertung rendern (PR #76, offen)
-- [ ] Fallback-Spiel vorab generiert und getestet (#81)
+- [ ] Fallback-Spiel vorab generiert und getestet (#81), teilweise abgedeckt: die festen Vorlagen unter `/vorlagen` sind ohne Modellaufruf sofort spielbar und dienen als Fallback
 - [ ] Demo-Video (90 s, Story aus `brainstorm.md` §9) (#81)
 - [ ] Deploy-Check am Vortag, zweites Gerät als Schüler-Handy (#81)
 

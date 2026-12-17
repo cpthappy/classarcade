@@ -94,6 +94,7 @@ def test_vollansicht_braucht_token(test_app) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["game"]["questions"][0]["correct_index"] == 2
+    assert body["game"]["topic"] == "Photosynthese"
     assert body["missing_ordinals"] == []
 
 
