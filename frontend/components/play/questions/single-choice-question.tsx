@@ -1,0 +1,122 @@
+"use client";
+
+import { useEffect, useId, useState } from "react";
+
+import { RichText } from "@/components/content/rich-text";
+import { Answer, type AnswerState } from "@/components/ui/answer";
+import type { RendererProps } from "@/lib/renderers";
+
+import { QuestionFeedback } from "./question-feedback";
+import shared from "./question-feedback.module.css";
+import styles from "./single-choice-question.module.css";
+
+export function SingleChoiceQuestion({
+  question,
+  given,
+  feedback,
+  pending,
+  error,
+  onSubmit,
+  onContinue,
+}: RendererProps) {
+  const headingId = useId();
+  const [selected, setSelected] = useState<number | null>(null);
+
+  useEffect(() => {
+    setSelected(null);
+  }, [question.ordinal]);
+
+  const chosen =
+    feedback && given && "index" in given ? given.index : selected;
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (pending || feedback || event.repeat) {
+        return;
+      }
+      if (event.altKey || event.ctrlKey || event.metaKey) {
+        return;
+      }
+
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+        return;
+      }
+
+      const key = event.key.toUpperCase();
+      let index = "ABCD".indexOf(key);
+      if (index < 0 && /^[1-9]$/.test(key)) {
+        index = Number(key) - 1;
+      }
+
+      if (index >= 0 && index < question.options.length) {
+        event.preventDefault();
+        setSelected(index);
+        onSubmit({ index });
+      }
+    }
+
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [feedback, onSubmit, pending, question.options.length]);
+
+  function choose(index: number) {
+    if (pending || feedback) {
+      return;
+    }
+    setSelected(index);
+    onSubmit({ index });
+  }
+
+  return (
+    <section className={styles.quiz} aria-labelledby={headingId}>
+      <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
+        <RichText text={question.prompt} format={question.format} inline />
+      </h2>
+
+      <div className={styles.options} role="group" aria-label="Antwortmöglichkeiten">
+        {question.options.map((option, index) => {
+          let state: AnswerState = "idle";
+
+          if (feedback) {
+            if (index === feedback.correct_index) {
+              state = "correct";
+            } else if (chosen === index) {
+              state = "wrong";
+            }
+          } else if (chosen === index) {
+            state = "selected";
+          }
+
+          return (
+            <Answer
+              key={`${question.ordinal}-${index}`}
+              index={index}
+              state={state}
+              disabled={pending || feedback !== null}
+              aria-pressed={chosen === index}
+              onClick={() => choose(index)}
+            >
+              <RichText text={option} format={question.format} inline />
+              {state === "correct" ? (
+                <span className={`${shared.mark} ${shared.markGood}`}>Richtig</span>
+              ) : null}
+              {state === "wrong" ? (
+                <span className={`${shared.mark} ${shared.markBad}`}>Falsch</span>
+              ) : null}
+            </Answer>
+          );
+        })}
+      </div>
+
+      <QuestionFeedback
+        feedback={feedback}
+        pending={pending}
+        error={error}
+        format={question.format}
+        hint="Tippe auf die Antwort, die passt."
+        onContinue={onContinue}
+      />
+    </section>
+  );
+}
