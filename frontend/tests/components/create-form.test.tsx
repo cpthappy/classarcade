@@ -1,0 +1,112 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { CreateForm } from "@/components/create/create-form";
+import { getMode } from "@/lib/modes";
+
+const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: routerPush }),
+}));
+
+function okResponse(body: unknown): Response {
+  return {
+    ok: true,
+    status: 201,
+    json: async () => body,
+  } as unknown as Response;
+}
+
+describe("CreateForm Optionen", () => {
+  beforeEach(() => {
+    routerPush.mockReset();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("zeigt Schwierigkeit, Fragetypen und Kurzmodus", () => {
+    render(<CreateForm mode={getMode("quiz")} />);
+
+    expect(screen.getByText("4 · Schwierigkeit")).toBeInTheDocument();
+    expect(screen.getByText("5 · Fragetypen")).toBeInTheDocument();
+    expect(screen.getByText("6 · Kurzmodus")).toBeInTheDocument();
+
+    for (const label of [
+      "Leicht",
+      "Mittel",
+      "Schwer",
+      "Eine Antwort",
+      "Mehrfachauswahl",
+      "Sortieren",
+      "Anagramm",
+      "Richtig oder falsch",
+      "Lückentext",
+    ]) {
+      expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
+    }
+
+    expect(screen.getByRole("button", { name: "Mittel" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Eine Antwort" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Aus" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("verlangt mindestens einen Fragetyp", async () => {
+    const user = userEvent.setup();
+    render(<CreateForm mode={getMode("quiz")} />);
+
+    await user.type(screen.getByLabelText("1 · Thema"), "Photosynthese");
+    await user.click(screen.getByRole("button", { name: "Eine Antwort" }));
+    await user.click(screen.getByRole("button", { name: "Spiel erzeugen" }));
+
+    expect(
+      await screen.findByRole("alert"),
+    ).toHaveTextContent("Bitte mindestens einen Fragetyp wählen.");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("sendet Schwierigkeit, Fragetypen und Kurzmodus an die API", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetch).mockResolvedValue(
+      okResponse({ game_id: "g1", result_token: "t1" }),
+    );
+
+    render(<CreateForm mode={getMode("quiz")} />);
+
+    await user.type(screen.getByLabelText("1 · Thema"), "Photosynthese");
+    await user.click(screen.getByRole("button", { name: "Schwer" }));
+    await user.click(screen.getByRole("button", { name: "Lückentext" }));
+    await user.click(screen.getByRole("button", { name: "Mehrfachauswahl" }));
+    await user.click(screen.getByRole("button", { name: "An" }));
+    await user.click(screen.getByRole("button", { name: "Spiel erzeugen" }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    const [url, init] = vi.mocked(fetch).mock.calls[0];
+    expect(url).toBe("/api/games");
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      topic: "Photosynthese",
+      grade_level: "Klasse 7",
+      question_count: 5,
+      content_language: "de",
+      ui_language: "de",
+      difficulty: "hard",
+      compact: true,
+      question_types: ["single_choice", "multi_select", "cloze"],
+    });
+    await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/game/g1"));
+  });
+});
