@@ -297,6 +297,11 @@
           "title": "Expected Question Count",
           "type": "integer"
         },
+        "time_limit_seconds": {
+          "default": 20,
+          "title": "Time Limit Seconds",
+          "type": "integer"
+        },
         "missing_ordinals": {
           "items": {
             "type": "integer"
@@ -394,6 +399,14 @@
           "title": "Compact",
           "type": "boolean"
         },
+        "time_limit_seconds": {
+          "default": 20,
+          "description": "Zeitlimit pro Frage in Sekunden; Vorgabe für den Prompt",
+          "maximum": 120,
+          "minimum": 5,
+          "title": "Time Limit Seconds",
+          "type": "integer"
+        },
         "source": {
           "anyOf": [
             {
@@ -468,6 +481,11 @@
           "default": false,
           "title": "Compact",
           "type": "boolean"
+        },
+        "time_limit_seconds": {
+          "default": 20,
+          "title": "Time Limit Seconds",
+          "type": "integer"
         },
         "created_at": {
           "format": "date-time",
@@ -659,6 +677,11 @@
         },
         "expected_question_count": {
           "title": "Expected Question Count",
+          "type": "integer"
+        },
+        "time_limit_seconds": {
+          "default": 20,
+          "title": "Time Limit Seconds",
           "type": "integer"
         },
         "created_at": {
@@ -1287,6 +1310,11 @@
           "default": false,
           "title": "Compact",
           "type": "boolean"
+        },
+        "time_limit_seconds": {
+          "default": 20,
+          "title": "Time Limit Seconds",
+          "type": "integer"
         },
         "status": {
           "title": "Status",
