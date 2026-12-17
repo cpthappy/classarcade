@@ -25,7 +25,7 @@ const SCHEME = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
 // Mischformen mit Steuerzeichen werden zu einem leeren Ziel. Protokoll relative
 // Ziele und Backslash Umwege werden abgelehnt, relative Pfade bleiben erlaubt.
 // Kein rohes HTML aus dem Modell.
-function safeUrl(url: string): string {
+export function safeUrl(url: string): string {
   const cleaned = url.replace(CONTROL_OR_SPACE, "");
   if (!cleaned) {
     return "";
