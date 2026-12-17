@@ -179,13 +179,7 @@ export function OrderingQuestion({
           <ol className={styles.solutionList}>
             {correctOrder.map((optionIndex) => (
               <li key={optionIndex}>
-                {options[optionIndex] !== undefined ? (
-                  <RichText
-                    text={options[optionIndex]}
-                    format={question.format}
-                    inline
-                  />
-                ) : null}
+                <RichText text={options[optionIndex] ?? ""} format={question.format} inline />
               </li>
             ))}
           </ol>
@@ -196,8 +190,8 @@ export function OrderingQuestion({
         feedback={feedback}
         pending={pending}
         error={error}
-        format={question.format}
         hint="Sortiere die Elemente von oben nach unten."
+        format={question.format}
         onContinue={onContinue}
       />
     </section>

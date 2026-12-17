@@ -207,8 +207,8 @@ export function ClozeQuestion({
         feedback={feedback}
         pending={pending}
         error={error}
-        format={question.format}
         hint="Fülle alle Lücken aus und tippe dann auf Absenden."
+        format={question.format}
         onContinue={onContinue}
       />
     </section>

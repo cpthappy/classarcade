@@ -118,8 +118,8 @@ export function MultiSelectQuestion({
         feedback={feedback}
         pending={pending}
         error={error}
-        format={question.format}
         hint={hint}
+        format={question.format}
         onContinue={onContinue}
       />
     </section>

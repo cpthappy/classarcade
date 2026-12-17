@@ -90,8 +90,8 @@ export function TrueFalseQuestion({
         feedback={feedback}
         pending={pending}
         error={error}
-        format={question.format}
         hint="Entscheide, ob die Aussage stimmt."
+        format={question.format}
         onContinue={onContinue}
       />
     </section>

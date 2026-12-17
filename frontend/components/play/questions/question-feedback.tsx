@@ -12,7 +12,7 @@ type QuestionFeedbackProps = {
   pending: boolean;
   error: string | null;
   hint: string;
-  format: ContentFormat;
+  format?: ContentFormat;
   onContinue: () => void;
 };
 

@@ -113,8 +113,8 @@ export function SingleChoiceQuestion({
         feedback={feedback}
         pending={pending}
         error={error}
-        format={question.format}
         hint="Tippe auf die Antwort, die passt."
+        format={question.format}
         onContinue={onContinue}
       />
     </section>

@@ -90,8 +90,8 @@ export function AnagramQuestion({
         feedback={feedback}
         pending={pending}
         error={error}
-        format={question.format}
         hint="Bringe die Buchstaben in die richtige Reihenfolge."
+        format={question.format}
         onContinue={onContinue}
       />
     </section>
