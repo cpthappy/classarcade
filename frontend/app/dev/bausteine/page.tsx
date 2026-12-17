@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Tile } from "@/components/ui/tile";
 
+import { QuestionDemos } from "./question-demos";
 import styles from "./page.module.css";
 
 // Arbeitsseite fuer die Entwicklung, in der Produktion nicht erreichbar.
@@ -86,6 +87,11 @@ export default function BausteinePage() {
       <section className={styles.section}>
         <h2 className={styles.heading}>Fortschritt</h2>
         <Progress value={3} max={5} label="Frage 3 von 5" />
+      </section>
+
+      <section className={styles.section}>
+        <h2 className={styles.heading}>Fragetypen</h2>
+        <QuestionDemos />
       </section>
 
       <section className={styles.section}>

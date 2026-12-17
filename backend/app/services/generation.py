@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from uuid import UUID
 
 import httpx
@@ -24,7 +24,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.config import Settings
 from app.models import Game, GameQuestion
 from app.services.events import EventBus
-from schemas.game import GeneratedQuestion, QuizQuestion
+from schemas.game import (
+    GeneratedMatchPairs,
+    GeneratedQuestion,
+    GeneratedStimulus,
+    Passage,
+    QuizQuestion,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +63,11 @@ class GameContext:
     difficulty: str = "medium"
     compact: bool = False
     time_limit_seconds: int = 20
+    stimulus: bool = False
+    passage_text: str | None = None
+    passage_id: str | None = None
+    game_type: str = "quiz_race"
+    feedback: str = "immediate"
 
 
 DIFFICULTY_HINTS = {
@@ -70,6 +81,12 @@ DIFFICULTY_HINTS = {
 
 
 def context_from_game(game: Game) -> GameContext:
+    passages = game.passages or []
+    first = passages[0] if passages else None
+    raw_text = first.get("text") if isinstance(first, dict) else None
+    raw_id = first.get("id") if isinstance(first, dict) else None
+    passage_text = raw_text if isinstance(raw_text, str) and raw_text else None
+    passage_id = raw_id if isinstance(raw_id, str) and raw_id else None
     return GameContext(
         topic=game.topic,
         grade_level=game.grade_level,
@@ -80,6 +97,11 @@ def context_from_game(game: Game) -> GameContext:
         difficulty=game.difficulty or "medium",
         compact=bool(game.compact),
         time_limit_seconds=game.time_limit_seconds or 20,
+        stimulus=bool(game.stimulus) or bool(passages),
+        passage_text=passage_text,
+        passage_id=passage_id,
+        game_type=game.type,
+        feedback=game.feedback or "immediate",
     )
 
 
@@ -89,6 +111,7 @@ def question_type_for(context: GameContext, ordinal: int) -> str:
 
 
 PROMPT_SOURCE_CHARS = 6000
+PASSAGE_MAX_CHARS = 1500
 COMPACT_MAX_PROMPT = 90
 COMPACT_MAX_OPTION = 30
 COMPACT_MAX_EXPLANATION = 160
@@ -128,6 +151,8 @@ def build_prompt(
     context: GameContext,
     ordinal: int,
     reference_prompt: str | None = None,
+    *,
+    stimulus_output: bool = False,
 ) -> str:
     lines = [
         f"Thema: {context.topic}",
@@ -149,7 +174,7 @@ def build_prompt(
     if has_options:
         lines.append("Die Optionen müssen eindeutig sein und sich klar unterscheiden.")
     if context.compact:
-        if question_type in {"ordering", "anagram"}:
+        if question_type in {"ordering", "anagram", "hotspot"}:
             lines.append(
                 f"Erklärung: ein Satz mit höchstens {COMPACT_MAX_EXPLANATION} Zeichen, "
                 "warum die Lösung stimmt."
@@ -161,9 +186,14 @@ def build_prompt(
             )
         compact_line = (
             f"Kurzmodus: prompt höchstens {COMPACT_MAX_PROMPT} Zeichen, jede Option "
-            f"höchstens {COMPACT_MAX_OPTION} Zeichen (max. drei Wörter), "
-            f"time_limit_seconds 10–15 (Standard {default_time_limit(context)}). "
-            "Wenn ein Diagramm hilft, nutze es statt langer Beschreibung."
+            f"höchstens {COMPACT_MAX_OPTION} Zeichen (max. drei Wörter)"
+        )
+        if context.feedback != "end":
+            compact_line += (
+                f", time_limit_seconds 10–15 (Standard {default_time_limit(context)})"
+            )
+        compact_line += (
+            ". Wenn ein Diagramm hilft, nutze es statt langer Beschreibung."
         )
         if question_type == "cloze":
             compact_line += (
@@ -171,7 +201,7 @@ def build_prompt(
                 f"Optionen je Lücke höchstens {COMPACT_MAX_OPTION} Zeichen."
             )
         lines.append(compact_line)
-    elif question_type in {"ordering", "anagram"}:
+    elif question_type in {"ordering", "anagram", "hotspot"}:
         lines.append(
             "Erklärung: 2–3 Sätze. Erkläre, warum die Lösung stimmt und welche Regel "
             "oder Merkhilfe dahintersteht. Keine Fangfragen."
@@ -181,7 +211,13 @@ def build_prompt(
             "Erklärung: 2–3 Sätze. Erkläre, warum die richtige Antwort stimmt und warum "
             "die naheliegendste falsche Antwort nicht stimmt. Keine Fangfragen."
         )
-    if not context.compact:
+    if context.feedback == "end":
+        lines.append(
+            "Kontext: Probeklausur. Die Schüler:innen sehen die Rückmeldung erst nach "
+            "der Abgabe. Formuliere die Fragen wie in einer Klassenarbeit: klar und "
+            "eindeutig, ohne Hinweise auf die Lösung im Fragetext."
+        )
+    elif not context.compact:
         lines.append(
             f"Zeitlimit: Setze time_limit_seconds auf {context.time_limit_seconds} "
             "Sekunden. Weiche nur ab, wenn die Frage es braucht (erlaubt 5–120)."
@@ -216,12 +252,37 @@ def build_prompt(
             "und correct_index; prompt ist die Aufgabenstellung (z. B. „Ergänze "
             "die Lücken.“). Kein options-Feld, kein correct_index/solution."
         )
+    elif question_type == "hotspot":
+        lines.append(
+            "Fragetyp: hotspot. Erzeuge ein einfaches, klares SVG-Diagramm "
+            "(diagram_svg, reines SVG ohne Skripte und externe Bilder) mit alt_text "
+            "und markiere mit hotspot den Zielbereich (x, y, radius normiert von 0 "
+            "bis 1 relativ zur Diagrammfläche; radius 0.02–0.2). prompt fordert "
+            "zum Tippen auf die richtige Stelle im Diagramm auf. Keine options, "
+            "kein correct_index/solution/correct_value."
+        )
     else:
         lines.append(
             "Fragetyp: single_choice. Vier Antwortmöglichkeiten, genau eine ist "
             "richtig, eine kurze Begründung. Setze correct_index."
         )
-    if context.source_text:
+    if context.passage_text:
+        lines.extend(
+            [
+                "Gemeinsame Passage für alle Fragen (Schüler:innen sehen sie vor der Frage):",
+                context.passage_text[:PASSAGE_MAX_CHARS],
+                "Beziehe die Frage auf diese Passage und wiederhole sie nicht im Prompt. "
+                f"Setze passage_id=\"{context.passage_id or 'p1'}\".",
+            ]
+        )
+        if question_type == "cloze":
+            lines.append(
+                "Bei cloze keine Lückensätze wörtlich aus der Passage kopieren; "
+                "die Lösung muss aus der Passage erschlossen werden."
+            )
+    # Stammt die Passage aus der Quelle, ist sie die Grundlage; das lange
+    # Material würde sonst Fragen außerhalb der Passage provozieren.
+    if context.source_text and not context.passage_text:
         lines.extend(
             [
                 "Grundlage ist ausschließlich dieses Material:",
@@ -235,11 +296,94 @@ def build_prompt(
             "Vermeide inhaltliche Dopplungen mit dieser bereits vorhandenen Frage: "
             f"{reference_prompt}"
         )
+    if stimulus_output:
+        lines.extend(
+            [
+                "Zusätzlich zur Frage 1 braucht das Spiel eine gemeinsame Passage "
+                "(80–1500 Zeichen, in sich geschlossen, passend zu Thema, Klassenstufe "
+                "und Sprache). Die Frage 1 muss sich auf diese Passage beziehen und "
+                "ohne Vorwissen aus ihr lösbar sein. Setze passage_id=\"p1\".",
+                "Antworte mit {\"passage\": {\"title\", \"text\", \"format\"}, "
+                "\"question\": {...}} nach dem Schema.",
+            ]
+        )
     lines.append("Antworte nur mit JSON nach dem Schema.")
     return "\n".join(lines)
 
 
-async def call_model(settings: Settings, messages: list[dict], ordinal: int) -> str:
+def build_match_pairs_prompt(context: GameContext) -> str:
+    lines = [
+        f"Thema: {context.topic}",
+        f"Klassenstufe: {context.grade_level}",
+        f"Sprache: {context.content_language}",
+        f"Erzeuge genau {context.question_count} Paare für ein Zuordnungsspiel.",
+        "Links steht ein kurzer Begriff, rechts die passende Erklärung oder Definition.",
+        "Die linken Begriffe und rechten Texte müssen eindeutig sein; keine zwei Paare "
+        "dürfen dieselbe Lösung haben.",
+        "Vergib die IDs p1 bis pN in Reihenfolge. optional: bis zu 2 plausible "
+        "Ablenker in extra_right, die zu keinem Paar gehören.",
+        "Format: Markdown; Formeln in $...$ oder $$...$$.",
+        f"Schwierigkeit: {DIFFICULTY_HINTS.get(context.difficulty, DIFFICULTY_HINTS['medium'])}",
+    ]
+    if context.source_text:
+        lines.extend(
+            [
+                "Grundlage ist ausschließlich dieses Material:",
+                context.source_text[:PROMPT_SOURCE_CHARS],
+                "Erfinde keine Fakten, die nicht im Material stehen.",
+            ]
+        )
+    lines.append("Antworte nur mit JSON nach dem Schema.")
+    return "\n".join(lines)
+
+
+async def generate_match_pairs(
+    settings: Settings, context: GameContext
+) -> tuple[GeneratedMatchPairs, int]:
+    prompt = build_match_pairs_prompt(context)
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": prompt},
+    ]
+    for attempt in (1, 2):
+        content = await call_model(
+            settings,
+            messages,
+            1,
+            schema_name="match_pairs",
+            schema=GeneratedMatchPairs.model_json_schema(),
+        )
+        try:
+            generated = GeneratedMatchPairs.model_validate(json.loads(content))
+            if len(generated.pairs) != context.question_count:
+                raise ValueError(
+                    f"{len(generated.pairs)} Paare statt {context.question_count} geliefert"
+                )
+            return generated, attempt
+        except (json.JSONDecodeError, ValidationError, ValueError) as exc:
+            if attempt == 2:
+                raise GenerationError(f"Paare blieben ungültig: {exc}", attempts=2) from exc
+            messages = [
+                *messages,
+                {"role": "assistant", "content": content},
+                {
+                    "role": "user",
+                    "content": (
+                        f"Die Ausgabe war ungültig: {exc}. Antworte erneut nur mit JSON."
+                    ),
+                },
+            ]
+    raise GenerationError("Paare konnten nicht erzeugt werden", attempts=2)
+
+
+async def call_model(
+    settings: Settings,
+    messages: list[dict],
+    ordinal: int,
+    *,
+    schema_name: str = "quiz_question",
+    schema: dict | None = None,
+) -> str:
     """Ein Modellaufruf. Wirft ``GenerationError`` bei Transport- oder Formatfehlern."""
     model = settings.model_first if ordinal == 1 else settings.model_questions
     timeout = (
@@ -255,8 +399,8 @@ async def call_model(settings: Settings, messages: list[dict], ordinal: int) -> 
         "response_format": {
             "type": "json_schema",
             "json_schema": {
-                "name": "quiz_question",
-                "schema": GeneratedQuestion.model_json_schema(),
+                "name": schema_name,
+                "schema": schema or GeneratedQuestion.model_json_schema(),
             },
         },
     }
@@ -311,6 +455,9 @@ async def generate_question(
             data = generated.model_dump()
             if "time_limit_seconds" not in generated.model_fields_set:
                 data["time_limit_seconds"] = default_time_limit(context)
+            data["passage_id"] = context.passage_id
+            data["image_url"] = None
+            data["image_alt"] = None
             question = QuizQuestion(ordinal=ordinal, **data)
             if context.compact:
                 validate_compact(question)
@@ -331,6 +478,59 @@ async def generate_question(
                 },
             ]
     raise GenerationError(f"Frage {ordinal} konnte nicht erzeugt werden", attempts=2)
+
+
+async def generate_stimulus_question(
+    settings: Settings, context: GameContext
+) -> tuple[Passage, QuizQuestion, int]:
+    """Erzeugt Passage und Frage 1 in einem Aufruf (Stimulus, #63)."""
+    prompt = build_prompt(context, 1, stimulus_output=True)
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": prompt},
+    ]
+    for attempt in (1, 2):
+        content = await call_model(
+            settings,
+            messages,
+            1,
+            schema_name="stimulus_question",
+            schema=GeneratedStimulus.model_json_schema(),
+        )
+        try:
+            generated = GeneratedStimulus.model_validate(json.loads(content))
+            expected = question_type_for(context, 1)
+            if generated.question.type != expected:
+                raise ValueError(
+                    f"Fragetyp {generated.question.type} statt {expected} geliefert"
+                )
+            data = generated.question.model_dump()
+            if "time_limit_seconds" not in generated.question.model_fields_set:
+                data["time_limit_seconds"] = default_time_limit(context)
+            data["passage_id"] = "p1"
+            data["image_url"] = None
+            data["image_alt"] = None
+            question = QuizQuestion(ordinal=1, **data)
+            if context.compact:
+                validate_compact(question)
+            passage = Passage(id="p1", **generated.passage.model_dump())
+            return passage, question, attempt
+        except (json.JSONDecodeError, ValidationError, ValueError) as exc:
+            if attempt == 2:
+                raise GenerationError(
+                    f"Stimulus blieb ungültig: {exc}", attempts=2
+                ) from exc
+            messages = [
+                *messages,
+                {"role": "assistant", "content": content},
+                {
+                    "role": "user",
+                    "content": (
+                        f"Die Ausgabe war ungültig: {exc}. Antworte erneut nur mit JSON."
+                    ),
+                },
+            ]
+    raise GenerationError("Stimulus konnte nicht erzeugt werden", attempts=2)
 
 
 class GenerationService:
@@ -378,7 +578,17 @@ class GenerationService:
                 count = game.question_count
                 context = context_from_game(game)
 
-            await self._generate_question(game_id, 1, context=context)
+            if context.game_type == "match_pairs":
+                await self._generate_match_pairs(game_id, context)
+                return
+
+            if context.stimulus and not context.passage_text:
+                new_context = await self._generate_stimulus(game_id, context)
+                if new_context is None:
+                    return
+                context = new_context
+            else:
+                await self._generate_question(game_id, 1, context=context)
             if count > 1:
                 async with self._session_factory() as session:
                     reference = await self._reference_prompt(session, game_id)
@@ -397,11 +607,26 @@ class GenerationService:
             await self._finalize_safely(game_id)
 
     async def _regenerate(self, game_id: UUID, ordinal: int) -> None:
+        key = (game_id, ordinal)
         try:
+            if ordinal == 1:
+                async with self._session_factory() as session:
+                    game = await session.get(Game, game_id)
+                    if (
+                        game is not None
+                        and game.type == "quiz_race"
+                        and game.stimulus
+                        and not game.passages
+                    ):
+                        await self._generate_stimulus(
+                            game_id, context_from_game(game), reserved=True
+                        )
+                        return
             await self._generate_question(game_id, ordinal, reserved=True)
         except Exception:
             logger.exception("Regenerierung von Frage %s in %s abgebrochen", ordinal, game_id)
         finally:
+            self._running.discard(key)
             await self._finalize_safely(game_id)
 
     async def _finalize_safely(self, game_id: UUID) -> None:
@@ -409,6 +634,73 @@ class GenerationService:
             await self._finalize(game_id)
         except Exception:
             logger.exception("Status für Spiel %s konnte nicht gesetzt werden", game_id)
+
+    async def _generate_match_pairs(
+        self, game_id: UUID, context: GameContext
+    ) -> None:
+        try:
+            async with self._semaphore:
+                generated, attempts = await generate_match_pairs(
+                    self._settings, context
+                )
+        except GenerationError as exc:
+            logger.warning("Paare für Spiel %s bleiben offen: %s", game_id, exc)
+            return
+        if attempts > 1:
+            logger.info("Paare für Spiel %s brauchten %s Versuche", game_id, attempts)
+
+        async with self._session_factory() as session:
+            game = await session.get(Game, game_id)
+            if game is None or game.closed_at is not None:
+                return
+            game.pairs = [pair.model_dump(mode="json") for pair in generated.pairs]
+            game.extra_right = list(generated.extra_right)
+            await session.commit()
+
+    async def _generate_stimulus(
+        self, game_id: UUID, context: GameContext, *, reserved: bool = False
+    ) -> GameContext | None:
+        key = (game_id, 1)
+        if not reserved:
+            if key in self._running:
+                return None
+            self._running.add(key)
+        try:
+            try:
+                async with self._semaphore:
+                    passage, question, attempts = await generate_stimulus_question(
+                        self._settings, context
+                    )
+            except GenerationError as exc:
+                logger.warning("Stimulus für Spiel %s bleibt offen: %s", game_id, exc)
+                return None
+            if attempts > 1:
+                logger.info("Stimulus für Spiel %s brauchte %s Versuche", game_id, attempts)
+
+            async with self._session_factory() as session:
+                game = await session.get(Game, game_id)
+                if game is None or game.closed_at is not None:
+                    return None
+                game.passages = [passage.model_dump(mode="json")]
+                row = await session.get(GameQuestion, (game_id, 1))
+                payload = question.model_dump(mode="json")
+                if row is None:
+                    session.add(GameQuestion(game_id=game_id, ordinal=1, payload=payload))
+                else:
+                    row.payload = payload
+                await session.commit()
+            if self._events is not None:
+                self._events.publish(
+                    game_id,
+                    {
+                        "type": "question",
+                        "question": question.to_public(game_id).model_dump(mode="json"),
+                    },
+                )
+            return replace(context, passage_text=passage.text, passage_id=passage.id)
+        finally:
+            if not reserved:
+                self._running.discard(key)
 
     async def _generate_question(
         self,
@@ -454,14 +746,18 @@ class GenerationService:
                 if row is None:
                     session.add(GameQuestion(game_id=game_id, ordinal=ordinal, payload=payload))
                 else:
+                    if row.payload.get("image_url"):
+                        payload["image_url"] = row.payload["image_url"]
+                        payload["image_alt"] = row.payload.get("image_alt")
                     row.payload = payload
                 await session.commit()
+                stored_question = QuizQuestion.model_validate(payload)
             if self._events is not None:
                 self._events.publish(
                     game_id,
                     {
                         "type": "question",
-                        "question": question.to_public(game_id).model_dump(mode="json"),
+                        "question": stored_question.to_public(game_id).model_dump(mode="json"),
                     },
                 )
         except GenerationError as exc:
@@ -480,18 +776,21 @@ class GenerationService:
             game = await session.get(Game, game_id)
             if game is None or game.closed_at is not None:
                 return
-            rows = (
-                await session.execute(
-                    select(GameQuestion.ordinal).where(GameQuestion.game_id == game_id)
-                )
-            ).scalars().all()
-            present = len(set(rows))
-            if present == game.question_count:
-                game.status = "ready"
-            elif present == 0:
-                game.status = "failed"
+            if game.type == "match_pairs":
+                game.status = "ready" if game.pairs else "failed"
             else:
-                game.status = "partial"
+                rows = (
+                    await session.execute(
+                        select(GameQuestion.ordinal).where(GameQuestion.game_id == game_id)
+                    )
+                ).scalars().all()
+                present = len(set(rows))
+                if present == game.question_count:
+                    game.status = "ready"
+                elif present == 0:
+                    game.status = "failed"
+                else:
+                    game.status = "partial"
             await session.commit()
             count = game.question_count
             status = game.status

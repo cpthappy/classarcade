@@ -39,7 +39,7 @@ export const MODES: Mode[] = [
     questionCount: 3,
     detail:
       "Für den Abschluss der Stunde. Kurz gehalten, mit sofortiger Rückmeldung zu jeder Antwort.",
-    available: false,
+    available: true,
   },
 ];
 
