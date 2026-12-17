@@ -2,6 +2,11 @@
 pythonpath = ["."]
 testpaths = ["tests"]
 
+[tool.coverage.run]
+# SQLAlchemy Async wechselt für DB-Aufrufe in Greenlets; ohne diese Einstellung
+# fehlen im Report alle Zeilen nach dem ersten await.
+concurrency = ["greenlet", "thread"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"

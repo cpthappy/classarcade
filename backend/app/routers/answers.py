@@ -302,11 +302,13 @@ async def _submit_match_pairs(
             attempts=1,
         )
     )
+    # Nach einem Rollback sind ORM-Objekte abgelaufen; vorher festhalten.
+    game_id = game.id
     try:
         await session.commit()
     except IntegrityError:
         await session.rollback()
-        answers = await _player_answers(session, game.id, payload.player_id)
+        answers = await _player_answers(session, game_id, payload.player_id)
         existing = next(
             (answer for answer in answers if answer.item_ref == payload.item_ref), None
         )
@@ -471,18 +473,20 @@ async def submit_answer(
             attempts=1,
         )
     )
+    # Nach einem Rollback sind ORM-Objekte abgelaufen; vorher festhalten.
+    game_id = game.id
     try:
         await session.commit()
     except IntegrityError:
         # Zwei parallele Requests: der erste gewinnt.
         await session.rollback()
-        answers = await _player_answers(session, game.id, payload.player_id)
+        answers = await _player_answers(session, game_id, payload.player_id)
         existing = next(
             (answer for answer in answers if answer.item_ref == payload.item_ref), None
         )
         if existing is not None and existing.given == given:
             return _feedback(
-                question, given, sum(answer.points for answer in answers), game.id, ordinal
+                question, given, sum(answer.points for answer in answers), game_id, ordinal
             )
         raise ApiError(
             409,

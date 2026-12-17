@@ -463,3 +463,53 @@ def test_csv_abgelaufene_auswertung_ist_410(test_app) -> None:
     for response in (by_param, by_suffix):
         assert response.status_code == 410
         assert response.json()["error"]["code"] == "game_expired"
+
+
+def test_auswertung_ignoriert_kaputte_ordering_und_cloze_antworten(test_app) -> None:
+    from app.models import Answer
+
+    game_id, token = test_app.create_game_row(
+        count=2, question_types=["ordering", "cloze"]
+    )
+    player_id = uuid4()
+
+    async def insert() -> None:
+        async with test_app.factory() as session:
+            session.add_all(
+                [
+                    Answer(
+                        game_id=game_id,
+                        player_id=player_id,
+                        player_name="Anna",
+                        item_ref="q1",
+                        given={"order": "kaputt"},
+                        correct=False,
+                        points=0,
+                        attempts=1,
+                    ),
+                    Answer(
+                        game_id=game_id,
+                        player_id=player_id,
+                        player_name="Anna",
+                        item_ref="q2",
+                        given={"blanks": "kaputt"},
+                        correct=False,
+                        points=0,
+                        attempts=1,
+                    ),
+                ]
+            )
+            await session.commit()
+
+    asyncio.run(insert())
+
+    response = test_app.client.get(f"/results/{token}")
+
+    assert response.status_code == 200
+    body = response.json()
+    ordering, cloze = body["questions"]
+    assert ordering["given_counts"] == [0, 0, 0]
+    assert cloze["blank_counts"] == [[0, 0], [0, 0]]
+    answers = body["players"][0]["answers"]
+    assert answers[0]["given_order"] is None
+    assert answers[1]["given_blanks"] is None
