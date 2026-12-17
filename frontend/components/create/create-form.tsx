@@ -253,7 +253,7 @@ export function CreateForm({ mode }: CreateFormProps) {
 
           <hr className={styles.divider} />
 
-          <div className={styles.row}>
+          <div className={`${styles.row} ${isQuiz ? "" : styles.rowSingle}`}>
             {isQuiz ? (
               <div className={styles.count}>
                 <CountPicker

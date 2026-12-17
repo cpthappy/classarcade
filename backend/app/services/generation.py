@@ -16,6 +16,8 @@ import asyncio
 import json
 import logging
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from uuid import UUID
 
 import httpx
@@ -410,19 +412,29 @@ async def generate_match_pairs(
 
 TRANSIENT_STATUS = {408, 429, 500, 502, 503, 504}
 MAX_RETRY_AFTER_SECONDS = 10.0
+MAX_RETRY_TOKENS = 8192
 
 
 def retry_delay(settings: Settings, attempt: int, response=None) -> float:
     """Wartezeit vor dem nächsten Versuch; Retry-After des Upstreams geht vor."""
     headers = getattr(response, "headers", None)
     raw = headers.get("retry-after") if headers is not None else None
-    try:
-        retry_after = float(raw) if raw is not None else None
-    except (TypeError, ValueError):
-        retry_after = None
+    retry_after: float | None = None
+    if raw is not None:
+        try:
+            retry_after = float(raw)
+        except (TypeError, ValueError):
+            try:
+                when = parsedate_to_datetime(str(raw))
+                if when.tzinfo is None:
+                    when = when.replace(tzinfo=UTC)
+                retry_after = (when - datetime.now(UTC)).total_seconds()
+            except (TypeError, ValueError):
+                retry_after = None
     if retry_after is not None and retry_after >= 0:
         return min(retry_after, MAX_RETRY_AFTER_SECONDS)
-    return settings.model_retry_backoff_seconds * (2 ** (attempt - 1))
+    delay = settings.model_retry_backoff_seconds * (2 ** (attempt - 1))
+    return min(delay, MAX_RETRY_AFTER_SECONDS)
 
 
 async def call_model(
@@ -450,7 +462,6 @@ async def call_model(
         "messages": messages,
         "temperature": settings.model_temperature,
         "max_tokens": settings.model_max_tokens,
-        "reasoning_effort": settings.model_reasoning_effort,
         "response_format": {
             "type": "json_schema",
             "json_schema": {
@@ -459,9 +470,13 @@ async def call_model(
             },
         },
     }
+    if settings.model_reasoning_effort:
+        payload["reasoning_effort"] = settings.model_reasoning_effort
     headers = {"Authorization": f"Bearer {settings.fireworks_api_key}"}
     attempts = max(1, settings.model_retry_attempts)
+    max_tokens = settings.model_max_tokens
     for attempt in range(1, attempts + 1):
+        payload["max_tokens"] = max_tokens
         try:
             async with httpx.AsyncClient(
                 base_url=settings.fireworks_base_url,
@@ -506,7 +521,7 @@ async def call_model(
             raise GenerationError("Antwort ohne Inhalt") from exc
 
         # Leere oder abgeschnittene Antworten sind meist vorübergehend; ein neuer
-        # Versuch liefert oft vollständiges JSON.
+        # Versuch liefert oft vollständiges JSON. Bei Abschnitt steigt das Budget.
         truncated = choice.get("finish_reason") == "length"
         if not content.strip() or truncated:
             if attempt < attempts:
@@ -516,6 +531,8 @@ async def call_model(
                     attempt,
                     attempts,
                 )
+                if truncated:
+                    max_tokens = min(max_tokens * 2, MAX_RETRY_TOKENS)
                 await asyncio.sleep(retry_delay(settings, attempt))
                 continue
             raise GenerationError("Antwort abgeschnitten oder leer")

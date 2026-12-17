@@ -394,3 +394,7 @@
     padding: var(--s-5);
   }
 }
+
+.rowSingle {
+  grid-template-columns: minmax(0, 1fr);
+}
