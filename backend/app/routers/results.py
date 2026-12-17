@@ -295,6 +295,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
                 blank_counts=blank_counts,
                 hotspot=question.hotspot if question.type == "hotspot" else None,
                 explanation=question.explanation,
+                format=question.format,
                 answered=answered,
                 correct=correct,
                 correct_rate=(correct / answered) if answered else None,

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useId, useState } from "react";
 
+import { RichText } from "@/components/content/rich-text";
 import { IconArrowDown, IconArrowUp } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import type { RendererProps } from "@/lib/renderers";
@@ -89,7 +90,7 @@ export function OrderingQuestion({
   return (
     <section className={styles.quiz} aria-labelledby={headingId}>
       <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
-        {question.prompt}
+        <RichText text={question.prompt} format={question.format} inline />
       </h2>
       <p className={styles.instruction}>
         Bringe die Elemente mit den Pfeilen in die richtige Reihenfolge.
@@ -122,7 +123,7 @@ export function OrderingQuestion({
                 {position + 1}
               </span>
               <span className={styles.text}>
-                {option}
+                <RichText text={option} format={question.format} inline />
                 {state === "correct" ? (
                   <span className={`${shared.mark} ${shared.markGood}`}>Richtig</span>
                 ) : null}
@@ -177,7 +178,9 @@ export function OrderingQuestion({
           <p className={styles.solutionLabel}>Richtige Reihenfolge</p>
           <ol className={styles.solutionList}>
             {correctOrder.map((optionIndex) => (
-              <li key={optionIndex}>{options[optionIndex]}</li>
+              <li key={optionIndex}>
+                <RichText text={options[optionIndex] ?? ""} format={question.format} inline />
+              </li>
             ))}
           </ol>
         </div>
@@ -188,6 +191,7 @@ export function OrderingQuestion({
         pending={pending}
         error={error}
         hint="Sortiere die Elemente von oben nach unten."
+        format={question.format}
         onContinue={onContinue}
       />
     </section>

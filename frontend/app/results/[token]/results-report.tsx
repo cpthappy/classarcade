@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
+import { RichText } from "@/components/content/rich-text";
 import { PageHead } from "@/components/page-head";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -64,6 +65,7 @@ type ResultQuestion = {
   correct_blanks: number[] | null;
   blank_counts: number[][] | null;
   explanation: string;
+  format?: "markdown" | "plain";
   answered: number;
   correct: number;
   correct_rate: number | null;
@@ -292,6 +294,7 @@ function givenAnswerText(question: ResultQuestion, answer: PlayerAnswer): string
 function OptionRow({
   letter,
   label,
+  format,
   count,
   share,
   tone,
@@ -300,6 +303,7 @@ function OptionRow({
 }: {
   letter?: string;
   label: string;
+  format?: "markdown" | "plain";
   count: number;
   share: number;
   tone: "good" | "bad" | "neutral";
@@ -318,7 +322,7 @@ function OptionRow({
       <div className={styles.optionHead}>
         <span className={styles.optionText}>
           {letter ? <span className={styles.optionLetter}>{letter}</span> : null}
-          {label}
+          <RichText text={label} format={format} inline />
           {showCorrectTag ? <span className={styles.correctTag}>richtig</span> : null}
         </span>
         <span className={styles.optionCount}>{formatNumber(count)}×</span>
@@ -370,6 +374,7 @@ function QuestionDistribution({
                 key={`${question.ordinal}-${index}`}
                 letter={optionLetter(index)}
                 label={option}
+                format={question.format}
                 count={count}
                 share={(count / answered) * 100}
                 tone={isCorrect ? "good" : "bad"}
@@ -395,6 +400,7 @@ function QuestionDistribution({
                 key={`${question.ordinal}-${index}`}
                 letter={String(index + 1)}
                 label={option}
+                format={question.format}
                 count={count}
                 share={(count / answered) * 100}
                 tone="neutral"
@@ -420,6 +426,7 @@ function QuestionDistribution({
               <OptionRow
                 key={row.label}
                 label={row.label}
+                format={question.format}
                 count={count}
                 share={(count / answered) * 100}
                 tone={isCorrect ? "good" : "bad"}
@@ -451,6 +458,7 @@ function QuestionDistribution({
                         key={`${blankIndex}-${optionIndex}`}
                         letter={optionLetter(optionIndex)}
                         label={option}
+                format={question.format}
                         count={count}
                         share={(count / answered) * 100}
                         tone={isCorrect ? "good" : "bad"}
@@ -865,19 +873,28 @@ export function ResultsReport({ token }: ResultsReportProps) {
                     </span>
                   </div>
 
-                  <h3 className={styles.prompt}>{question.prompt}</h3>
+                  <h3 className={styles.prompt}>
+                    <RichText text={question.prompt} format={question.format} inline />
+                  </h3>
 
                   <p className={styles.correct}>
                     <span className={styles.correctLabel}>Richtige Antwort</span>
-                    <span>{correctAnswerText(question)}</span>
+                    <span>
+                      <RichText
+                        text={correctAnswerText(question)}
+                        format={question.format}
+                        inline
+                      />
+                    </span>
                   </p>
 
                   <QuestionDistribution question={question} wrong={wrong} open={open} />
 
                   {question.explanation ? (
-                    <p className={styles.explanation}>
-                      <b>Erklärung.</b> {question.explanation}
-                    </p>
+                    <div className={styles.explanation}>
+                      <b>Erklärung.</b>{" "}
+                      <RichText text={question.explanation} format={question.format} />
+                    </div>
                   ) : null}
                 </Card>
               );
