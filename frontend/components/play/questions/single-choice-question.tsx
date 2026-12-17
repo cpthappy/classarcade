@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 
+import { RichText } from "@/components/content/rich-text";
 import { Answer, type AnswerState } from "@/components/ui/answer";
 import type { RendererProps } from "@/lib/renderers";
 
@@ -70,7 +71,7 @@ export function SingleChoiceQuestion({
   return (
     <section className={styles.quiz} aria-labelledby={headingId}>
       <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
-        {question.prompt}
+        <RichText text={question.prompt} format={question.format} inline />
       </h2>
 
       <div className={styles.options} role="group" aria-label="Antwortmöglichkeiten">
@@ -96,7 +97,7 @@ export function SingleChoiceQuestion({
               aria-pressed={chosen === index}
               onClick={() => choose(index)}
             >
-              {option}
+              <RichText text={option} format={question.format} inline />
               {state === "correct" ? (
                 <span className={`${shared.mark} ${shared.markGood}`}>Richtig</span>
               ) : null}
@@ -113,6 +114,7 @@ export function SingleChoiceQuestion({
         pending={pending}
         error={error}
         hint="Tippe auf die Antwort, die passt."
+        format={question.format}
         onContinue={onContinue}
       />
     </section>

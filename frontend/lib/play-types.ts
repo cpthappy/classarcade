@@ -14,6 +14,8 @@ export type QuestionType =
 
 export type Skill = "recall" | "understand" | "apply" | "analyze";
 
+export type ContentFormat = "plain" | "markdown";
+
 export type PublicBlank = {
   options: string[];
 };
@@ -28,7 +30,7 @@ export type PublicQuestion = {
   blanks: PublicBlank[] | null;
   time_limit_seconds: number;
   skill: Skill;
-  format: "plain" | "markdown";
+  format: ContentFormat;
   diagram_svg: string | null;
   alt_text: string | null;
 };

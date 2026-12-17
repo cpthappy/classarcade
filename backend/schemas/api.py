@@ -339,6 +339,7 @@ class ResultQuestion(_ApiModel):
     blank_counts: list[list[int]] | None = None
     hotspot: HotspotArea | None = None
     explanation: str
+    format: Literal["plain", "markdown"] = "markdown"
     answered: int
     correct: int
     correct_rate: float | None

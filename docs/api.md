@@ -654,6 +654,7 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
       "correct_index": 2,
       "skill": "understand",
       "explanation": "Das Blatt enthält Chloroplasten und liegt flach im Licht.",
+      "format": "markdown",
       "answered": 3,
       "correct": 2,
       "correct_rate": 0.667,
@@ -696,6 +697,9 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
   `accepted_answers` (bei `short_answer`), `tolerance` (bei `numeric`),
   `text`/`blanks`/`correct_blanks` (bei `cloze`) oder `hotspot` (`x`, `y`, `radius`);
   die jeweils anderen sind `null`.
+- `questions[].format` ist `markdown` (Default) oder `plain` und gilt für `prompt`,
+  `options` und `explanation`; Spieleransicht und Auswertung rendern die Texte
+  entsprechend (Abschnitt 4.2, reiche Inhalte).
 - `questions[].skill` ist die Kompetenzstufe der Frage (`recall`, `understand`,
   `apply`, `analyze`). `skills` fasst das Spiel nach Stufe zusammen: `questions`,
   `answered`, `correct`, `correct_rate` (oder `null` ohne Antworten), feste
