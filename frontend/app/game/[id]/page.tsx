@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { CollapsiblePreview } from "@/components/game/collapsible-preview";
 import { GamePreview } from "@/components/game/game-preview";
 import { PageHead } from "@/components/page-head";
 import { ShareView } from "@/components/share/share-view";
@@ -30,10 +31,12 @@ export default async function GameSharePage({ params }: GameSharePageProps) {
           </>
         }
         title="Teilen"
-        lead="Vorschau der Fragen, Link und QR Code für die Klasse."
+        lead="Link und QR Code für die Klasse, Fragen aufklappbar."
       />
-      <GamePreview gameId={id} />
       <ShareView gameId={id} />
+      <CollapsiblePreview>
+        <GamePreview gameId={id} />
+      </CollapsiblePreview>
     </div>
   );
 }
