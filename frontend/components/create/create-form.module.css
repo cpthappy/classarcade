@@ -31,10 +31,26 @@
   max-width: 360px;
 }
 
+.fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fieldset > .label {
+  display: block;
+  margin-bottom: var(--s-2);
+}
+
 .types {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-2);
+}
+
+.fieldset .hint {
+  margin-top: var(--s-2);
 }
 
 .hint {
@@ -141,6 +157,12 @@
   padding-bottom: var(--s-3);
   border-bottom: 1px solid var(--line);
   font-size: 0.95rem;
+}
+
+.previewMeta {
+  color: var(--muted);
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
 }
 
 .previewSource {
