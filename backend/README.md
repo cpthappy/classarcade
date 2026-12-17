@@ -5,8 +5,9 @@ FastAPI + Postgres. Der HTTP-Vertrag steht in `docs/api.md`, das Spiel-JSON in
 
 | Datei | Zweck |
 |---|---|
-| `schemas/game.py` | Spiel-JSON v1, Quelle der Wahrheit |
+| `schemas/game.py` | Spiel-JSON v1, Quelle der Wahrheit; `GeneratedQuestion` für die Generierung |
 | `schemas/api.py` | Request/Response-Modelle für `docs/api.md` |
+| `schemas/export.py` | schreibt die JSON-Schemas nach `docs/schema/` |
 | `app/routers/` | `games`, `answers`, `results` — ohne `/api`-Präfix (Caddy entfernt es) |
 | `app/services/generation.py` | Frage-für-Frage-Generierung über Fireworks |
 | `app/services/sources.py` | PDF/DOCX/Text, Website und YouTube als Spielgrundlage (SSRF-geprüft) |
@@ -26,7 +27,8 @@ python3 -m venv .venv
 # Migrationen (braucht DATABASE_URL auf eine Postgres-Instanz)
 .venv/bin/alembic -c alembic.ini upgrade head
 
-# JSON-Schema neu exportieren (nach Änderungen an game.py)
+# JSON-Schema neu exportieren (nach Änderungen an game.py oder api.py)
+# schreibt game.v1.json, game.v1.public.json, question.v1.json und api.v1.json
 .venv/bin/python -m schemas.export
 ```
 

@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from pydantic import BaseModel, create_model
 
 from app import db, deps, errors, ratelimit, views
 from app.config import Settings
 from app.models import Game, GameQuestion
 from app.services.events import EventBus
-from schemas import export
+from schemas import api, export
 from schemas.game import QuizQuestion
 
 
@@ -113,22 +115,133 @@ def test_full_view_mit_luecke() -> None:
     assert body["game"]["questions"][0]["ordinal"] == 2
 
 
-def test_export_schreibt_fuenf_schemata(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_export_schreibt_sechs_schemata(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(export, "SCHEMA_DIR", tmp_path)
 
     export.main()
 
     names = sorted(path.name for path in tmp_path.iterdir())
     assert names == [
+        "api.v1.json",
         "game.v1.json",
         "game.v1.match_pairs.json",
         "game.v1.match_pairs.public.json",
         "game.v1.public.json",
         "question.v1.json",
     ]
-    question_schema = json.loads((tmp_path / "question.v1.json").read_text())
+    question_schema = json.loads((tmp_path / "question.v1.json").read_text(encoding="utf-8"))
     assert "ordinal" not in question_schema["properties"]
+    assert question_schema["required"] == ["prompt", "explanation"]
     assert "diagram_svg" in question_schema["properties"]
+
+    api_schema = json.loads((tmp_path / "api.v1.json").read_text(encoding="utf-8"))
+    defs = api_schema["$defs"]
+    assert {model.__name__ for model in export.API_MODELS} <= set(defs)
+    game_create = defs["GameCreate"]
+    assert game_create["additionalProperties"] is False
+    assert set(game_create["required"]) == {
+        "topic",
+        "grade_level",
+        "content_language",
+        "ui_language",
+    }
+    assert "question_types" in game_create["properties"]
+    given_refs = {entry["$ref"] for entry in defs["AnswerSubmit"]["properties"]["given"]["anyOf"]}
+    assert given_refs == {
+        "#/$defs/GivenIndex",
+        "#/$defs/GivenIndices",
+        "#/$defs/GivenOrder",
+        "#/$defs/GivenText",
+        "#/$defs/GivenValue",
+        "#/$defs/GivenNumber",
+        "#/$defs/GivenBlanks",
+        "#/$defs/GivenRight",
+        "#/$defs/GivenPoint",
+    }
+    assert "correct_index" in defs["ResultQuestion"]["properties"]
+    assert "correct_index" not in defs["PublicQuestion"]["properties"]
+
+
+def test_export_im_repo_ist_aktuell(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    committed = {
+        path.name: path.read_text(encoding="utf-8") for path in export.SCHEMA_DIR.glob("*.json")
+    }
+    monkeypatch.setattr(export, "SCHEMA_DIR", tmp_path)
+
+    export.main()
+
+    fresh = {path.name: path.read_text(encoding="utf-8") for path in tmp_path.glob("*.json")}
+    assert fresh == committed
+
+
+ERWARTETE_API_MODELLE = {
+    "AnswerFeedback",
+    "AnswerSubmit",
+    "CloseResponse",
+    "ErrorBody",
+    "ErrorEnvelope",
+    "FullGameView",
+    "GameCreate",
+    "GameCreated",
+    "GameView",
+    "GivenBlanks",
+    "GivenIndex",
+    "GivenIndices",
+    "GivenNumber",
+    "GivenOrder",
+    "GivenPoint",
+    "GivenRight",
+    "GivenText",
+    "GivenValue",
+    "PassageSummary",
+    "PlaySnapshot",
+    "PlayerAnswer",
+    "QuestionImageResponse",
+    "RegenerateResponse",
+    "ResultGame",
+    "ResultPair",
+    "ResultPlayer",
+    "ResultQuestion",
+    "ResultsView",
+    "SkillSummary",
+    "SourceInput",
+}
+
+
+def _oeffentliche_api_modelle() -> set[str]:
+    return {
+        value.__name__
+        for value in vars(api).values()
+        if inspect.isclass(value)
+        and issubclass(value, BaseModel)
+        and value is not BaseModel
+        and value.__module__ == api.__name__
+        and not value.__name__.startswith("_")
+    }
+
+
+def test_api_modelle_werden_abgeleitet(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert _oeffentliche_api_modelle() == ERWARTETE_API_MODELLE
+    assert {model.__name__ for model in export.API_MODELS} == ERWARTETE_API_MODELLE
+    monkeypatch.setattr(export, "SCHEMA_DIR", tmp_path)
+
+    export.main()
+
+    defs = json.loads((tmp_path / "api.v1.json").read_text(encoding="utf-8"))["$defs"]
+    assert ERWARTETE_API_MODELLE <= set(defs)
+    assert "_ApiModel" not in defs
+    assert "BaseModel" not in defs
+
+
+def test_api_schema_meldet_defs_kollision(monkeypatch: pytest.MonkeyPatch) -> None:
+    shared_a = create_model("Shared", a=(int, ...))
+    shared_b = create_model("Shared", b=(str, ...))
+    model_a = create_model("ModelA", shared=(shared_a, ...))
+    model_b = create_model("ModelB", shared=(shared_b, ...))
+    monkeypatch.setattr(export, "API_MODELS", (model_a, model_b))
+
+    with pytest.raises(ValueError, match="Shared"):
+        export.api_schema()
 
 
 def test_rate_limiter_fenster_laeuft_ab(monkeypatch: pytest.MonkeyPatch) -> None:
