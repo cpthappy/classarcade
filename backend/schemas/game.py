@@ -14,6 +14,7 @@ Wichtig für den Vertrag:
 
 from __future__ import annotations
 
+import math
 import random
 import re
 from typing import Annotated, Literal
@@ -36,7 +37,13 @@ LanguageCode = Annotated[
 
 GameType = Literal["quiz_race", "match_pairs"]
 QuestionType = Literal[
-    "single_choice", "multi_select", "ordering", "anagram", "true_false", "cloze"
+    "single_choice",
+    "multi_select",
+    "ordering",
+    "anagram",
+    "true_false",
+    "cloze",
+    "hotspot",
 ]
 Skill = Literal["recall", "understand", "apply", "analyze"]
 
@@ -184,6 +191,14 @@ def match_pairs_public_rights(
     ]
 
 
+class HotspotArea(_BaseModel):
+    """Zielbereich auf einem Diagramm/Bild, normiert auf 0..1."""
+
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+    radius: float = Field(ge=0.01, le=0.5)
+
+
 class _QuestionFields(_BaseModel):
     """Felder, die eine Frage unabhängig von ihrer Position beschreiben."""
 
@@ -259,6 +274,13 @@ class _QuestionFields(_BaseModel):
         default=None,
         max_length=300,
         description="Alternativtext zum hochgeladenen Bild",
+    )
+    hotspot: HotspotArea | None = Field(
+        default=None,
+        description=(
+            "hotspot: Zielbereich x/y/radius normiert auf 0..1 relativ zu "
+            "diagram_svg/image_url; nie an Spieler:innen ausliefern"
+        ),
     )
 
     @field_validator("diagram_svg")
@@ -359,6 +381,7 @@ class _AnswerFields(_QuestionFields):
             "ordering",
             "anagram",
             "true_false",
+            "hotspot",
         } and (self.text is not None or self.blanks is not None):
             raise ValueError(f"{self.type} nutzt kein text/blanks")
         if (
@@ -366,6 +389,8 @@ class _AnswerFields(_QuestionFields):
             and self.correct_value is not None
         ):
             raise ValueError(f"{self.type} nutzt kein correct_value")
+        if self.type != "hotspot" and self.hotspot is not None:
+            raise ValueError(f"{self.type} nutzt kein hotspot")
 
         if self.type == "single_choice":
             if self.correct_index is None:
@@ -426,6 +451,24 @@ class _AnswerFields(_QuestionFields):
                 raise ValueError("true_false nutzt kein correct_index/solution")
             if self.correct_value is None:
                 raise ValueError("true_false braucht correct_value")
+            return self
+
+        if self.type == "hotspot":
+            if options:
+                raise ValueError("hotspot nutzt keine options")
+            if (
+                self.correct_index is not None
+                or self.correct_indices is not None
+                or self.solution is not None
+                or self.correct_value is not None
+            ):
+                raise ValueError(
+                    "hotspot nutzt kein correct_index/solution/correct_value"
+                )
+            if not self.diagram_svg:
+                raise ValueError("hotspot braucht ein diagram_svg")
+            if self.hotspot is None:
+                raise ValueError("hotspot braucht hotspot")
             return self
 
         # cloze
@@ -495,6 +538,22 @@ class QuizQuestion(_AnswerFields):
         if self.type == "cloze":
             correct = [blank.correct_index for blank in (self.blanks or [])]
             return given.get("blanks") == correct
+        if self.type == "hotspot":
+            x, y = given.get("x"), given.get("y")
+            if (
+                self.hotspot is None
+                or isinstance(x, bool)
+                or isinstance(y, bool)
+                or not isinstance(x, (int, float))
+                or not isinstance(y, (int, float))
+                or not math.isfinite(x)
+                or not math.isfinite(y)
+            ):
+                return False
+            return (
+                math.hypot(x - self.hotspot.x, y - self.hotspot.y)
+                <= self.hotspot.radius
+            )
         text = given.get("text")
         return (
             isinstance(text, str)

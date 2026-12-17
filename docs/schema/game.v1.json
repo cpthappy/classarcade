@@ -26,6 +26,37 @@
       "title": "ClozeBlank",
       "type": "object"
     },
+    "HotspotArea": {
+      "additionalProperties": false,
+      "description": "Zielbereich auf einem Diagramm/Bild, normiert auf 0..1.",
+      "properties": {
+        "x": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        },
+        "radius": {
+          "maximum": 0.5,
+          "minimum": 0.01,
+          "title": "Radius",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "radius"
+      ],
+      "title": "HotspotArea",
+      "type": "object"
+    },
     "Passage": {
       "additionalProperties": false,
       "description": "Passage in der Lehrkraft-/DB-Sicht.",
@@ -112,7 +143,8 @@
             "ordering",
             "anagram",
             "true_false",
-            "cloze"
+            "cloze",
+            "hotspot"
           ],
           "title": "Type",
           "type": "string"
@@ -280,6 +312,18 @@
           "default": null,
           "description": "Alternativtext zum hochgeladenen Bild",
           "title": "Image Alt"
+        },
+        "hotspot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HotspotArea"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "hotspot: Zielbereich x/y/radius normiert auf 0..1 relativ zu diagram_svg/image_url; nie an Spieler:innen ausliefern"
         },
         "correct_index": {
           "anyOf": [
