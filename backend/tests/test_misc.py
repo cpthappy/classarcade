@@ -205,6 +205,8 @@ ERWARTETE_API_MODELLE = {
     "ResultsView",
     "SkillSummary",
     "SourceInput",
+    "TemplateListResponse",
+    "TemplateSummary",
 }
 
 

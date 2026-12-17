@@ -569,7 +569,10 @@
           "type": "string"
         },
         "status": {
-          "const": "generating",
+          "enum": [
+            "generating",
+            "ready"
+          ],
           "title": "Status",
           "type": "string"
         },
@@ -658,6 +661,10 @@
           "title": "Title",
           "type": "string"
         },
+        "topic": {
+          "title": "Topic",
+          "type": "string"
+        },
         "content_language": {
           "title": "Content Language",
           "type": "string"
@@ -718,6 +725,7 @@
         "game_id",
         "type",
         "title",
+        "topic",
         "content_language",
         "ui_language",
         "grade_level"
@@ -2775,6 +2783,73 @@
         "url"
       ],
       "title": "SourceInput",
+      "type": "object"
+    },
+    "TemplateListResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "templates": {
+          "items": {
+            "$ref": "#/$defs/TemplateSummary"
+          },
+          "title": "Templates",
+          "type": "array"
+        }
+      },
+      "required": [
+        "templates"
+      ],
+      "title": "TemplateListResponse",
+      "type": "object"
+    },
+    "TemplateSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "topic": {
+          "title": "Topic",
+          "type": "string"
+        },
+        "grade_level": {
+          "title": "Grade Level",
+          "type": "string"
+        },
+        "content_language": {
+          "examples": [
+            "de",
+            "en",
+            "fr-CA"
+          ],
+          "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+          "title": "Content Language",
+          "type": "string"
+        },
+        "question_count": {
+          "title": "Question Count",
+          "type": "integer"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "topic",
+        "grade_level",
+        "content_language",
+        "question_count",
+        "description"
+      ],
+      "title": "TemplateSummary",
       "type": "object"
     }
   }
