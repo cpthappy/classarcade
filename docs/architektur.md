@@ -216,6 +216,12 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
 }
 ```
 
+- **Die Generierung nutzt ein eigenes Frage Schema:** `GeneratedQuestion` in
+  `backend/schemas/game.py` hat dieselben Felder wie `QuizQuestion`, aber kein
+  `ordinal` — das setzt der Aufrufer. Exportiert liegt es als
+  `docs/schema/question.v1.json`; `docs/schema/api.v1.json` hält alle Modelle für
+  Requests und Responses aus `backend/schemas/api.py` unter `$defs`. Beide Dateien
+  schreibt `python -m schemas.export`.
 - **`correct_index` wird nie an Spieler:innen geschickt.** Die Auswertung passiert im
   Backend beim Schreiben der Antwort — der Client schickt nur die gewählte Option und
   bekommt „richtig/falsch" zurück. Damit ist Schummeln per Browser-Konsole unmöglich.
