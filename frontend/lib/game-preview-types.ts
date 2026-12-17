@@ -1,17 +1,28 @@
 // Vollansicht für die Lehrkraft aus docs/api.md §4.4. Enthält im Unterschied
 // zur Spieler-Sicht auch die Lösungen und Erklärungen.
 
-import type { ContentFormat, GameStatus } from "./play-types";
+import type { ContentFormat, GameStatus, QuestionType, Skill } from "./play-types";
+
+export type PreviewBlank = {
+  options: string[];
+  correct_index: number;
+};
 
 export type PreviewQuestion = {
   ordinal: number;
-  type?: "single_choice" | "multi_select";
+  type: QuestionType;
   prompt: string;
-  options: string[];
+  // Bei anagram, true_false und cloze liefert das Backend null.
+  options: string[] | null;
+  text?: string | null;
+  blanks?: PreviewBlank[] | null;
   correct_index?: number | null;
   correct_indices?: number[] | null;
+  solution?: string | null;
+  correct_value?: boolean | null;
   explanation: string;
   time_limit_seconds?: number;
+  skill?: Skill;
   format?: ContentFormat;
   diagram_svg?: string | null;
   alt_text?: string | null;

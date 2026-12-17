@@ -1,0 +1,253 @@
+import { render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ResultsReport } from "@/app/results/[token]/results-report";
+
+const TOKEN = "geheim-token";
+
+function resultsView() {
+  return {
+    game: {
+      game_id: "123e4567-e89b-12d3-a456-426614174000",
+      title: "Photosynthese Quiz",
+      topic: "Photosynthese",
+      grade_level: "Klasse 7",
+      content_language: "de",
+      ui_language: "de",
+      status: "ready",
+      created_at: "2026-12-16T10:00:00Z",
+      expires_at: "2026-12-23T10:00:00Z",
+    },
+    players: [
+      {
+        player_id: "223e4567-e89b-12d3-a456-426614174000",
+        player_name: "Mia",
+        answered: 5,
+        correct: 3,
+        score: 3,
+        answers: [
+          {
+            ordinal: 1,
+            given_index: null,
+            given_indices: [0, 1],
+            given_order: null,
+            given_text: null,
+            given_value: null,
+            given_blanks: null,
+            correct: false,
+            points: 0,
+          },
+          {
+            ordinal: 2,
+            given_index: null,
+            given_indices: null,
+            given_order: [0, 1, 2],
+            given_text: null,
+            given_value: null,
+            given_blanks: null,
+            correct: true,
+            points: 1,
+          },
+          {
+            ordinal: 3,
+            given_index: null,
+            given_indices: null,
+            given_order: null,
+            given_text: "photosynthese",
+            given_value: null,
+            given_blanks: null,
+            correct: true,
+            points: 1,
+          },
+          {
+            ordinal: 4,
+            given_index: null,
+            given_indices: null,
+            given_order: null,
+            given_text: null,
+            given_value: false,
+            given_blanks: null,
+            correct: false,
+            points: 0,
+          },
+          {
+            ordinal: 5,
+            given_index: null,
+            given_indices: null,
+            given_order: null,
+            given_text: null,
+            given_value: null,
+            given_blanks: [0, 0],
+            correct: true,
+            points: 1,
+          },
+        ],
+      },
+    ],
+    questions: [
+      {
+        ordinal: 1,
+        type: "multi_select",
+        skill: "recall",
+        prompt: "Welche Teile gehören zur Pflanze?",
+        options: ["Wurzel", "Blatt", "Stein", "Blüte"],
+        correct_index: null,
+        correct_indices: [0, 1, 3],
+        correct_order: null,
+        solution: null,
+        text: null,
+        blanks: null,
+        correct_value: null,
+        correct_blanks: null,
+        blank_counts: null,
+        explanation: "Wurzel, Blatt und Blüte sind Pflanzenteile.",
+        answered: 1,
+        correct: 0,
+        correct_rate: 0,
+        given_counts: [1, 1, 0, 0],
+      },
+      {
+        ordinal: 2,
+        type: "ordering",
+        skill: "understand",
+        prompt: "Bringe die Schritte in Reihenfolge.",
+        options: ["Samen", "Keimling", "Pflanze"],
+        correct_index: null,
+        correct_indices: null,
+        correct_order: [0, 1, 2],
+        solution: null,
+        text: null,
+        blanks: null,
+        correct_value: null,
+        correct_blanks: null,
+        blank_counts: null,
+        explanation: "Aus dem Samen wächst erst ein Keimling.",
+        answered: 1,
+        correct: 1,
+        correct_rate: 1,
+        given_counts: [1, 1, 1],
+      },
+      {
+        ordinal: 3,
+        type: "anagram",
+        skill: "recall",
+        prompt: "Ordne die Buchstaben.",
+        options: [],
+        correct_index: null,
+        correct_indices: null,
+        correct_order: null,
+        solution: "Photosynthese",
+        text: null,
+        blanks: null,
+        correct_value: null,
+        correct_blanks: null,
+        blank_counts: null,
+        explanation: "So heißt der Vorgang in der Pflanze.",
+        answered: 1,
+        correct: 1,
+        correct_rate: 1,
+        given_counts: [],
+      },
+      {
+        ordinal: 4,
+        type: "true_false",
+        skill: "understand",
+        prompt: "Pflanzen atmen.",
+        options: [],
+        correct_index: null,
+        correct_indices: null,
+        correct_order: null,
+        solution: null,
+        text: null,
+        blanks: null,
+        correct_value: true,
+        correct_blanks: null,
+        blank_counts: null,
+        explanation: "Pflanzen nehmen Sauerstoff auf.",
+        answered: 1,
+        correct: 0,
+        correct_rate: 0,
+        given_counts: [1, 0],
+      },
+      {
+        ordinal: 5,
+        type: "cloze",
+        skill: "apply",
+        prompt: "Ergänze den Satz.",
+        options: [],
+        correct_index: null,
+        correct_indices: null,
+        correct_order: null,
+        solution: null,
+        text: "Pflanzen nehmen {{1}} auf und geben {{2}} ab.",
+        blanks: [
+          ["Wasser", "Licht"],
+          ["Sauerstoff", "Stickstoff"],
+        ],
+        correct_value: null,
+        correct_blanks: [0, 0],
+        blank_counts: [
+          [1, 0],
+          [1, 0],
+        ],
+        explanation: "Pflanzen nehmen Wasser auf.",
+        answered: 1,
+        correct: 1,
+        correct_rate: 1,
+        given_counts: [],
+      },
+    ],
+  };
+}
+
+function okResponse(body: unknown): Response {
+  return {
+    ok: true,
+    status: 200,
+    json: async () => body,
+  } as unknown as Response;
+}
+
+describe("ResultsReport mit allen Fragetypen", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("zeigt richtige Antworten, Verteilungen und gegebene Antworten je Typ", async () => {
+    vi.mocked(fetch).mockResolvedValue(okResponse(resultsView()));
+
+    render(<ResultsReport token={TOKEN} />);
+
+    expect((await screen.findAllByText("Photosynthese Quiz")).length).toBeGreaterThan(0);
+
+    expect(screen.getByText("Mehrfachauswahl")).toBeInTheDocument();
+    expect(screen.getByText("Sortieren")).toBeInTheDocument();
+    expect(screen.getByText("Anagramm")).toBeInTheDocument();
+    expect(screen.getByText("Richtig oder falsch")).toBeInTheDocument();
+    expect(screen.getByText("Lückentext")).toBeInTheDocument();
+
+    expect(
+      screen.getByText("So oft wurde jede Option gewählt (Mehrfachauswahl)"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("So oft stand die Option an der richtigen Stelle"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("So oft wurde geantwortet")).toBeInTheDocument();
+    expect(screen.getByText("So oft wurde je Lücke gewählt")).toBeInTheDocument();
+
+    expect(screen.getByText("Wurzel · Blatt · Blüte")).toBeInTheDocument();
+    expect(screen.getAllByText("Samen → Keimling → Pflanze").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Photosynthese").length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText("Pflanzen nehmen Wasser auf und geben Sauerstoff ab.").length,
+    ).toBeGreaterThan(0);
+
+    expect(screen.getByText("Gegebene Antworten")).toBeInTheDocument();
+    expect(screen.getByText("Lücke 1")).toBeInTheDocument();
+    expect(screen.getByText("Lücke 2")).toBeInTheDocument();
+  });
+});
