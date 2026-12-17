@@ -155,6 +155,7 @@ damit Compose-Healthcheck und Deploy-Skripte nicht angefasst werden müssen.
 | `GET` | `/api/media/questions/{id}/{ordinal}` | Spieler:in | hochgeladenes Bild, tokenfrei mit Cache-Header |
 | `POST` | `/api/answers` | Spieler:in | Antwort abgeben, sofortiges Feedback |
 | `GET` | `/api/results/{token}` | Lehrkraft 🔒 | Auswertung pro Frage und pro Person |
+| `GET` | `/api/results/{token}.csv` | Lehrkraft 🔒 | dasselbe als CSV für Excel (gleichwertig `?format=csv`) |
 | `POST` | `/api/games/{id}/close` | Lehrkraft 🔒 | Spiel beenden; danach 410 `game_closed`, Auswertung bleibt lesbar |
 | `GET` | `/api/health/live`, `/api/health/ready` | Infra | Liveness/Readiness (bestehend, Route ohne Präfix: `/health/...`) |
 
@@ -735,6 +736,39 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
   „niemand hat geantwortet" nicht als „alle falsch" gelesen wird.
 - 404 für unbekannte Tokens, **ohne** Hinweis, ob die ID existiert; 410 abgelaufen.
 - Token-Vergleich in konstanter Zeit (`secrets.compare_digest`).
+
+**CSV Ausgabe.** `GET /api/results/{token}?format=csv` oder gleichwertig
+`GET /api/results/{token}.csv` liefert dieselbe Auswertung als Tabelle für Excel.
+Der Token steht wie bei JSON im Pfad, die Prüfungen sind dieselben.
+
+- `format` ist `json` (Default) oder `csv`; jeder andere Wert antwortet mit
+  422 `validation_error`.
+- `Content-Type: text/csv; charset=utf-8`, dazu
+  `Content-Disposition: attachment; filename="ergebnisse-{game_id}.csv"`.
+- UTF-8 mit BOM, Trennzeichen Semikolon, Zeilenende CRLF. Zellen mit Semikolon,
+  Anführungszeichen oder Zeilenumbruch werden gequotet.
+- Eine Zeile pro Person und Frage. Personen stehen in derselben Reihenfolge wie
+  `players` (Punkte absteigend, dann Name), Fragen aufsteigend nach `ordinal`.
+  Auch nicht beantwortete Fragen bekommen eine Zeile; `Antwort`, `Richtig` und
+  `Punkte` bleiben dort leer.
+- Spalten: `Spieler`, `Frage`, `Kompetenz`, `Aufgabe`, `Antwort`, `Lösung`,
+  `Richtig`, `Punkte`. `Richtig` ist `ja`, `nein` oder leer. `Antwort` und
+  `Lösung` nennen bei Auswahlfragen den Text der Option (mehrere mit `, `
+  getrennt), bei `ordering` die Reihenfolge mit ` > ` verbunden, bei `cloze`
+  die gewählten Optionen je Lücke mit ` | ` verbunden, bei `true_false`
+  `Richtig` oder `Falsch`, bei `anagram` und `short_answer` das normalisierte
+  Wort (kleingeschrieben, mehrfache Leerzeichen zusammengefasst), so wie es
+  gespeichert wird. Bei `short_answer` steht in `Lösung` die akzeptierten
+  Schreibweisen mit ` | ` verbunden, bei `numeric` die richtige Zahl und, falls
+  gesetzt, die Toleranz als `42 ± 0.5` (Antwort als Zahl ohne Einheit), bei
+  `hotspot` die Lösung als `x 0.5, y 0.5, Radius 0.1` und die Antwort als
+  `x 0.52, y 0.5` (Werte auf dem Diagramm zwischen 0 und 1).
+- Textzellen (`Spieler`, `Aufgabe`, `Antwort`, `Lösung`), die mit `=`, `+`,
+  `-`, `@`, Tab oder einem Zeilenumbruch beginnen, bekommen ein führendes `'`,
+  damit Excel sie nicht als Formel auswertet. `Frage` und `Punkte` bleiben
+  Zahlen.
+- Unbekannter Token → 404 `game_not_found`, abgelaufen → 410 `game_expired`,
+  jeweils im JSON Fehlerumschlag aus §2.
 
 ### 4.8 `POST /api/games/{id}/close` 🔒
 
