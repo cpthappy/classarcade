@@ -73,7 +73,7 @@ describe("VorlagenPage", () => {
     expect(screen.getByText("Klasse 7")).toBeInTheDocument();
     expect(screen.getAllByText("5 Fragen")).toHaveLength(2);
     expect(screen.getByText("Wie Pflanzen aus Licht Glucose herstellen.")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Übernehmen" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Quiz nutzen" })).toHaveLength(2);
     expect(vi.mocked(fetch)).toHaveBeenCalledWith("/api/templates", { cache: "no-store" });
   });
 
@@ -94,7 +94,7 @@ describe("VorlagenPage", () => {
 
     render(<VorlagenPage />);
 
-    const buttons = await screen.findAllByRole("button", { name: "Übernehmen" });
+    const buttons = await screen.findAllByRole("button", { name: "Quiz nutzen" });
     await userEvent.click(buttons[0]);
 
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith(`/game/${GAME_ID}`));
@@ -122,11 +122,11 @@ describe("VorlagenPage", () => {
 
     render(<VorlagenPage />);
 
-    const buttons = await screen.findAllByRole("button", { name: "Übernehmen" });
+    const buttons = await screen.findAllByRole("button", { name: "Quiz nutzen" });
     await userEvent.click(buttons[0]);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Diese Vorlage gibt es nicht.");
     expect(pushMock).not.toHaveBeenCalled();
-    expect(screen.getAllByRole("button", { name: "Übernehmen" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Quiz nutzen" })).toHaveLength(2);
   });
 });

@@ -21,7 +21,7 @@ export function CollapsiblePreview({ children }: CollapsiblePreviewProps) {
         <div className={styles.text}>
           <h2 className={styles.title}>Fragenvorschau</h2>
           <p className={styles.lead}>
-            Alle Fragen im Spiel. Eingeklappt, damit am Beamer der QR Code im Blick bleibt.
+            Ausklappen, um das Quiz zu sehen und einzelne Fragen neu zu erstellen.
           </p>
         </div>
         <Button

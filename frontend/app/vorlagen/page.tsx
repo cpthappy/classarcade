@@ -128,7 +128,7 @@ export default function VorlagenPage() {
           </>
         }
         title="Vorlagen"
-        lead="Fertige Spiele, die ohne Warten sofort startklar sind. Übernimm eine Vorlage und teile sie mit deiner Klasse."
+        lead="Fertige Quiz, die ohne Warten sofort startklar sind. Nutze eine Vorlage und teile sie mit deiner Klasse."
       />
 
       {copyError ? (
@@ -178,7 +178,7 @@ export default function VorlagenPage() {
                     onClick={() => void copyTemplate(template)}
                     disabled={copyingId !== null}
                   >
-                    {copyingId === template.id ? "Wird übernommen…" : "Übernehmen"}
+                    {copyingId === template.id ? "Quiz wird vorbereitet…" : "Quiz nutzen"}
                   </Button>
                 </div>
               </Card>

@@ -121,7 +121,7 @@ export function AppSidebar({ collapsed, mobileOpen }: AppSidebarProps) {
           </span>
           <span className={styles.itemText}>
             <span className={styles.itemName}>Vorlagen</span>
-            <span className={styles.itemDescription}>Fertige Spiele zum Übernehmen.</span>
+            <span className={styles.itemDescription}>Fertige Quiz zum Nutzen.</span>
           </span>
         </Link>
       </nav>
