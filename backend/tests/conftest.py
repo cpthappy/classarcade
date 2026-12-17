@@ -203,6 +203,7 @@ class TestApp:
         with_questions: bool = True,
         question_types: list[str] | None = None,
         difficulty: str = "medium",
+        time_limit_seconds: int = 20,
         closed: bool = False,
     ) -> tuple[UUID, str]:
         from datetime import datetime, timedelta
@@ -227,6 +228,7 @@ class TestApp:
                         ui_language="de",
                         question_count=count,
                         difficulty=difficulty,
+                        time_limit_seconds=time_limit_seconds,
                         question_types=types,
                         closed_at=now if closed else None,
                         created_at=now,
