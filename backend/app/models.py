@@ -43,6 +43,8 @@ class Game(Base):
     question_count: Mapped[int] = mapped_column(Integer, nullable=False)
     difficulty: Mapped[str | None] = mapped_column(String(10), nullable=True)
     compact: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    stimulus: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    passages: Mapped[list | None] = mapped_column(JSONType, nullable=True)
     time_limit_seconds: Mapped[int] = mapped_column(
         Integer, nullable=False, default=20, server_default="20"
     )

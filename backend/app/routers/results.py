@@ -15,8 +15,9 @@ from app.db import get_session
 from app.deps import is_expired
 from app.errors import ApiError
 from app.models import Answer, Game
-from app.views import questions_from_rows, utc
+from app.views import game_passages, questions_from_rows, utc
 from schemas.api import (
+    PassageSummary,
     PlayerAnswer,
     ResultGame,
     ResultPlayer,
@@ -180,6 +181,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
                 ordinal=question.ordinal,
                 type=question.type,
                 skill=question.skill,
+                passage_id=question.passage_id,
                 prompt=question.prompt,
                 options=options,
                 correct_index=question.correct_index,
@@ -235,6 +237,22 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
     for player in players.values():
         player.answers.sort(key=lambda entry: entry.ordinal)
 
+    passage_rows: list[PassageSummary] = []
+    for passage in game_passages(game):
+        matching = [row for row in question_rows if row.passage_id == passage.id]
+        answered = sum(row.answered for row in matching)
+        correct = sum(row.correct for row in matching)
+        passage_rows.append(
+            PassageSummary(
+                id=passage.id,
+                title=passage.title,
+                questions=len(matching),
+                answered=answered,
+                correct=correct,
+                correct_rate=(correct / answered) if answered else None,
+            )
+        )
+
     view = ResultsView(
         game=ResultGame(
             game_id=game.id,
@@ -245,6 +263,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
             ui_language=game.ui_language,
             difficulty=game.difficulty or "medium",
             compact=bool(game.compact),
+            stimulus=bool(game.stimulus) or bool(game.passages),
             time_limit_seconds=game.time_limit_seconds or 20,
             status=game.status,
             closed_at=utc(game.closed_at) if game.closed_at else None,
@@ -254,5 +273,6 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
         players=sorted(players.values(), key=lambda p: (-p.score, p.player_name)),
         questions=question_rows,
         skills=skill_rows,
+        passages=passage_rows,
     )
     return Response(content=view.model_dump_json(), media_type="application/json")

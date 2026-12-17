@@ -100,6 +100,15 @@ def cloze_question_payload(ordinal: int) -> dict[str, Any]:
     }
 
 
+def stimulus_passage_payload() -> dict[str, Any]:
+    return {
+        "id": "p1",
+        "title": "Photosynthese",
+        "text": "Pflanzen brauchen Licht und Wasser, um Glucose herzustellen.",
+        "format": "plain",
+    }
+
+
 def payload_for(ordinal: int, question_type: str) -> dict[str, Any]:
     if question_type == "multi_select":
         return multi_question_payload(ordinal)
@@ -137,16 +146,21 @@ class FakeGenerator:
             game = await session.get(Game, game_id)
             if game is None:
                 return
+            if game.stimulus and not game.passages:
+                game.passages = [stimulus_passage_payload()]
             types = game.question_types or ["single_choice"]
             for ordinal in range(1, game.question_count + 1):
                 if ordinal in self.fail_ordinals:
                     continue
                 question_type = types[(ordinal - 1) % len(types)]
+                payload = payload_for(ordinal, question_type)
+                if game.stimulus:
+                    payload["passage_id"] = "p1"
                 session.add(
                     GameQuestion(
                         game_id=game_id,
                         ordinal=ordinal,
-                        payload=payload_for(ordinal, question_type),
+                        payload=payload,
                     )
                 )
             if len(self.fail_ordinals) == 0:
@@ -162,10 +176,14 @@ class FakeGenerator:
             game = await session.get(Game, game_id)
             if game is None:
                 return
+            if game.stimulus and not game.passages:
+                game.passages = [stimulus_passage_payload()]
             types = game.question_types or ["single_choice"]
             question_type = types[(ordinal - 1) % len(types)]
             row = await session.get(GameQuestion, (game_id, ordinal))
             payload = payload_for(ordinal, question_type)
+            if game.stimulus:
+                payload["passage_id"] = "p1"
             if row is None:
                 session.add(GameQuestion(game_id=game_id, ordinal=ordinal, payload=payload))
             else:
@@ -204,6 +222,8 @@ class TestApp:
         question_types: list[str] | None = None,
         difficulty: str = "medium",
         time_limit_seconds: int = 20,
+        stimulus: bool = False,
+        passages: list[dict[str, Any]] | None = None,
         closed: bool = False,
     ) -> tuple[UUID, str]:
         from datetime import datetime, timedelta
@@ -229,6 +249,12 @@ class TestApp:
                         question_count=count,
                         difficulty=difficulty,
                         time_limit_seconds=time_limit_seconds,
+                        stimulus=stimulus,
+                        passages=(
+                            passages
+                            if passages is not None
+                            else [stimulus_passage_payload()] if stimulus else None
+                        ),
                         question_types=types,
                         closed_at=now if closed else None,
                         created_at=now,
@@ -238,11 +264,14 @@ class TestApp:
                 if with_questions:
                     for ordinal in range(1, count + 1):
                         question_type = types[(ordinal - 1) % len(types)]
+                        payload = payload_for(ordinal, question_type)
+                        if stimulus:
+                            payload["passage_id"] = "p1"
                         session.add(
                             GameQuestion(
                                 game_id=game_id,
                                 ordinal=ordinal,
-                                payload=payload_for(ordinal, question_type),
+                                payload=payload,
                             )
                         )
                 await session.commit()

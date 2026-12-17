@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from uuid import UUID
 
 import httpx
@@ -24,7 +24,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.config import Settings
 from app.models import Game, GameQuestion
 from app.services.events import EventBus
-from schemas.game import GeneratedQuestion, QuizQuestion
+from schemas.game import (
+    GeneratedQuestion,
+    GeneratedStimulus,
+    Passage,
+    QuizQuestion,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +62,9 @@ class GameContext:
     difficulty: str = "medium"
     compact: bool = False
     time_limit_seconds: int = 20
+    stimulus: bool = False
+    passage_text: str | None = None
+    passage_id: str | None = None
 
 
 DIFFICULTY_HINTS = {
@@ -70,6 +78,12 @@ DIFFICULTY_HINTS = {
 
 
 def context_from_game(game: Game) -> GameContext:
+    passages = game.passages or []
+    first = passages[0] if passages else None
+    raw_text = first.get("text") if isinstance(first, dict) else None
+    raw_id = first.get("id") if isinstance(first, dict) else None
+    passage_text = raw_text if isinstance(raw_text, str) and raw_text else None
+    passage_id = raw_id if isinstance(raw_id, str) and raw_id else None
     return GameContext(
         topic=game.topic,
         grade_level=game.grade_level,
@@ -80,6 +94,9 @@ def context_from_game(game: Game) -> GameContext:
         difficulty=game.difficulty or "medium",
         compact=bool(game.compact),
         time_limit_seconds=game.time_limit_seconds or 20,
+        stimulus=bool(game.stimulus) or bool(passages),
+        passage_text=passage_text,
+        passage_id=passage_id,
     )
 
 
@@ -89,6 +106,7 @@ def question_type_for(context: GameContext, ordinal: int) -> str:
 
 
 PROMPT_SOURCE_CHARS = 6000
+PASSAGE_MAX_CHARS = 1500
 COMPACT_MAX_PROMPT = 90
 COMPACT_MAX_OPTION = 30
 COMPACT_MAX_EXPLANATION = 160
@@ -128,6 +146,8 @@ def build_prompt(
     context: GameContext,
     ordinal: int,
     reference_prompt: str | None = None,
+    *,
+    stimulus_output: bool = False,
 ) -> str:
     lines = [
         f"Thema: {context.topic}",
@@ -221,7 +241,23 @@ def build_prompt(
             "Fragetyp: single_choice. Vier Antwortmöglichkeiten, genau eine ist "
             "richtig, eine kurze Begründung. Setze correct_index."
         )
-    if context.source_text:
+    if context.passage_text:
+        lines.extend(
+            [
+                "Gemeinsame Passage für alle Fragen (Schüler:innen sehen sie vor der Frage):",
+                context.passage_text[:PASSAGE_MAX_CHARS],
+                "Beziehe die Frage auf diese Passage und wiederhole sie nicht im Prompt. "
+                f"Setze passage_id=\"{context.passage_id or 'p1'}\".",
+            ]
+        )
+        if question_type == "cloze":
+            lines.append(
+                "Bei cloze keine Lückensätze wörtlich aus der Passage kopieren; "
+                "die Lösung muss aus der Passage erschlossen werden."
+            )
+    # Stammt die Passage aus der Quelle, ist sie die Grundlage; das lange
+    # Material würde sonst Fragen außerhalb der Passage provozieren.
+    if context.source_text and not context.passage_text:
         lines.extend(
             [
                 "Grundlage ist ausschließlich dieses Material:",
@@ -235,11 +271,29 @@ def build_prompt(
             "Vermeide inhaltliche Dopplungen mit dieser bereits vorhandenen Frage: "
             f"{reference_prompt}"
         )
+    if stimulus_output:
+        lines.extend(
+            [
+                "Zusätzlich zur Frage 1 braucht das Spiel eine gemeinsame Passage "
+                "(80–1500 Zeichen, in sich geschlossen, passend zu Thema, Klassenstufe "
+                "und Sprache). Die Frage 1 muss sich auf diese Passage beziehen und "
+                "ohne Vorwissen aus ihr lösbar sein. Setze passage_id=\"p1\".",
+                "Antworte mit {\"passage\": {\"title\", \"text\", \"format\"}, "
+                "\"question\": {...}} nach dem Schema.",
+            ]
+        )
     lines.append("Antworte nur mit JSON nach dem Schema.")
     return "\n".join(lines)
 
 
-async def call_model(settings: Settings, messages: list[dict], ordinal: int) -> str:
+async def call_model(
+    settings: Settings,
+    messages: list[dict],
+    ordinal: int,
+    *,
+    schema_name: str = "quiz_question",
+    schema: dict | None = None,
+) -> str:
     """Ein Modellaufruf. Wirft ``GenerationError`` bei Transport- oder Formatfehlern."""
     model = settings.model_first if ordinal == 1 else settings.model_questions
     timeout = (
@@ -255,8 +309,8 @@ async def call_model(settings: Settings, messages: list[dict], ordinal: int) -> 
         "response_format": {
             "type": "json_schema",
             "json_schema": {
-                "name": "quiz_question",
-                "schema": GeneratedQuestion.model_json_schema(),
+                "name": schema_name,
+                "schema": schema or GeneratedQuestion.model_json_schema(),
             },
         },
     }
@@ -311,6 +365,7 @@ async def generate_question(
             data = generated.model_dump()
             if "time_limit_seconds" not in generated.model_fields_set:
                 data["time_limit_seconds"] = default_time_limit(context)
+            data["passage_id"] = context.passage_id
             question = QuizQuestion(ordinal=ordinal, **data)
             if context.compact:
                 validate_compact(question)
@@ -331,6 +386,57 @@ async def generate_question(
                 },
             ]
     raise GenerationError(f"Frage {ordinal} konnte nicht erzeugt werden", attempts=2)
+
+
+async def generate_stimulus_question(
+    settings: Settings, context: GameContext
+) -> tuple[Passage, QuizQuestion, int]:
+    """Erzeugt Passage und Frage 1 in einem Aufruf (Stimulus, #63)."""
+    prompt = build_prompt(context, 1, stimulus_output=True)
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": prompt},
+    ]
+    for attempt in (1, 2):
+        content = await call_model(
+            settings,
+            messages,
+            1,
+            schema_name="stimulus_question",
+            schema=GeneratedStimulus.model_json_schema(),
+        )
+        try:
+            generated = GeneratedStimulus.model_validate(json.loads(content))
+            expected = question_type_for(context, 1)
+            if generated.question.type != expected:
+                raise ValueError(
+                    f"Fragetyp {generated.question.type} statt {expected} geliefert"
+                )
+            data = generated.question.model_dump()
+            if "time_limit_seconds" not in generated.question.model_fields_set:
+                data["time_limit_seconds"] = default_time_limit(context)
+            data["passage_id"] = "p1"
+            question = QuizQuestion(ordinal=1, **data)
+            if context.compact:
+                validate_compact(question)
+            passage = Passage(id="p1", **generated.passage.model_dump())
+            return passage, question, attempt
+        except (json.JSONDecodeError, ValidationError, ValueError) as exc:
+            if attempt == 2:
+                raise GenerationError(
+                    f"Stimulus blieb ungültig: {exc}", attempts=2
+                ) from exc
+            messages = [
+                *messages,
+                {"role": "assistant", "content": content},
+                {
+                    "role": "user",
+                    "content": (
+                        f"Die Ausgabe war ungültig: {exc}. Antworte erneut nur mit JSON."
+                    ),
+                },
+            ]
+    raise GenerationError("Stimulus konnte nicht erzeugt werden", attempts=2)
 
 
 class GenerationService:
@@ -378,7 +484,13 @@ class GenerationService:
                 count = game.question_count
                 context = context_from_game(game)
 
-            await self._generate_question(game_id, 1, context=context)
+            if context.stimulus and not context.passage_text:
+                new_context = await self._generate_stimulus(game_id, context)
+                if new_context is None:
+                    return
+                context = new_context
+            else:
+                await self._generate_question(game_id, 1, context=context)
             if count > 1:
                 async with self._session_factory() as session:
                     reference = await self._reference_prompt(session, game_id)
@@ -397,11 +509,26 @@ class GenerationService:
             await self._finalize_safely(game_id)
 
     async def _regenerate(self, game_id: UUID, ordinal: int) -> None:
+        key = (game_id, ordinal)
         try:
+            if ordinal == 1:
+                async with self._session_factory() as session:
+                    game = await session.get(Game, game_id)
+                    if (
+                        game is not None
+                        and game.type == "quiz_race"
+                        and game.stimulus
+                        and not game.passages
+                    ):
+                        await self._generate_stimulus(
+                            game_id, context_from_game(game), reserved=True
+                        )
+                        return
             await self._generate_question(game_id, ordinal, reserved=True)
         except Exception:
             logger.exception("Regenerierung von Frage %s in %s abgebrochen", ordinal, game_id)
         finally:
+            self._running.discard(key)
             await self._finalize_safely(game_id)
 
     async def _finalize_safely(self, game_id: UUID) -> None:
@@ -409,6 +536,51 @@ class GenerationService:
             await self._finalize(game_id)
         except Exception:
             logger.exception("Status für Spiel %s konnte nicht gesetzt werden", game_id)
+
+    async def _generate_stimulus(
+        self, game_id: UUID, context: GameContext, *, reserved: bool = False
+    ) -> GameContext | None:
+        key = (game_id, 1)
+        if not reserved:
+            if key in self._running:
+                return None
+            self._running.add(key)
+        try:
+            try:
+                async with self._semaphore:
+                    passage, question, attempts = await generate_stimulus_question(
+                        self._settings, context
+                    )
+            except GenerationError as exc:
+                logger.warning("Stimulus für Spiel %s bleibt offen: %s", game_id, exc)
+                return None
+            if attempts > 1:
+                logger.info("Stimulus für Spiel %s brauchte %s Versuche", game_id, attempts)
+
+            async with self._session_factory() as session:
+                game = await session.get(Game, game_id)
+                if game is None or game.closed_at is not None:
+                    return None
+                game.passages = [passage.model_dump(mode="json")]
+                row = await session.get(GameQuestion, (game_id, 1))
+                payload = question.model_dump(mode="json")
+                if row is None:
+                    session.add(GameQuestion(game_id=game_id, ordinal=1, payload=payload))
+                else:
+                    row.payload = payload
+                await session.commit()
+            if self._events is not None:
+                self._events.publish(
+                    game_id,
+                    {
+                        "type": "question",
+                        "question": question.to_public(game_id).model_dump(mode="json"),
+                    },
+                )
+            return replace(context, passage_text=passage.text, passage_id=passage.id)
+        finally:
+            if not reserved:
+                self._running.discard(key)
 
     async def _generate_question(
         self,

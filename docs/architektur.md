@@ -136,6 +136,8 @@ games (
   question_count  int not null,
   difficulty      text,                       -- easy | medium | hard (#52)
   compact         boolean,                    -- Kurzmodus (weniger Text)
+  stimulus        boolean,                    -- gemeinsame Passage (#63)
+  passages        jsonb,                      -- [{id, title, text, format, diagram_svg, alt_text}]
   time_limit_seconds int not null default 20, -- Zeitlimit Vorgabe pro Frage (#55)
   question_types  jsonb,                      -- z. B. ["single_choice", "multi_select"]
   source_text     text,                       -- extrahiertes Material (#33), max. 12.000 Zeichen
@@ -218,6 +220,12 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
 - Erweiterung = neues `type` plus neue Felder darunter, `schema_version` hochziehen.
   Bestehende Renderer prüfen `type` und bleiben unberührt. Konkrete Vorschläge für
   den zweiten Typ (Zuordnungsspiel, Lückentext) stehen in `spieltypen.md`.
+- **Stimulus:** Mit `stimulus=true` erzeugt der erste Aufruf Passage und Frage 1
+  gemeinsam (bei gesetztem `source_text` werden die ersten 1500 Zeichen des
+  Quelltexts als Passage genutzt);
+  Fragen 2–n bekommen die Passage in den Prompt und verweisen mit `passage_id`
+  darauf. `passages` stehen in der Spieler-Sicht, die Auswertung aggregiert je
+  Passage.
 - **Fragetypen:** `questions[].type` ist `single_choice` (Default, `correct_index`),
   `multi_select` (`correct_indices`, mindestens zwei), `ordering` (Elemente sortieren,
   `options` in richtiger Reihenfolge, öffentlich gemischt), `anagram` (Lösungswort,

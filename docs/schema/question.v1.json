@@ -101,6 +101,21 @@
       "description": "cloze: eine Lücke pro Platzhalter",
       "title": "Blanks"
     },
+    "passage_id": {
+      "anyOf": [
+        {
+          "maxLength": 10,
+          "pattern": "^p[1-9]\\d*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Optionaler Verweis auf eine gemeinsame Passage am Spiel",
+      "title": "Passage Id"
+    },
     "explanation": {
       "description": "2 bis 3 Sätze: warum die richtige Antwort stimmt und warum die naheliegendste falsche nicht; erscheint erst nach der Antwort",
       "maxLength": 1000,
