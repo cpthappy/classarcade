@@ -1,6 +1,6 @@
 .layout {
   display: grid;
-  align-items: start;
+  align-items: stretch;
   gap: var(--s-4);
 }
 
@@ -63,6 +63,7 @@
 
 .side {
   display: grid;
+  grid-template-rows: 1fr auto;
   gap: var(--s-4);
 }
 
