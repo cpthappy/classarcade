@@ -15,8 +15,9 @@ dann `docs/architektur.md`.
 
 ```sh
 make up            # alles lokal starten (Docker nötig)
-make test          # Ruff, Pytest, Frontend-Typen und -Build
+make test          # Ruff, Pytest, Frontend-Tests, -Typen und -Build
 make backend-test  # nur Pytest
+make frontend-test # nur Frontend-Tests (Vitest)
 make eval          # Generierungs-Eval gegen Fireworks (kostet Tokens)
 make coverage      # Backend-Tests mit Coverage-Report
 make bench         # Backend-Benchmark (API-Latenz, SSE-Fanout; ohne Modellaufrufe)
@@ -25,7 +26,8 @@ make provision     # Server vorbereiten (Ansible)
 make deploy        # Staging ausrollen
 ```
 
-Ohne Docker: `cd backend && python -m pytest` und `cd frontend && npm run typecheck`.
+Ohne Docker: `cd backend && python -m pytest`, `cd frontend && npm test` und
+`cd frontend && npm run typecheck`.
 
 ## Konventionen
 
