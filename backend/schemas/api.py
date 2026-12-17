@@ -7,7 +7,6 @@ Antworten und Auswertung.
 
 from __future__ import annotations
 
-import math
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -20,6 +19,7 @@ from schemas.game import (
     QuestionType,
     QuizQuestion,
     Skill,
+    is_finite_number,
 )
 
 
@@ -144,7 +144,7 @@ class GivenNumber(_ApiModel):
     def value_is_finite_number(cls, value: object) -> object:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError("value muss eine Zahl sein")
-        if not math.isfinite(value):
+        if not is_finite_number(value):
             raise ValueError("value muss eine endliche Zahl sein")
         return value
 

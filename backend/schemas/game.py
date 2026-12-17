@@ -28,6 +28,20 @@ from schemas.svg import MAX_SVG_CHARS, sanitize_svg
 # Bei strukturellen Änderungen am Schema hochzählen; Renderer prüfen die Version.
 SCHEMA_VERSION = 1
 
+def is_finite_number(value: object) -> bool:
+    """True für endliche ``int``/``float``; riesige Ganzzahlen zählen nicht.
+
+    ``math.isfinite`` wirft bei JSON Ganzzahlen wie ``10**400`` einen
+    ``OverflowError`` statt ``False`` zu liefern. Hier wird das abgefangen.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 # BCP-47-nah: "de", "en", "fr-CA". Bewusst locker, aber nicht beliebig.
 LANGUAGE_PATTERN = r"^[a-z]{2,3}(-[A-Za-z]{2,4})?$"
 
@@ -270,7 +284,7 @@ class _AnswerFields(_QuestionFields):
         if value is None or isinstance(value, bool):
             return value
         if isinstance(value, (int, float)):
-            if not math.isfinite(value):
+            if not is_finite_number(value):
                 raise ValueError("correct_value muss eine endliche Zahl sein")
             return value
         raise ValueError("correct_value muss true, false oder eine Zahl sein")
@@ -282,7 +296,7 @@ class _AnswerFields(_QuestionFields):
             return None
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError("tolerance muss eine Zahl sein")
-        if not math.isfinite(value):
+        if not is_finite_number(value):
             raise ValueError("tolerance muss eine endliche Zahl sein")
         return float(value)
 
@@ -404,7 +418,7 @@ class _AnswerFields(_QuestionFields):
                 self.correct_value, (int, float)
             ):
                 raise ValueError("numeric: correct_value muss eine Zahl sein")
-            if not math.isfinite(self.correct_value):
+            if not is_finite_number(self.correct_value):
                 raise ValueError("numeric: correct_value muss eine endliche Zahl sein")
             if self.tolerance is None:
                 raise ValueError("numeric braucht tolerance")
@@ -477,11 +491,7 @@ class QuizQuestion(_AnswerFields):
             }
         if self.type == "numeric":
             value = given.get("value")
-            if (
-                isinstance(value, bool)
-                or not isinstance(value, (int, float))
-                or not math.isfinite(value)
-            ):
+            if not is_finite_number(value):
                 return False
             if self.correct_value is None or isinstance(self.correct_value, bool):
                 return False

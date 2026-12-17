@@ -94,6 +94,10 @@ def test_numeric_schema_regeln() -> None:
     with pytest.raises(ValidationError):
         QuizQuestion.model_validate(_numeric(correct_value=float("inf")))
     with pytest.raises(ValidationError):
+        QuizQuestion.model_validate(_numeric(correct_value=10**400))
+    with pytest.raises(ValidationError):
+        QuizQuestion.model_validate(_numeric(tolerance=10**400))
+    with pytest.raises(ValidationError):
         QuizQuestion.model_validate(_numeric(tolerance=None))
     with pytest.raises(ValidationError):
         QuizQuestion.model_validate(_numeric(tolerance=-0.1))
@@ -195,6 +199,7 @@ def test_numeric_bewertung_und_toleranzgrenzen() -> None:
     assert not question.is_correct_given({"value": True})
     assert not question.is_correct_given({"value": "42"})
     assert not question.is_correct_given({"value": float("nan")})
+    assert not question.is_correct_given({"value": 10**400})
 
     # Dezimalgrenze exakt: 3,14 plus 0,01 ergibt 3,15 ohne Gleitkommafehler.
     precise = QuizQuestion.model_validate(
@@ -290,6 +295,10 @@ def test_numeric_api_flow(test_app) -> None:
         response = _answer(test_app.client, game_id, bad)
         assert response.status_code == 422
         assert response.json()["error"]["code"] == "validation_error"
+
+    huge = _answer(test_app.client, game_id, {"value": 10**400})
+    assert huge.status_code == 422
+    assert huge.json()["error"]["code"] == "validation_error"
 
 
 def test_numeric_idempotenz_int_und_float(test_app) -> None:
