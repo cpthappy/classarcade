@@ -56,6 +56,7 @@ class GameContext:
     question_types: tuple[str, ...] = ("single_choice",)
     difficulty: str = "medium"
     compact: bool = False
+    time_limit_seconds: int = 20
 
 
 DIFFICULTY_HINTS = {
@@ -78,6 +79,7 @@ def context_from_game(game: Game) -> GameContext:
         question_types=tuple(game.question_types or ["single_choice"]),
         difficulty=game.difficulty or "medium",
         compact=bool(game.compact),
+        time_limit_seconds=game.time_limit_seconds or 20,
     )
 
 
@@ -120,6 +122,13 @@ def validate_compact(question: QuizQuestion) -> None:
         raise ValueError("Kurzmodus: time_limit_seconds muss zwischen 10 und 15 liegen")
 
 
+def default_time_limit(context: GameContext) -> int:
+    """Vorgabe fürs Zeitlimit; im Kurzmodus gilt weiterhin 10–15 Sekunden."""
+    if context.compact:
+        return min(max(context.time_limit_seconds, 10), 15)
+    return context.time_limit_seconds
+
+
 def build_prompt(
     context: GameContext,
     ordinal: int,
@@ -158,8 +167,8 @@ def build_prompt(
         compact_line = (
             f"Kurzmodus: prompt höchstens {COMPACT_MAX_PROMPT} Zeichen, jede Option "
             f"höchstens {COMPACT_MAX_OPTION} Zeichen (max. drei Wörter), "
-            "time_limit_seconds 10–15. Wenn ein Diagramm hilft, nutze es statt "
-            "langer Beschreibung."
+            f"time_limit_seconds 10–15 (Standard {default_time_limit(context)}). "
+            "Wenn ein Diagramm hilft, nutze es statt langer Beschreibung."
         )
         if question_type == "cloze":
             compact_line += (
@@ -180,6 +189,11 @@ def build_prompt(
         lines.append(
             "Erklärung: 2–3 Sätze. Erkläre, warum die richtige Antwort stimmt und warum "
             "die naheliegendste falsche Antwort nicht stimmt. Keine Fangfragen."
+        )
+    if not context.compact:
+        lines.append(
+            f"Zeitlimit: Setze time_limit_seconds auf {context.time_limit_seconds} "
+            "Sekunden. Weiche nur ab, wenn die Frage es braucht (erlaubt 5–120)."
         )
     if question_type == "multi_select":
         lines.append(
@@ -318,7 +332,10 @@ async def generate_question(
                 raise ValueError(
                     f"Fragetyp {generated.type} statt {expected} geliefert"
                 )
-            question = QuizQuestion(ordinal=ordinal, **generated.model_dump())
+            data = generated.model_dump()
+            if "time_limit_seconds" not in generated.model_fields_set:
+                data["time_limit_seconds"] = default_time_limit(context)
+            question = QuizQuestion(ordinal=ordinal, **data)
             if context.compact:
                 validate_compact(question)
             return question, attempt

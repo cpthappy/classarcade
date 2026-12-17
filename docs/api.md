@@ -172,6 +172,7 @@ kommt über `/events` oder den Snapshot.
   "ui_language": "de",
   "difficulty": "medium",
   "compact": false,
+  "time_limit_seconds": 20,
   "question_types": ["single_choice", "multi_select"],
   "source": { "type": "url", "url": "https://example.org/photosynthese" }
 }
@@ -186,6 +187,7 @@ kommt über `/events` oder den Snapshot.
 | `ui_language` | ja | Sprache der Oberfläche |
 | `difficulty` | nein | `easy`, `medium` (Default) oder `hard`; steuert den Prompt (Grundlagen vs. Transfer) |
 | `compact` | nein | Kurzmodus (`true`): Prompt ≤ 90 Zeichen, Option ≤ 30 Zeichen, Erklärung ≤ 160 Zeichen, `time_limit_seconds` 10–15; Verstöße lösen den Retry aus |
+| `time_limit_seconds` | nein | 5–120, Default 20. Spielweite Vorgabe für das Zeitlimit aller Fragen; der Prompt nennt sie, das Modell darf pro Frage abweichen. Im Kurzmodus gilt weiterhin 10–15. |
 | `question_types` | nein | `single_choice`, `multi_select`, `ordering`, `anagram`, `true_false`, `cloze`, `short_answer`, `numeric` (bis zu acht); wird reihum auf die Fragen verteilt. Default: `["single_choice"]` |
 | `source` | nein | `type`: `url` oder `youtube`; `url` http(s). Das Material wird bei der Erstellung extrahiert und im Spiel gespeichert. |
 
@@ -204,6 +206,7 @@ Zeichen. Ein eigener Titel der Lehrkraft wäre eine Vertragsänderung an dieser 
   "expected_question_count": 5,
   "difficulty": "medium",
   "compact": false,
+  "time_limit_seconds": 20,
   "created_at": "2026-12-15T11:50:00Z",
   "expires_at": "2026-12-22T11:50:00Z"
 }
@@ -225,7 +228,7 @@ Spiel aus einer Datei, `multipart/form-data`:
 | Feld | Pflicht | Regel |
 |---|---|---|
 | `file` | ja | PDF, DOCX, TXT oder MD, maximal 5 MB |
-| `topic`, `grade_level`, `question_count`, `content_language`, `ui_language` | ja | wie §4.1 (inkl. optional `difficulty`, `compact`, `question_types`) |
+| `topic`, `grade_level`, `question_count`, `content_language`, `ui_language` | ja | wie §4.1 (inkl. optional `difficulty`, `compact`, `time_limit_seconds`, `question_types`) |
 
 Antwort wie §4.1 (201 + `result_token`). Fehler: 413 `source_too_large`,
 422 `source_unreadable`.
@@ -250,6 +253,7 @@ SSE-Event kommt — ein Format, zwei Transportwege.
 {
   "status": "generating",
   "expected_question_count": 5,
+  "time_limit_seconds": 20,
   "created_at": "2026-12-15T11:50:00Z",
   "expires_at": "2026-12-22T11:50:00Z",
   "game": {
@@ -363,6 +367,7 @@ Vollansicht für die Lehrkraft: Vorschau, Regenerate-Buttons, Lösungen.
 {
   "status": "partial",
   "expected_question_count": 5,
+  "time_limit_seconds": 20,
   "missing_ordinals": [4],
   "created_at": "2026-12-15T11:50:00Z",
   "expires_at": "2026-12-22T11:50:00Z",
@@ -522,6 +527,7 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
     "ui_language": "de",
     "difficulty": "medium",
     "compact": false,
+    "time_limit_seconds": 20,
     "status": "ready",
     "closed_at": null,
     "created_at": "2026-12-15T11:50:00Z",
@@ -669,7 +675,7 @@ Beendet ein Spiel für die Klasse (z. B. nach der Stunde).
 | Ort | Änderung |
 |---|---|
 | `answers` | zusätzliche Spalte `player_id uuid not null`, Unique-Index `(game_id, player_id, item_ref)` |
-| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47), `difficulty` (#52), `closed_at` (#54), `compact` (Kurzmodus); Migrationen `0002`–`0007` |
+| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47), `difficulty` (#52), `closed_at` (#54), `compact` (Kurzmodus), `time_limit_seconds` (#55); Migrationen `0002`–`0008` |
 | `games_questions` | unverändert |
 | `backend/schemas/api.py` | **neu in M2**: Request/Response-Modelle für alle Endpunkte oben |
 | `backend/app/routers/` | **neu in M2**: `games.py`, `answers.py`, `results.py` — ohne `/api`-Präfix in `main.py` einbinden |

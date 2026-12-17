@@ -46,6 +46,12 @@ class GameCreate(_ApiModel):
         default=False,
         description="Kurzmodus: kurze Fragen/Optionen/Erklärungen, knappes Zeitlimit",
     )
+    time_limit_seconds: int = Field(
+        default=20,
+        ge=5,
+        le=120,
+        description="Zeitlimit pro Frage in Sekunden; Vorgabe für den Prompt",
+    )
     source: SourceInput | None = None
     question_types: list[QuestionType] = Field(
         default_factory=lambda: ["single_choice"],
@@ -69,6 +75,7 @@ class GameCreated(_ApiModel):
     expected_question_count: int
     difficulty: Difficulty = "medium"
     compact: bool = False
+    time_limit_seconds: int = 20
     created_at: datetime
     expires_at: datetime
 
@@ -76,6 +83,7 @@ class GameCreated(_ApiModel):
 class PlaySnapshot(_ApiModel):
     status: str
     expected_question_count: int
+    time_limit_seconds: int = 20
     created_at: datetime
     expires_at: datetime
     game: PublicQuizRaceGame | None
@@ -101,6 +109,7 @@ class GameView(_ApiModel):
 class FullGameView(_ApiModel):
     status: str
     expected_question_count: int
+    time_limit_seconds: int = 20
     missing_ordinals: list[int]
     created_at: datetime
     expires_at: datetime
@@ -199,6 +208,7 @@ class ResultGame(_ApiModel):
     ui_language: str
     difficulty: Difficulty = "medium"
     compact: bool = False
+    time_limit_seconds: int = 20
     status: str
     closed_at: datetime | None = None
     created_at: datetime
