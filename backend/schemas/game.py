@@ -17,6 +17,7 @@ from __future__ import annotations
 import math
 import random
 import re
+from decimal import Decimal, InvalidOperation
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -26,6 +27,20 @@ from schemas.svg import MAX_SVG_CHARS, sanitize_svg
 
 # Bei strukturellen Änderungen am Schema hochzählen; Renderer prüfen die Version.
 SCHEMA_VERSION = 1
+
+def is_finite_number(value: object) -> bool:
+    """True für endliche ``int``/``float``; riesige Ganzzahlen zählen nicht.
+
+    ``math.isfinite`` wirft bei JSON Ganzzahlen wie ``10**400`` einen
+    ``OverflowError`` statt ``False`` zu liefern. Hier wird das abgefangen.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
 
 # BCP-47-nah: "de", "en", "fr-CA". Bewusst locker, aber nicht beliebig.
 LANGUAGE_PATTERN = r"^[a-z]{2,3}(-[A-Za-z]{2,4})?$"
@@ -43,6 +58,8 @@ QuestionType = Literal[
     "anagram",
     "true_false",
     "cloze",
+    "short_answer",
+    "numeric",
     "hotspot",
 ]
 Skill = Literal["recall", "understand", "apply", "analyze"]
@@ -209,7 +226,8 @@ class _QuestionFields(_BaseModel):
             "single_choice: genau eine Antwort; multi_select: mehrere; "
             "ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort; "
             "true_false: Aussage richtig/falsch; cloze: Lückentext; "
-            "hotspot: Tippen auf eine Stelle im Diagramm"
+            "short_answer: freie Kurzantwort mit akzeptierten Schreibweisen; "
+            "numeric: Zahl mit Toleranz; hotspot: Tippen auf eine Stelle im Diagramm"
         ),
     )
     prompt: str = Field(min_length=1, max_length=500)
@@ -219,7 +237,8 @@ class _QuestionFields(_BaseModel):
         max_length=6,
         description=(
             "Antwortmöglichkeiten (single/multi) bzw. Elemente in richtiger "
-            "Reihenfolge (ordering); bei anagram/cloze/true_false nicht gesetzt"
+            "Reihenfolge (ordering); bei anagram/cloze/true_false/short_answer/"
+            "numeric nicht gesetzt"
         ),
     )
     text: str | None = Field(
@@ -346,7 +365,8 @@ def scramble_letters(game_id: UUID, ordinal: int, solution: str) -> str:
 
 
 class _AnswerFields(_QuestionFields):
-    """Lösungsfelder — je nach ``type`` Index, Indexliste, Reihenfolge, Wort, Bool oder Lücken."""
+    """Lösungsfelder — je nach ``type`` Index, Indexliste, Reihenfolge, Wort, Bool,
+    Zahl oder Lücken."""
 
     correct_index: int | None = Field(
         default=None,
@@ -363,10 +383,64 @@ class _AnswerFields(_QuestionFields):
         max_length=30,
         description="anagram: Lösungswort (nur Buchstaben, 2–30 Zeichen)",
     )
-    correct_value: bool | None = Field(
+    correct_value: bool | int | float | None = Field(
         default=None,
-        description="true_false: true = Aussage stimmt, false = stimmt nicht",
+        description=(
+            "true_false: true = Aussage stimmt, false = stimmt nicht; "
+            "numeric: richtige Zahl"
+        ),
     )
+    accepted_answers: list[str] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=6,
+        description=(
+            "short_answer: 1 bis 6 akzeptierte Schreibweisen (erste ist die Lösung); "
+            "Vergleich ohne Groß und Kleinschreibung; nie an Spieler:innen ausliefern"
+        ),
+    )
+    tolerance: float | None = Field(
+        default=None,
+        ge=0,
+        description="numeric: erlaubte Abweichung vom correct_value (inklusive)",
+    )
+
+    @field_validator("accepted_answers")
+    @classmethod
+    def accepted_answers_are_valid(cls, values: list[str] | None) -> list[str] | None:
+        if values is None:
+            return None
+        cleaned = [value.strip() for value in values]
+        if any(not value for value in cleaned):
+            raise ValueError("accepted_answers dürfen nicht leer sein")
+        if any(len(value) > 60 for value in cleaned):
+            raise ValueError("accepted_answers höchstens 60 Zeichen lang")
+        normalized = [" ".join(value.split()).casefold() for value in cleaned]
+        if len(set(normalized)) != len(normalized):
+            raise ValueError("accepted_answers müssen eindeutig sein")
+        return cleaned
+
+    @field_validator("correct_value", mode="before")
+    @classmethod
+    def correct_value_is_bool_or_number(cls, value: object) -> object:
+        if value is None or isinstance(value, bool):
+            return value
+        if isinstance(value, (int, float)):
+            if not is_finite_number(value):
+                raise ValueError("correct_value muss eine endliche Zahl sein")
+            return value
+        raise ValueError("correct_value muss true, false oder eine Zahl sein")
+
+    @field_validator("tolerance", mode="before")
+    @classmethod
+    def tolerance_is_finite_number(cls, value: object) -> object:
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("tolerance muss eine Zahl sein")
+        if not is_finite_number(value):
+            raise ValueError("tolerance muss eine endliche Zahl sein")
+        return float(value)
 
     @model_validator(mode="after")
     def answers_match_type(self) -> _AnswerFields:
@@ -383,14 +457,20 @@ class _AnswerFields(_QuestionFields):
             "ordering",
             "anagram",
             "true_false",
+            "short_answer",
+            "numeric",
             "hotspot",
         } and (self.text is not None or self.blanks is not None):
             raise ValueError(f"{self.type} nutzt kein text/blanks")
         if (
-            self.type in {"single_choice", "multi_select", "ordering", "anagram", "cloze"}
+            self.type not in {"true_false", "numeric"}
             and self.correct_value is not None
         ):
             raise ValueError(f"{self.type} nutzt kein correct_value")
+        if self.type != "short_answer" and self.accepted_answers is not None:
+            raise ValueError(f"{self.type} nutzt kein accepted_answers")
+        if self.type != "numeric" and self.tolerance is not None:
+            raise ValueError(f"{self.type} nutzt keine tolerance")
         if self.type != "hotspot" and self.hotspot is not None:
             raise ValueError(f"{self.type} nutzt kein hotspot")
 
@@ -451,8 +531,42 @@ class _AnswerFields(_QuestionFields):
                 or self.solution is not None
             ):
                 raise ValueError("true_false nutzt kein correct_index/solution")
+            if not isinstance(self.correct_value, bool):
+                raise ValueError("true_false braucht correct_value als true oder false")
+            return self
+
+        if self.type == "short_answer":
+            if options:
+                raise ValueError("short_answer nutzt keine options")
+            if (
+                self.correct_index is not None
+                or self.correct_indices is not None
+                or self.solution is not None
+            ):
+                raise ValueError("short_answer nutzt kein correct_index/solution")
+            if not self.accepted_answers:
+                raise ValueError("short_answer braucht accepted_answers")
+            return self
+
+        if self.type == "numeric":
+            if options:
+                raise ValueError("numeric nutzt keine options")
+            if (
+                self.correct_index is not None
+                or self.correct_indices is not None
+                or self.solution is not None
+            ):
+                raise ValueError("numeric nutzt kein correct_index/solution")
             if self.correct_value is None:
-                raise ValueError("true_false braucht correct_value")
+                raise ValueError("numeric braucht correct_value")
+            if isinstance(self.correct_value, bool) or not isinstance(
+                self.correct_value, (int, float)
+            ):
+                raise ValueError("numeric: correct_value muss eine Zahl sein")
+            if not is_finite_number(self.correct_value):
+                raise ValueError("numeric: correct_value muss eine endliche Zahl sein")
+            if self.tolerance is None:
+                raise ValueError("numeric braucht tolerance")
             return self
 
         if self.type == "hotspot":
@@ -540,6 +654,29 @@ class QuizQuestion(_AnswerFields):
         if self.type == "cloze":
             correct = [blank.correct_index for blank in (self.blanks or [])]
             return given.get("blanks") == correct
+        if self.type == "short_answer":
+            text = given.get("text")
+            if not isinstance(text, str):
+                return False
+            normalized = " ".join(text.split()).casefold()
+            return normalized in {
+                " ".join(answer.split()).casefold()
+                for answer in (self.accepted_answers or [])
+            }
+        if self.type == "numeric":
+            value = given.get("value")
+            if not is_finite_number(value):
+                return False
+            if self.correct_value is None or isinstance(self.correct_value, bool):
+                return False
+            tolerance = self.tolerance if self.tolerance is not None else 0.0
+            try:
+                difference = abs(
+                    Decimal(str(value)) - Decimal(str(self.correct_value))
+                )
+                return difference <= Decimal(str(tolerance))
+            except InvalidOperation:
+                return False
         if self.type == "hotspot":
             x, y = given.get("x"), given.get("y")
             if (

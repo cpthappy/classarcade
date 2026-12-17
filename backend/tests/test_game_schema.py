@@ -10,7 +10,9 @@ from pydantic import ValidationError
 
 from schemas.game import (
     SCHEMA_VERSION,
+    GeneratedQuestion,
     PublicQuizRaceGame,
+    QuizQuestion,
     QuizRaceGame,
 )
 
@@ -194,6 +196,15 @@ def test_json_schema_ist_renderer_vertrag() -> None:
     public_props = PublicQuizRaceGame.model_json_schema()["$defs"]["PublicQuestion"]["properties"]
     assert "correct_index" not in public_props
     assert "explanation" not in public_props
+
+
+def test_generated_question_ist_quiz_question_ohne_ordinal() -> None:
+    quiz_fields = set(QuizQuestion.model_json_schema()["properties"])
+    generated_fields = set(GeneratedQuestion.model_json_schema()["properties"])
+
+    assert generated_fields == quiz_fields - {"ordinal"}
+    question = {key: value for key, value in payload()["questions"][0].items() if key != "ordinal"}
+    assert GeneratedQuestion.model_validate(question).prompt
 
 
 def test_skill_default_und_validierung() -> None:

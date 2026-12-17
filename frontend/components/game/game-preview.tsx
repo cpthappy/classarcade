@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -68,7 +69,12 @@ function QuestionAnswers({ question }: { question: PreviewQuestion }) {
                 className={correct ? `${styles.option} ${styles.correct}` : styles.option}
               >
                 <span className={styles.letter}>{LETTERS[index] ?? index + 1}</span>
-                <span className={styles.optionText}>{option}</span>
+                <RichText
+                  text={option}
+                  format={question.format}
+                  inline
+                  className={styles.optionText}
+                />
                 {correct ? <span className={styles.correctBadge}>Richtig</span> : null}
               </li>
             );
@@ -86,7 +92,12 @@ function QuestionAnswers({ question }: { question: PreviewQuestion }) {
           {options.map((option, index) => (
             <li key={index} className={`${styles.option} ${styles.correct}`}>
               <span className={styles.letter}>{index + 1}</span>
-              <span className={styles.optionText}>{option}</span>
+              <RichText
+                text={option}
+                format={question.format}
+                inline
+                className={styles.optionText}
+              />
             </li>
           ))}
         </ol>
@@ -99,7 +110,12 @@ function QuestionAnswers({ question }: { question: PreviewQuestion }) {
       <div className={styles.answerBlock}>
         <span className={styles.answerLabel}>Lösungswort</span>
         <p className={`${styles.option} ${styles.correct}`}>
-          <span className={styles.optionText}>{question.solution ?? "Keine Lösung"}</span>
+          <RichText
+            text={question.solution ?? "Keine Lösung"}
+            format={question.format}
+            inline
+            className={styles.optionText}
+          />
           <span className={styles.correctBadge}>Richtig</span>
         </p>
       </div>
@@ -163,7 +179,7 @@ function QuestionAnswers({ question }: { question: PreviewQuestion }) {
                         : styles.blankOption
                     }
                   >
-                    {option}
+                    <RichText text={option} format={question.format} inline />
                   </span>
                 ))}
               </span>
@@ -563,7 +579,9 @@ export function GamePreview({ gameId }: GamePreviewProps) {
                   </div>
                 </div>
 
-                <p className={styles.prompt}>{question.prompt}</p>
+                <p className={styles.prompt}>
+                  <RichText text={question.prompt} format={question.format} inline />
+                </p>
 
                 {question.diagram_svg ? (
                   <div
@@ -574,11 +592,11 @@ export function GamePreview({ gameId }: GamePreviewProps) {
                   />
                 ) : null}
 
-                <QuestionAnswers question={question} />
+<QuestionAnswers question={question} />
 
                 <div className={styles.explanation}>
                   <span className={styles.explanationLabel}>Erklärung</span>
-                  <p>{question.explanation}</p>
+                  <RichText text={question.explanation} format={question.format} />
                 </div>
               </Card>
             </li>
