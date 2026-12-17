@@ -8,6 +8,8 @@ Geschrieben werden:
 
 - ``game.v1.json`` — volle Sicht von ``QuizRaceGame``
 - ``game.v1.public.json`` — Spieler-Sicht von ``PublicQuizRaceGame``
+- ``game.v1.match_pairs.json`` — volle Sicht von ``MatchPairsGame``
+- ``game.v1.match_pairs.public.json`` — Spieler-Sicht von ``PublicMatchPairsGame``
 - ``question.v1.json`` — Generierungs-Schema von ``GeneratedQuestion`` (ohne ``ordinal``)
 - ``api.v1.json`` — alle Request/Response-Modelle aus :mod:`schemas.api` unter ``$defs``
 """
@@ -20,7 +22,13 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from schemas import api
-from schemas.game import GeneratedQuestion, PublicQuizRaceGame, QuizRaceGame
+from schemas.game import (
+    GeneratedQuestion,
+    MatchPairsGame,
+    PublicMatchPairsGame,
+    PublicQuizRaceGame,
+    QuizRaceGame,
+)
 
 SCHEMA_DIR = Path(__file__).resolve().parents[2] / "docs" / "schema"
 
@@ -81,6 +89,11 @@ def main() -> None:
     written = [
         _write("game.v1.json", QuizRaceGame.model_json_schema()),
         _write("game.v1.public.json", PublicQuizRaceGame.model_json_schema()),
+        _write("game.v1.match_pairs.json", MatchPairsGame.model_json_schema()),
+        _write(
+            "game.v1.match_pairs.public.json",
+            PublicMatchPairsGame.model_json_schema(),
+        ),
         _write("question.v1.json", GeneratedQuestion.model_json_schema()),
         _write("api.v1.json", api_schema()),
     ]

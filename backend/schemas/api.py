@@ -7,14 +7,21 @@ Antworten und Auswertung.
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from schemas.game import (
+    FeedbackMode,
+    GameType,
+    HotspotArea,
     LanguageCode,
+    MatchPair,
+    Passage,
+    PublicMatchPairsGame,
     PublicQuizRaceGame,
     QuestionType,
     QuizQuestion,
@@ -35,6 +42,10 @@ class SourceInput(_ApiModel):
 
 
 class GameCreate(_ApiModel):
+    type: GameType = Field(
+        default="quiz_race",
+        description="quiz_race oder match_pairs (Zuordnungsspiel)",
+    )
     topic: str = Field(min_length=3, max_length=200)
     grade_level: str = Field(min_length=1, max_length=50)
     question_count: int = Field(default=5, ge=1, le=10)
@@ -44,6 +55,17 @@ class GameCreate(_ApiModel):
     compact: bool = Field(
         default=False,
         description="Kurzmodus: kurze Fragen/Optionen/Erklärungen, knappes Zeitlimit",
+    )
+    stimulus: bool = Field(
+        default=False,
+        description=(
+            "Gemeinsame Passage: erzeugt eine Passage (oder nutzt das Quellmaterial) "
+            "und verweist alle Fragen darauf"
+        ),
+    )
+    feedback: FeedbackMode = Field(
+        default="immediate",
+        description="immediate: Rückmeldung nach jeder Antwort; end: erst nach Abgabe",
     )
     time_limit_seconds: int = Field(
         default=20,
@@ -55,7 +77,7 @@ class GameCreate(_ApiModel):
     question_types: list[QuestionType] = Field(
         default_factory=lambda: ["single_choice"],
         min_length=1,
-        max_length=6,
+        max_length=7,
         description="Erlaubte Fragetypen; werden reihum auf die Fragen verteilt",
     )
 
@@ -66,14 +88,25 @@ class GameCreate(_ApiModel):
             raise ValueError("question_types dürfen sich nicht wiederholen")
         return values
 
+    @model_validator(mode="after")
+    def match_pairs_count_valid(self) -> GameCreate:
+        if self.type == "match_pairs" and not 3 <= self.question_count <= 6:
+            raise ValueError("match_pairs braucht 3 bis 6 Paare (question_count)")
+        if self.type == "match_pairs" and self.stimulus:
+            raise ValueError("match_pairs unterstützt keinen stimulus")
+        return self
+
 
 class GameCreated(_ApiModel):
     game_id: UUID
+    type: str = "quiz_race"
     status: Literal["generating"]
     result_token: str
     expected_question_count: int
     difficulty: Difficulty = "medium"
     compact: bool = False
+    stimulus: bool = False
+    feedback: FeedbackMode = "immediate"
     time_limit_seconds: int = 20
     created_at: datetime
     expires_at: datetime
@@ -82,10 +115,12 @@ class GameCreated(_ApiModel):
 class PlaySnapshot(_ApiModel):
     status: str
     expected_question_count: int
+    stimulus: bool = False
+    feedback: FeedbackMode = "immediate"
     time_limit_seconds: int = 20
     created_at: datetime
     expires_at: datetime
-    game: PublicQuizRaceGame | None
+    game: PublicQuizRaceGame | PublicMatchPairsGame | None
 
 
 class GameView(_ApiModel):
@@ -102,12 +137,19 @@ class GameView(_ApiModel):
     content_language: str
     ui_language: str
     grade_level: str
-    questions: list[QuizQuestion]
+    feedback: FeedbackMode = "immediate"
+    passages: list[Passage] = Field(default_factory=list)
+    questions: list[QuizQuestion] = Field(default_factory=list)
+    pairs: list[MatchPair] = Field(default_factory=list)
+    extra_right: list[str] = Field(default_factory=list)
+    time_limit_seconds: int = 20
 
 
 class FullGameView(_ApiModel):
     status: str
     expected_question_count: int
+    stimulus: bool = False
+    feedback: FeedbackMode = "immediate"
     time_limit_seconds: int = 20
     missing_ordinals: list[int]
     created_at: datetime
@@ -139,14 +181,41 @@ class GivenBlanks(_ApiModel):
     blanks: list[Annotated[int, Field(ge=0)]] = Field(min_length=1, max_length=4)
 
 
-GivenAnswer = GivenIndex | GivenIndices | GivenOrder | GivenText | GivenValue | GivenBlanks
+class GivenRight(_ApiModel):
+    right_id: str = Field(pattern=r"^r[1-9]\d*$", max_length=10)
+
+
+class GivenPoint(_ApiModel):
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+
+    @field_validator("x", "y", mode="before")
+    @classmethod
+    def coordinate_is_finite_number(cls, value: object) -> object:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("Koordinate muss eine Zahl sein")
+        if not math.isfinite(value):
+            raise ValueError("Koordinate muss endlich sein")
+        return value
+
+
+GivenAnswer = (
+    GivenIndex
+    | GivenIndices
+    | GivenOrder
+    | GivenText
+    | GivenValue
+    | GivenBlanks
+    | GivenRight
+    | GivenPoint
+)
 
 
 class AnswerSubmit(_ApiModel):
     game_id: UUID
     player_id: UUID
     player_name: str = Field(min_length=1, max_length=40)
-    item_ref: str = Field(pattern=r"^q[1-9][0-9]*$")
+    item_ref: str = Field(pattern=r"^[qp][1-9][0-9]*$", max_length=10)
     given: GivenAnswer
 
 
@@ -159,6 +228,8 @@ class AnswerFeedback(_ApiModel):
     correct_value: bool | None = None
     correct_blanks: list[int] | None = None
     blank_results: list[bool] | None = None
+    correct_right_id: str | None = None
+    correct_hotspot: HotspotArea | None = None
     explanation: str
     points: int
     total_score: int
@@ -175,8 +246,18 @@ class CloseResponse(_ApiModel):
     closed_at: datetime
 
 
+class QuestionImageResponse(_ApiModel):
+    game_id: UUID
+    ordinal: int
+    image_url: str
+    content_type: str
+    size_bytes: int
+    alt_text: str | None = None
+
+
 class ResultGame(_ApiModel):
     game_id: UUID
+    type: str = "quiz_race"
     title: str
     topic: str
     grade_level: str
@@ -184,6 +265,8 @@ class ResultGame(_ApiModel):
     ui_language: str
     difficulty: Difficulty = "medium"
     compact: bool = False
+    stimulus: bool = False
+    feedback: FeedbackMode = "immediate"
     time_limit_seconds: int = 20
     status: str
     closed_at: datetime | None = None
@@ -195,12 +278,17 @@ class PlayerAnswer(_ApiModel):
     """Eine gegebene Antwort, aus Sicht der Auswertung."""
 
     ordinal: int
+    pair_id: str | None = None
     given_index: int | None = None
     given_indices: list[int] | None = None
     given_order: list[int] | None = None
     given_text: str | None = None
     given_value: bool | None = None
     given_blanks: list[int] | None = None
+    given_right_id: str | None = None
+    given_x: float | None = None
+    given_y: float | None = None
+    attempts: int = 1
     correct: bool
     points: int
 
@@ -218,6 +306,7 @@ class ResultQuestion(_ApiModel):
     ordinal: int
     type: QuestionType = "single_choice"
     skill: Skill = "understand"
+    passage_id: str | None = None
     prompt: str
     options: list[str] = Field(default_factory=list)
     correct_index: int | None = None
@@ -229,6 +318,7 @@ class ResultQuestion(_ApiModel):
     correct_value: bool | None = None
     correct_blanks: list[int] | None = None
     blank_counts: list[list[int]] | None = None
+    hotspot: HotspotArea | None = None
     explanation: str
     answered: int
     correct: int
@@ -247,11 +337,34 @@ class SkillSummary(_ApiModel):
     correct_rate: float | None
 
 
+class PassageSummary(_ApiModel):
+    id: str
+    title: str | None = None
+    questions: int
+    answered: int
+    correct: int
+    correct_rate: float | None
+
+
+class ResultPair(_ApiModel):
+    id: str
+    left: str
+    right: str
+    rights: list[str] = Field(default_factory=list)
+    answered: int
+    correct: int
+    correct_rate: float | None
+    attempts: int = 0
+    given_counts: list[int] = Field(default_factory=list)
+
+
 class ResultsView(_ApiModel):
     game: ResultGame
     players: list[ResultPlayer]
     questions: list[ResultQuestion]
     skills: list[SkillSummary] = Field(default_factory=list)
+    passages: list[PassageSummary] = Field(default_factory=list)
+    pairs: list[ResultPair] = Field(default_factory=list)
 
 
 class ErrorBody(_ApiModel):

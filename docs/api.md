@@ -2,7 +2,8 @@
 
 **Stand:** 15.12.2026 · **Status:** Entwurf zur Abnahme durch Stream A, B und C
 **Grundlage:** `architektur.md` §2–§3 · Spiel-JSON: `backend/schemas/game.py`,
-`docs/schema/game.v1.json`, `docs/schema/game.v1.public.json` ·
+`docs/schema/game.v1.json`, `docs/schema/game.v1.public.json`,
+`docs/schema/game.v1.match_pairs.json`, `docs/schema/game.v1.match_pairs.public.json` ·
 Generierungs-Schema: `docs/schema/question.v1.json` ·
 HTTP-Modelle: `backend/schemas/api.py`, `docs/schema/api.v1.json`
 **Abgeglichen mit:** `backend/app/main.py`, `backend/app/config.py`, `Caddyfile`,
@@ -100,13 +101,17 @@ Spiels geliefert, wenn das Spiel bekannt ist, sonst Deutsch.
 | 401 | `invalid_token` | `result_token` fehlt oder passt nicht |
 | 404 | `game_not_found` | unbekannte `game_id` oder unbekannter Token — **nie** unterscheiden |
 | 404 | `question_not_found` | `ordinal` außerhalb von `1..expected_question_count` |
+| 404 | `pair_not_found` | `item_ref` verweist auf kein Paar (nur `match_pairs`) |
+| 404 | `image_not_found` | kein Bild zu dieser Frage hochgeladen |
 | 409 | `answer_already_submitted` | für dieses Item liegt bereits eine **andere** Antwort vor |
-| 409 | `game_not_ready` | Aktion setzt `status=ready` voraus (z. B. Auswertung) |
+| 409 | `game_not_ready` | Aktion setzt `status=ready` voraus (z. B. Auswertung, Bild-Upload zu noch nicht erzeugter Frage) |
 | 410 | `game_expired` | `expires_at` überschritten |
 | 410 | `game_closed` | Lehrkraft hat das Spiel beendet (`closed_at`) |
 | 413 | `source_too_large` | Datei oder Download über 5 MB |
 | 413 | `request_too_large` | Request-Body über 6 MB (DoS-Schutz, Middleware) |
+| 413 | `image_too_large` | Bild-Upload über 2 MB |
 | 422 | `validation_error` | Pydantic-Validierung; `details` enthält die Feldpfade |
+| 422 | `image_invalid` | kein JPEG/PNG/WebP (SVG wird abgelehnt) |
 | 422 | `source_unreadable` | Quelle nicht lesbar: Scan ohne Text, Seite ohne Text, kein Transkript, SSRF-Abwehr |
 | 429 | `rate_limited` | zu viele Anfragen (Rate-Limit); `Retry-After`-Header sagt, wann es wieder geht |
 | 502 | `generation_failed` | Modell liefert nach Retry kein gültiges Spiel |
@@ -146,6 +151,8 @@ damit Compose-Healthcheck und Deploy-Skripte nicht angefasst werden müssen.
 | `GET` | `/api/games/{id}/events` | beide | SSE: neue Fragen und Statuswechsel live |
 | `GET` | `/api/games/{id}` | Lehrkraft 🔒 | Vollansicht inkl. Lösungen, `missing_ordinals` |
 | `POST` | `/api/games/{id}/questions/{ordinal}/regenerate` | Lehrkraft 🔒 | eine Frage neu erzeugen |
+| `POST` | `/api/games/{id}/questions/{ordinal}/image` | Lehrkraft 🔒 | eigenes Bild (JPEG/PNG/WebP, ≤ 2 MB) an eine Frage hängen |
+| `GET` | `/api/media/questions/{id}/{ordinal}` | Spieler:in | hochgeladenes Bild, tokenfrei mit Cache-Header |
 | `POST` | `/api/answers` | Spieler:in | Antwort abgeben, sofortiges Feedback |
 | `GET` | `/api/results/{token}` | Lehrkraft 🔒 | Auswertung pro Frage und pro Person |
 | `POST` | `/api/games/{id}/close` | Lehrkraft 🔒 | Spiel beenden; danach 410 `game_closed`, Auswertung bleibt lesbar |
@@ -167,6 +174,7 @@ kommt über `/events` oder den Snapshot.
 
 ```json
 {
+  "type": "quiz_race",
   "topic": "Photosynthese",
   "grade_level": "Klasse 7",
   "question_count": 5,
@@ -174,6 +182,8 @@ kommt über `/events` oder den Snapshot.
   "ui_language": "de",
   "difficulty": "medium",
   "compact": false,
+  "stimulus": false,
+  "feedback": "immediate",
   "time_limit_seconds": 20,
   "question_types": ["single_choice", "multi_select"],
   "source": { "type": "url", "url": "https://example.org/photosynthese" }
@@ -182,6 +192,7 @@ kommt über `/events` oder den Snapshot.
 
 | Feld | Pflicht | Regel |
 |---|---|---|
+| `type` | nein | `quiz_race` (Default) oder `match_pairs` (Zuordnungsspiel) |
 | `topic` | ja | 3–200 Zeichen |
 | `grade_level` | ja | 1–50 Zeichen, freier Text („Klasse 7", „Jgst. 9") |
 | `question_count` | ja | 1–10, MVP-Default im Frontend: 5 |
@@ -189,8 +200,10 @@ kommt über `/events` oder den Snapshot.
 | `ui_language` | ja | Sprache der Oberfläche |
 | `difficulty` | nein | `easy`, `medium` (Default) oder `hard`; steuert den Prompt (Grundlagen vs. Transfer) |
 | `compact` | nein | Kurzmodus (`true`): Prompt ≤ 90 Zeichen, Option ≤ 30 Zeichen, Erklärung ≤ 160 Zeichen, `time_limit_seconds` 10–15; Verstöße lösen den Retry aus |
-| `time_limit_seconds` | nein | 5–120, Default 20. Spielweite Vorgabe für das Zeitlimit aller Fragen; der Prompt nennt sie, das Modell darf pro Frage abweichen. Im Kurzmodus gilt weiterhin 10–15. |
-| `question_types` | nein | `single_choice`, `multi_select`, `ordering`, `anagram`, `true_false`, `cloze` (bis zu sechs); wird reihum auf die Fragen verteilt. Default: `["single_choice"]` |
+| `stimulus` | nein | Gemeinsame Passage (`true`): erzeugt eine Passage (oder nutzt das Quellmaterial, wenn `source` gesetzt ist) und verweist alle Fragen mit `passage_id` darauf. Bei `type=match_pairs` wird `stimulus=true` mit 422 abgelehnt |
+| `feedback` | nein | `immediate` (Default: Rückmeldung nach jeder Antwort) oder `end` (Rückmeldung erst nach Abgabe, z. B. Probeklausur); der Prompt nutzt bei `end` den Probeklausur-Block und lässt die Zeitlimit-Vorgabe weg (nur `quiz_race`), das Verhalten der Endpunkte bleibt in diesem Schritt noch `immediate` |
+| `time_limit_seconds` | nein | 5–120, Default 20. Spielweite Vorgabe für das Zeitlimit aller Fragen; bei `quiz_race` nennt der Prompt sie (außer bei `feedback="end"`), das Modell darf pro Frage abweichen. Im Kurzmodus gilt weiterhin 10–15. |
+| `question_types` | nein | `single_choice`, `multi_select`, `ordering`, `anagram`, `true_false`, `cloze`, `hotspot` (bis zu sieben); wird reihum auf die Fragen verteilt. Default: `["single_choice"]`. Bei `type=match_pairs` wird der Wert ignoriert |
 | `source` | nein | `type`: `url` oder `youtube`; `url` http(s). Das Material wird bei der Erstellung extrahiert und im Spiel gespeichert. |
 
 **Titel.** Der Request hat kein `title` Feld. Das Backend setzt `title` beim Anlegen
@@ -203,11 +216,14 @@ Zeichen. Ein eigener Titel der Lehrkraft wäre eine Vertragsänderung an dieser 
 ```json
 {
   "game_id": "3f2a9c1e-7b4d-4e2f-9a10-5c8d6e7f8a90",
+  "type": "quiz_race",
   "status": "generating",
   "result_token": "rq8V2mZ1tK4pX9sL0aB7nC3dE5fG6hJ2kM4nP6qR8s",
   "expected_question_count": 5,
   "difficulty": "medium",
   "compact": false,
+  "stimulus": false,
+  "feedback": "immediate",
   "time_limit_seconds": 20,
   "created_at": "2026-12-15T11:50:00Z",
   "expires_at": "2026-12-22T11:50:00Z"
@@ -230,7 +246,8 @@ Spiel aus einer Datei, `multipart/form-data`:
 | Feld | Pflicht | Regel |
 |---|---|---|
 | `file` | ja | PDF, DOCX, TXT oder MD, maximal 5 MB |
-| `topic`, `grade_level`, `question_count`, `content_language`, `ui_language` | ja | wie §4.1 (inkl. optional `difficulty`, `compact`, `time_limit_seconds`, `question_types`) |
+| `topic`, `grade_level`, `question_count`, `content_language`, `ui_language` | ja | wie §4.1 (inkl. optional `difficulty`, `compact`, `stimulus`, `feedback`, `time_limit_seconds`, `question_types`) |
+| `type` | nein | `quiz_race` (Default) oder `match_pairs` |
 
 Antwort wie §4.1 (201 + `result_token`). Fehler: 413 `source_too_large`,
 422 `source_unreadable`.
@@ -255,6 +272,7 @@ SSE-Event kommt — ein Format, zwei Transportwege.
 {
   "status": "generating",
   "expected_question_count": 5,
+  "feedback": "immediate",
   "time_limit_seconds": 20,
   "created_at": "2026-12-15T11:50:00Z",
   "expires_at": "2026-12-22T11:50:00Z",
@@ -266,11 +284,24 @@ SSE-Event kommt — ein Format, zwei Transportwege.
     "content_language": "de",
     "ui_language": "de",
     "grade_level": "Klasse 7",
+    "feedback": "immediate",
+    "passages": [
+      {
+        "id": "p1",
+        "title": "Photosynthese",
+        "text": "Pflanzen brauchen Licht und Wasser, um Glucose herzustellen.",
+        "format": "markdown",
+        "diagram_svg": null,
+        "alt_text": null
+      }
+    ],
     "questions": [
       {
         "ordinal": 1,
+        "type": "single_choice",
         "prompt": "Welcher Teil der Pflanze fängt Licht ein?",
         "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
+        "passage_id": "p1",
         "time_limit_seconds": 20,
         "skill": "understand"
       }
@@ -280,7 +311,8 @@ SSE-Event kommt — ein Format, zwei Transportwege.
 ```
 
 - `game` ist `null`, solange noch keine Frage gültig ist, danach **exakt**
-  `game.v1.public.json`. Es gibt kein Zwischenformat.
+  `game.v1.public.json` (bzw. `game.v1.match_pairs.public.json` bei `match_pairs`).
+  Es gibt kein Zwischenformat.
 - `questions` darf während `generating` Lücken haben; die Ordinalzahlen sagen,
   welche Fragen fehlen. Das Frontend zeigt dafür Platzhalter.
 - **Reiche Inhalte:** `prompt`, `options` und `explanation` dürfen Markdown enthalten;
@@ -291,12 +323,27 @@ SSE-Event kommt — ein Format, zwei Transportwege.
 - **Fragetyp:** `type` ist `single_choice` (genau eine richtige Antwort),
   `multi_select` (mindestens zwei), `ordering` (Elemente sortieren), `anagram`
   (Lösungswort), `true_false` (Aussage richtig/falsch, zwei implizite Buttons) oder
-  `cloze` (Lückentext). Bei `ordering` stehen die `options` in der **richtigen
-  Reihenfolge**; die Spieler-Sicht mischt sie deterministisch (Seed `game_id` +
-  `ordinal`), die Lösung kommt erst über `POST /answers`. Bei `anagram` ist `options`
-  leer (`[]`); die Spieler-Sicht liefert `scrambled` (gemischte Buchstaben), die Lösung
-  erst nach der Antwort. Bei `cloze` liefert die Spieler-Sicht `text` (Platzhalter
-  `{{1}}`, `{{2}}` …) und `blanks` (nur `options` je Lücke, keine `correct_index`).
+  `cloze` (Lückentext) oder `hotspot` (Tippen auf eine Stelle im Diagramm). Bei
+  `ordering` stehen die `options` in der **richtigen Reihenfolge**; die Spieler-Sicht
+  mischt sie deterministisch (Seed `game_id` + `ordinal`), die Lösung kommt erst über
+  `POST /answers`. Bei `anagram` ist `options` leer (`[]`); die Spieler-Sicht liefert
+  `scrambled` (gemischte Buchstaben), die Lösung erst nach der Antwort. Bei `cloze`
+  liefert die Spieler-Sicht `text` (Platzhalter `{{1}}`, `{{2}}` …) und `blanks` (nur
+  `options` je Lücke, keine `correct_index`). Bei `hotspot` enthält die Spieler-Sicht
+  `diagram_svg`/`alt_text`; der Zielbereich `hotspot` (`x`, `y`, `radius` normiert
+  0..1) bleibt bis zur Antwort verborgen.
+- **Bild:** Hochgeladene Bilder erscheinen als `image_url` (`/api/media/questions/{id}/{ordinal}`)
+  und optional `image_alt` direkt an der Frage; das Modell setzt diese Felder nie.
+- **Gemeinsame Passage:** Bei `stimulus=true` liefert `game.passages` die Passagen
+  (`id`, optional `title`, `text`, `format`, optional `diagram_svg`/`alt_text`) in der
+  Spieler-Sicht mit; Fragen verweisen über `passage_id` darauf. Passagen enthalten
+  keine Lösungen. Ohne `stimulus` ist `passages` leer. Stammt die Passage aus einer
+  Quelle, werden die ersten 1500 Zeichen des extrahierten Materials übernommen.
+- **Zuordnungsspiel (`type: "match_pairs"`):** Die Spieler-Sicht hat statt
+  `questions` die Listen `left` (`{id: "p1", text}`) und `right`
+  (`{id: "r1", text}`), `time_limit_seconds`. Die rechte Seite ist deterministisch
+  gemischt und enthält optionale Ablenker; die öffentlichen `r`-IDs verraten die
+  Paarung nicht. `question_count` ist bei diesem Typ die Anzahl der Paare (3–6).
 - **Kompetenzstufe:** `skill` ist `recall`, `understand`, `apply` oder `analyze`
   (Default `understand`); der Prompt wählt sie passend zur Schwierigkeitsstufe.
   `explanation` erklärt in 2–3 Sätzen zusätzlich, warum die naheliegendste falsche
@@ -365,6 +412,8 @@ Vollansicht für die Lehrkraft: Vorschau, Regenerate-Buttons, Lösungen.
 {
   "status": "partial",
   "expected_question_count": 5,
+  "stimulus": false,
+  "feedback": "immediate",
   "time_limit_seconds": 20,
   "missing_ordinals": [4],
   "created_at": "2026-12-15T11:50:00Z",
@@ -377,11 +426,14 @@ Vollansicht für die Lehrkraft: Vorschau, Regenerate-Buttons, Lösungen.
     "content_language": "de",
     "ui_language": "de",
     "grade_level": "Klasse 7",
+    "feedback": "immediate",
+    "passages": [],
     "questions": [
       {
         "ordinal": 1,
         "prompt": "Welcher Teil der Pflanze fängt Licht ein?",
         "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
+        "passage_id": null,
         "correct_index": 2,
         "explanation": "Das Blatt enthält Chloroplasten und liegt flach im Licht.",
         "time_limit_seconds": 20
@@ -417,11 +469,46 @@ Erzeugt genau eine Frage neu — derselbe Pfad wie Frage 1, nur gezielt.
 - Der Spielstatus wechselt auf `generating`, die neue Frage kommt über `/events`
   bzw. den Snapshot. Die alte Frage bleibt sichtbar, bis die neue gültig ist
   (kein Flackern im Vorschau-UI).
+- Nur für `type="quiz_race"`; bei `match_pairs` → 404 `question_not_found`.
 - `ordinal` muss in `1..expected_question_count` liegen → sonst 404 `question_not_found`.
 - Bereits laufende Regenerierung derselben Frage → 409 `game_not_ready` mit
   `message` „Frage wird bereits neu erzeugt".
+- Ein hochgeladenes Bild (`image_url`/`image_alt`) bleibt beim Regenerate erhalten
+  und wird auch im SSE-Event mitgeliefert.
 - Der Endpunkt kostet einen Modellaufruf. Rate-Limit ist offen (§9), aber die
   Token-Pflicht ist die erste Hürde: ohne `result_token` kein Regenerate.
+
+---
+
+### 4.5a `POST /api/games/{id}/questions/{ordinal}/image` 🔒 und `GET /api/media/questions/{id}/{ordinal}`
+
+Lehrkraft hängt ein eigenes Bild an eine Frage. `multipart/form-data` mit `file`
+(JPEG, PNG oder WebP, maximal 2 MB) und optional `alt_text` (max. 300 Zeichen).
+SVG wird abgelehnt; generierte Diagramme laufen weiter über `diagram_svg`.
+
+**Response 200**
+
+```json
+{
+  "game_id": "3f2a9c1e-7b4d-4e2f-9a10-5c8d6e7f8a90",
+  "ordinal": 1,
+  "image_url": "/api/media/questions/3f2a9c1e-7b4d-4e2f-9a10-5c8d6e7f8a90/1?v=a1b2c3d4",
+  "content_type": "image/png",
+  "size_bytes": 12345,
+  "alt_text": "Skizze eines Blattes"
+}
+```
+
+- Die Antwortfelder `image_url`/`image_alt` der Frage werden gesetzt; erneutes
+  Hochladen ersetzt das Bild und erzeugt eine neue Versions-URL (`?v=…`). Die
+  Antwort der Frage bleibt unberührt; beim Regenerate bleibt das Bild erhalten.
+- Token-Pflicht (401), Frage muss existieren (404 `question_not_found` bei
+  unbekannter/final fehlender Frage bzw. 409 `game_not_ready` beim Upload während
+  der Generierung; `match_pairs` → 404), zu groß → 413 `image_too_large`, falscher
+  Typ → 422 `image_invalid`.
+- `GET /api/media/questions/{id}/{ordinal}` liefert die Bytes ohne Token mit
+  `Content-Type`, `Cache-Control: private, max-age=3600` und `nosniff`; 404
+  `image_not_found`, abgelaufen/beendet → 410 wie beim Spiel.
 
 ---
 
@@ -446,14 +533,19 @@ schickt nie eine Bewertung.
 |---|---|
 | `player_id` | UUIDv4, **vom Client erzeugt** und in `localStorage` gehalten. Trennt zwei „Anna" in derselben Klasse. Kein Account, kein Login. |
 | `player_name` | 1–40 Zeichen, Anzeigename. Änderbar; Ergebnisse gruppieren über `player_id`, nicht über den Namen. |
-| `item_ref` | `q<ordinal>` bei `quiz_race`. Typagnostisch wie die Antwort-Tabelle. |
-| `given` | typabhängig: `single_choice` `{"index": <int>}`, `multi_select` `{"indices": [<int>, …]}` (≥ 2, eindeutig), `ordering` `{"order": [<int>, …]}` (Permutation der öffentlichen Optionen), `anagram` `{"text": "<wort>"}` (Groß-/Kleinschreibung egal), `true_false` `{"value": true|false}`, `cloze` `{"blanks": [<int>, …]}` (eine Auswahl pro Lücke) |
+| `item_ref` | `q<ordinal>` bei `quiz_race`, `p<ordinal>` beim Zuordnungsspiel `match_pairs` (Paar-ID). Typagnostisch wie die Antwort-Tabelle. |
+| `given` | typabhängig: `single_choice` `{"index": <int>}`, `multi_select` `{"indices": [<int>, …]}` (≥ 2, eindeutig), `ordering` `{"order": [<int>, …]}` (Permutation der öffentlichen Optionen), `anagram` `{"text": "<wort>"}` (Groß-/Kleinschreibung egal), `true_false` `{"value": true|false}`, `cloze` `{"blanks": [<int>, …]}` (eine Auswahl pro Lücke), `match_pairs` `{"right_id": "r<nummer>"}` (öffentliche ID der rechten Seite), `hotspot` `{"x": <0..1>, "y": <0..1>}` |
 
 **Bewertung:** `single_choice` exakt ein Index; `multi_select` nur, wenn die Menge
 genau der Lösung entspricht (keine Teilpunkte in v1). `ordering` nur bei exakt
 richtiger Reihenfolge; `anagram` bei korrektem Wort (normalisiert); `true_false`
 bei richtiger Aussage; `cloze` nur, wenn **alle** Lücken richtig sind (1 Punkt,
-keine Teilpunkte in v1). Reihenfolge der Indizes bei `multi_select` ist egal.
+keine Teilpunkte in v1); `match_pairs` ein Punkt pro korrekt zugeordnetem Paar.
+Beim Zuordnungsspiel darf eine falsche Zuordnung mit einer anderen `right_id`
+wiederholt werden; die Antwort wird überschrieben, `attempts` zählt mit, eine
+bereits richtige Zuordnung bleibt gesperrt (409). `hotspot` ist richtig, wenn der
+Abstand des Tipppunkts zum Zielpunkt `<= radius` ist (Grenze inklusive).
+Reihenfolge der Indizes bei `multi_select` ist egal.
 
 **Response 200**
 
@@ -467,6 +559,8 @@ keine Teilpunkte in v1). Reihenfolge der Indizes bei `multi_select` ist egal.
   "correct_value": null,
   "correct_blanks": null,
   "blank_results": null,
+  "correct_right_id": null,
+  "correct_hotspot": null,
   "explanation": "Das Blatt enthält Chloroplasten und liegt flach im Licht.",
   "points": 1,
   "total_score": 3
@@ -478,7 +572,8 @@ Lösungsmenge. Bei `ordering` steht in `correct_order` die richtige Reihenfolge 
 Indizes in die **öffentliche** (gemischte) Optionsliste; bei `anagram` steht das
 Lösungswort in `solution`; bei `true_false` die richtige Aussage in `correct_value`;
 bei `cloze` die Lösung je Lücke in `correct_blanks` und pro Lücke, ob die gewählte
-Option stimmte, in `blank_results`. Die jeweils anderen Felder sind `null`.
+Option stimmte, in `blank_results`; bei `hotspot` der Zielbereich in
+`correct_hotspot` (`x`, `y`, `radius`). Die jeweils anderen Felder sind `null`.
 
 - `correct_index` und `explanation` kommen **erst hier** — nach der Abgabe.
   Das ist die einzige Stelle, an der Spieler:innen Lösungen sehen, und sie
@@ -489,7 +584,9 @@ Option stimmte, in `blank_results`. Die jeweils anderen Felder sind `null`.
 - Gleicher Body noch einmal → **200 mit der gespeicherten Antwort** (Netzwerk-Retry
   auf Mobilfunk ist unschädlich).
 - Anderer Body für dasselbe Item → **409 `answer_already_submitted`**.
-  Die erste Antwort zählt. Damit ist Nachbessern nach dem Feedback ausgeschlossen.
+  Die erste Antwort zählt. Ausnahme: Bei `match_pairs` darf eine noch falsche
+  Zuordnung mit anderer `right_id` wiederholt werden (Antwort wird überschrieben,
+  `attempts` zählt); eine richtige Zuordnung bleibt gesperrt.
 - 404 unbekannte `game_id`/`item_ref`, 410 abgelaufen, 409 `game_not_ready`
   wenn die Frage noch nicht existiert.
 
@@ -517,6 +614,8 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
     "ui_language": "de",
     "difficulty": "medium",
     "compact": false,
+    "stimulus": false,
+    "feedback": "immediate",
     "time_limit_seconds": 20,
     "status": "ready",
     "closed_at": null,
@@ -541,6 +640,7 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
       "ordinal": 1,
       "prompt": "Welcher Teil der Pflanze fängt Licht ein?",
       "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
+      "passage_id": null,
       "correct_index": 2,
       "skill": "understand",
       "explanation": "Das Blatt enthält Chloroplasten und liegt flach im Licht.",
@@ -558,6 +658,16 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
       "correct": 2,
       "correct_rate": 0.667
     }
+  ],
+  "passages": [
+    {
+      "id": "p1",
+      "title": "Photosynthese",
+      "questions": 1,
+      "answered": 3,
+      "correct": 2,
+      "correct_rate": 0.667
+    }
   ]
 }
 ```
@@ -569,18 +679,28 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
   Je Antwort: `given_index` (bei `single_choice`) **oder** `given_indices` (bei
   `multi_select`); das jeweils andere ist `null`.
 - `questions[].type` ist `single_choice`, `multi_select`, `ordering`, `anagram`,
-  `true_false` oder `cloze`. Die Lösung steht in `correct_index`, `correct_indices`,
+  `true_false`, `cloze` oder `hotspot`. Die Lösung steht in `correct_index`, `correct_indices`,
   `correct_order` (bei `ordering`: `options` in richtiger Reihenfolge,
   `correct_order = [0..n-1]`), `solution` (bei `anagram`, `options = []`),
   `correct_value` (bei `true_false`) oder `text`/`blanks`/`correct_blanks` (bei
-  `cloze`); die jeweils anderen sind `null`.
+  `cloze`) oder `hotspot` (`x`, `y`, `radius`); die jeweils anderen sind `null`.
 - `questions[].skill` ist die Kompetenzstufe der Frage (`recall`, `understand`,
   `apply`, `analyze`). `skills` fasst das Spiel nach Stufe zusammen: `questions`,
   `answered`, `correct`, `correct_rate` (oder `null` ohne Antworten), feste
   Reihenfolge `recall → understand → apply → analyze`, nur vorkommende Stufen.
+- `questions[].passage_id` verweist auf eine Passage aus `passages`; `passages`
+  fasst Treffer je Passage zusammen (`id`, `title`, `questions`, `answered`,
+  `correct`, `correct_rate`). Ohne Stimulus ist `passages` leer.
+- Bei `match_pairs` ist `questions` leer und `pairs` enthält je Paar `id`, `left`,
+  `right`, `rights` (öffentliche rechte Texte in gemischter Reihenfolge),
+  `answered`, `correct`, `correct_rate`, `attempts` (Summe der Versuche) und
+  `given_counts` (Verteilung der jeweils letzten Antwort über `rights`).
+  `players[].answers[]` hat dort `pair_id`, `given_right_id` und `attempts`.
+- Für `match_pairs` gibt es kein `question`-SSE-Event; die Paare stehen nach dem
+  Wechsel auf `ready` über den Snapshot (`GET /play` bzw. `status`/`done`-Neuladen).
 - Bei `players[].answers[]` steht je Typ `given_index`, `given_indices`,
-  `given_order` (Original-Indizes der Optionen), `given_text`, `given_value` oder
-  `given_blanks`.
+  `given_order` (Original-Indizes der Optionen), `given_text`, `given_value`,
+  `given_blanks` oder `given_x`/`given_y` (bei `hotspot`).
 - `options` und `given_counts` stehen nur hier: die Verteilung „wie oft welche Antwort
   gewählt wurde" braucht die Optionen, und die gibt es sonst nirgends in der Auswertung.
   `given_counts[i]` gehört zu `options[i]`; bei `multi_select` zählt jede gewählte
@@ -589,6 +709,8 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
   `true_false` ist `given_counts = [falsch, richtig]`; bei `cloze` stehen die
   Verteilungen je Lücke in `blank_counts`. `blanks` ist bei `cloze` die
   Optionsliste je Lücke (verschachtelt); `options` und `given_counts` sind leer.
+  Bei `hotspot` sind `options` und `given_counts` ebenfalls leer; die Lösung steht
+  in `hotspot` (`x`, `y`, `radius`).
 - `correct_rate` ist `correct / answered` oder `null` bei `answered = 0` — damit
   „niemand hat geantwortet" nicht als „alle falsch" gelesen wird.
 - 404 für unbekannte Tokens, **ohne** Hinweis, ob die ID existiert; 410 abgelaufen.
@@ -662,7 +784,9 @@ Beendet ein Spiel für die Klasse (z. B. nach der Stunde).
 | Ort | Änderung |
 |---|---|
 | `answers` | zusätzliche Spalte `player_id uuid not null`, Unique-Index `(game_id, player_id, item_ref)` |
-| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47), `difficulty` (#52), `closed_at` (#54), `compact` (Kurzmodus), `time_limit_seconds` (#55); Migrationen `0002`–`0008` |
+| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47), `difficulty` (#52), `closed_at` (#54), `compact` (Kurzmodus), `time_limit_seconds` (#55), `stimulus`/`passages` (#63), `pairs`/`extra_right` (#82), `feedback` (#41); Migrationen `0002`–`0012` |
+| `answers` | zusätzlich `attempts int not null default 1` (#82) |
+| `question_images` | neu: `game_id`, `ordinal`, `content_type`, `data bytea`, `alt_text`, `updated_at` (#56), Cascade mit dem Spiel |
 | `games_questions` | unverändert |
 | `backend/schemas/api.py` | **neu in M2**: Request/Response-Modelle für alle Endpunkte oben |
 | `backend/app/routers/` | **neu in M2**: `games.py`, `answers.py`, `results.py` — ohne `/api`-Präfix in `main.py` einbinden |

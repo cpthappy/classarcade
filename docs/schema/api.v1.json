@@ -105,6 +105,29 @@
           "default": null,
           "title": "Blank Results"
         },
+        "correct_right_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correct Right Id"
+        },
+        "correct_hotspot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HotspotArea"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "explanation": {
           "title": "Explanation",
           "type": "string"
@@ -147,7 +170,8 @@
           "type": "string"
         },
         "item_ref": {
-          "pattern": "^q[1-9][0-9]*$",
+          "maxLength": 10,
+          "pattern": "^[qp][1-9][0-9]*$",
           "title": "Item Ref",
           "type": "string"
         },
@@ -170,6 +194,12 @@
             },
             {
               "$ref": "#/$defs/GivenBlanks"
+            },
+            {
+              "$ref": "#/$defs/GivenRight"
+            },
+            {
+              "$ref": "#/$defs/GivenPoint"
             }
           ],
           "title": "Given"
@@ -297,6 +327,20 @@
           "title": "Expected Question Count",
           "type": "integer"
         },
+        "stimulus": {
+          "default": false,
+          "title": "Stimulus",
+          "type": "boolean"
+        },
+        "feedback": {
+          "default": "immediate",
+          "enum": [
+            "immediate",
+            "end"
+          ],
+          "title": "Feedback",
+          "type": "string"
+        },
         "time_limit_seconds": {
           "default": 20,
           "title": "Time Limit Seconds",
@@ -344,6 +388,16 @@
     "GameCreate": {
       "additionalProperties": false,
       "properties": {
+        "type": {
+          "default": "quiz_race",
+          "description": "quiz_race oder match_pairs (Zuordnungsspiel)",
+          "enum": [
+            "quiz_race",
+            "match_pairs"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
         "topic": {
           "maxLength": 200,
           "minLength": 3,
@@ -399,6 +453,22 @@
           "title": "Compact",
           "type": "boolean"
         },
+        "stimulus": {
+          "default": false,
+          "description": "Gemeinsame Passage: erzeugt eine Passage (oder nutzt das Quellmaterial) und verweist alle Fragen darauf",
+          "title": "Stimulus",
+          "type": "boolean"
+        },
+        "feedback": {
+          "default": "immediate",
+          "description": "immediate: Rückmeldung nach jeder Antwort; end: erst nach Abgabe",
+          "enum": [
+            "immediate",
+            "end"
+          ],
+          "title": "Feedback",
+          "type": "string"
+        },
         "time_limit_seconds": {
           "default": 20,
           "description": "Zeitlimit pro Frage in Sekunden; Vorgabe für den Prompt",
@@ -427,11 +497,12 @@
               "ordering",
               "anagram",
               "true_false",
-              "cloze"
+              "cloze",
+              "hotspot"
             ],
             "type": "string"
           },
-          "maxItems": 6,
+          "maxItems": 7,
           "minItems": 1,
           "title": "Question Types",
           "type": "array"
@@ -452,6 +523,11 @@
         "game_id": {
           "format": "uuid",
           "title": "Game Id",
+          "type": "string"
+        },
+        "type": {
+          "default": "quiz_race",
+          "title": "Type",
           "type": "string"
         },
         "status": {
@@ -481,6 +557,20 @@
           "default": false,
           "title": "Compact",
           "type": "boolean"
+        },
+        "stimulus": {
+          "default": false,
+          "title": "Stimulus",
+          "type": "boolean"
+        },
+        "feedback": {
+          "default": "immediate",
+          "enum": [
+            "immediate",
+            "end"
+          ],
+          "title": "Feedback",
+          "type": "string"
         },
         "time_limit_seconds": {
           "default": 20,
@@ -542,12 +632,47 @@
           "title": "Grade Level",
           "type": "string"
         },
+        "feedback": {
+          "default": "immediate",
+          "enum": [
+            "immediate",
+            "end"
+          ],
+          "title": "Feedback",
+          "type": "string"
+        },
+        "passages": {
+          "items": {
+            "$ref": "#/$defs/Passage"
+          },
+          "title": "Passages",
+          "type": "array"
+        },
         "questions": {
           "items": {
             "$ref": "#/$defs/QuizQuestion"
           },
           "title": "Questions",
           "type": "array"
+        },
+        "pairs": {
+          "items": {
+            "$ref": "#/$defs/MatchPair"
+          },
+          "title": "Pairs",
+          "type": "array"
+        },
+        "extra_right": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Extra Right",
+          "type": "array"
+        },
+        "time_limit_seconds": {
+          "default": 20,
+          "title": "Time Limit Seconds",
+          "type": "integer"
         }
       },
       "required": [
@@ -557,8 +682,7 @@
         "title",
         "content_language",
         "ui_language",
-        "grade_level",
-        "questions"
+        "grade_level"
       ],
       "title": "GameView",
       "type": "object"
@@ -638,6 +762,45 @@
       "title": "GivenOrder",
       "type": "object"
     },
+    "GivenPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "GivenPoint",
+      "type": "object"
+    },
+    "GivenRight": {
+      "additionalProperties": false,
+      "properties": {
+        "right_id": {
+          "maxLength": 10,
+          "pattern": "^r[1-9]\\d*$",
+          "title": "Right Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "right_id"
+      ],
+      "title": "GivenRight",
+      "type": "object"
+    },
     "GivenText": {
       "additionalProperties": false,
       "properties": {
@@ -668,6 +831,194 @@
       "title": "GivenValue",
       "type": "object"
     },
+    "HotspotArea": {
+      "additionalProperties": false,
+      "description": "Zielbereich auf einem Diagramm/Bild, normiert auf 0..1.",
+      "properties": {
+        "x": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        },
+        "radius": {
+          "maximum": 0.5,
+          "minimum": 0.01,
+          "title": "Radius",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "radius"
+      ],
+      "title": "HotspotArea",
+      "type": "object"
+    },
+    "MatchPair": {
+      "additionalProperties": false,
+      "description": "Ein Begriff-Definition-Paar im Zuordnungsspiel.",
+      "properties": {
+        "id": {
+          "maxLength": 10,
+          "pattern": "^p[1-9]\\d*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "left": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Left",
+          "type": "string"
+        },
+        "right": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Right",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "left",
+        "right"
+      ],
+      "title": "MatchPair",
+      "type": "object"
+    },
+    "Passage": {
+      "additionalProperties": false,
+      "description": "Passage in der Lehrkraft-/DB-Sicht.",
+      "properties": {
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "text": {
+          "maxLength": 3000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "format": {
+          "default": "markdown",
+          "enum": [
+            "plain",
+            "markdown"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "diagram_svg": {
+          "anyOf": [
+            {
+              "maxLength": 20000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Diagram Svg"
+        },
+        "alt_text": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alt Text"
+        },
+        "id": {
+          "maxLength": 10,
+          "pattern": "^p[1-9]\\d*$",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "id"
+      ],
+      "title": "Passage",
+      "type": "object"
+    },
+    "PassageSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "questions": {
+          "title": "Questions",
+          "type": "integer"
+        },
+        "answered": {
+          "title": "Answered",
+          "type": "integer"
+        },
+        "correct": {
+          "title": "Correct",
+          "type": "integer"
+        },
+        "correct_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Correct Rate"
+        }
+      },
+      "required": [
+        "id",
+        "questions",
+        "answered",
+        "correct",
+        "correct_rate"
+      ],
+      "title": "PassageSummary",
+      "type": "object"
+    },
     "PlaySnapshot": {
       "additionalProperties": false,
       "properties": {
@@ -678,6 +1029,20 @@
         "expected_question_count": {
           "title": "Expected Question Count",
           "type": "integer"
+        },
+        "stimulus": {
+          "default": false,
+          "title": "Stimulus",
+          "type": "boolean"
+        },
+        "feedback": {
+          "default": "immediate",
+          "enum": [
+            "immediate",
+            "end"
+          ],
+          "title": "Feedback",
+          "type": "string"
         },
         "time_limit_seconds": {
           "default": 20,
@@ -700,9 +1065,13 @@
               "$ref": "#/$defs/PublicQuizRaceGame"
             },
             {
+              "$ref": "#/$defs/PublicMatchPairsGame"
+            },
+            {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Game"
         }
       },
       "required": [
@@ -722,6 +1091,18 @@
         "ordinal": {
           "title": "Ordinal",
           "type": "integer"
+        },
+        "pair_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pair Id"
         },
         "given_index": {
           "anyOf": [
@@ -804,6 +1185,47 @@
           "default": null,
           "title": "Given Blanks"
         },
+        "given_right_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Given Right Id"
+        },
+        "given_x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Given X"
+        },
+        "given_y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Given Y"
+        },
+        "attempts": {
+          "default": 1,
+          "title": "Attempts",
+          "type": "integer"
+        },
         "correct": {
           "title": "Correct",
           "type": "boolean"
@@ -839,6 +1261,205 @@
       "title": "PublicBlank",
       "type": "object"
     },
+    "PublicMatchLeft": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 10,
+          "pattern": "^p[1-9]\\d*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "PublicMatchLeft",
+      "type": "object"
+    },
+    "PublicMatchPairsGame": {
+      "additionalProperties": false,
+      "description": "Spieler-Sicht des Zuordnungsspiels: gemischte rechte Seite, keine Lösung.",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "game_id": {
+          "format": "uuid",
+          "title": "Game Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "match_pairs",
+          "default": "match_pairs",
+          "title": "Type",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "content_language": {
+          "examples": [
+            "de",
+            "en",
+            "fr-CA"
+          ],
+          "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+          "title": "Content Language",
+          "type": "string"
+        },
+        "ui_language": {
+          "examples": [
+            "de",
+            "en",
+            "fr-CA"
+          ],
+          "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+          "title": "Ui Language",
+          "type": "string"
+        },
+        "grade_level": {
+          "title": "Grade Level",
+          "type": "string"
+        },
+        "feedback": {
+          "default": "immediate",
+          "enum": [
+            "immediate",
+            "end"
+          ],
+          "title": "Feedback",
+          "type": "string"
+        },
+        "left": {
+          "items": {
+            "$ref": "#/$defs/PublicMatchLeft"
+          },
+          "title": "Left",
+          "type": "array"
+        },
+        "right": {
+          "items": {
+            "$ref": "#/$defs/PublicMatchRight"
+          },
+          "title": "Right",
+          "type": "array"
+        },
+        "time_limit_seconds": {
+          "title": "Time Limit Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "game_id",
+        "title",
+        "content_language",
+        "ui_language",
+        "grade_level",
+        "left",
+        "right",
+        "time_limit_seconds"
+      ],
+      "title": "PublicMatchPairsGame",
+      "type": "object"
+    },
+    "PublicMatchRight": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 10,
+          "pattern": "^r[1-9]\\d*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "PublicMatchRight",
+      "type": "object"
+    },
+    "PublicPassage": {
+      "additionalProperties": false,
+      "description": "Passage in der Spieler-Sicht — enthält keine Lösungen.",
+      "properties": {
+        "id": {
+          "maxLength": 10,
+          "pattern": "^p[1-9]\\d*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "format": {
+          "default": "markdown",
+          "enum": [
+            "plain",
+            "markdown"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "diagram_svg": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Diagram Svg"
+        },
+        "alt_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alt Text"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "PublicPassage",
+      "type": "object"
+    },
     "PublicQuestion": {
       "additionalProperties": false,
       "description": "Frage ohne Lösungsfelder — die Sicht für ``/play/{id}``.",
@@ -856,7 +1477,8 @@
             "ordering",
             "anagram",
             "true_false",
-            "cloze"
+            "cloze",
+            "hotspot"
           ],
           "title": "Type",
           "type": "string"
@@ -911,6 +1533,18 @@
           "default": null,
           "title": "Blanks"
         },
+        "passage_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Passage Id"
+        },
         "time_limit_seconds": {
           "title": "Time Limit Seconds",
           "type": "integer"
@@ -958,6 +1592,30 @@
           ],
           "default": null,
           "title": "Alt Text"
+        },
+        "image_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image Url"
+        },
+        "image_alt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image Alt"
         }
       },
       "required": [
@@ -1017,6 +1675,22 @@
           "title": "Grade Level",
           "type": "string"
         },
+        "feedback": {
+          "default": "immediate",
+          "enum": [
+            "immediate",
+            "end"
+          ],
+          "title": "Feedback",
+          "type": "string"
+        },
+        "passages": {
+          "items": {
+            "$ref": "#/$defs/PublicPassage"
+          },
+          "title": "Passages",
+          "type": "array"
+        },
         "questions": {
           "items": {
             "$ref": "#/$defs/PublicQuestion"
@@ -1036,20 +1710,68 @@
       "title": "PublicQuizRaceGame",
       "type": "object"
     },
+    "QuestionImageResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "game_id": {
+          "format": "uuid",
+          "title": "Game Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "image_url": {
+          "title": "Image Url",
+          "type": "string"
+        },
+        "content_type": {
+          "title": "Content Type",
+          "type": "string"
+        },
+        "size_bytes": {
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "alt_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alt Text"
+        }
+      },
+      "required": [
+        "game_id",
+        "ordinal",
+        "image_url",
+        "content_type",
+        "size_bytes"
+      ],
+      "title": "QuestionImageResponse",
+      "type": "object"
+    },
     "QuizQuestion": {
       "additionalProperties": false,
       "description": "Eine Frage im Quiz-Rennen.",
       "properties": {
         "type": {
           "default": "single_choice",
-          "description": "single_choice: genau eine Antwort; multi_select: mehrere; ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort; true_false: Aussage richtig/falsch; cloze: Lückentext",
+          "description": "single_choice: genau eine Antwort; multi_select: mehrere; ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort; true_false: Aussage richtig/falsch; cloze: Lückentext; hotspot: Tippen auf eine Stelle im Diagramm",
           "enum": [
             "single_choice",
             "multi_select",
             "ordering",
             "anagram",
             "true_false",
-            "cloze"
+            "cloze",
+            "hotspot"
           ],
           "title": "Type",
           "type": "string"
@@ -1110,6 +1832,21 @@
           "default": null,
           "description": "cloze: eine Lücke pro Platzhalter",
           "title": "Blanks"
+        },
+        "passage_id": {
+          "anyOf": [
+            {
+              "maxLength": 10,
+              "pattern": "^p[1-9]\\d*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optionaler Verweis auf eine gemeinsame Passage am Spiel",
+          "title": "Passage Id"
         },
         "explanation": {
           "description": "2 bis 3 Sätze: warum die richtige Antwort stimmt und warum die naheliegendste falsche nicht; erscheint erst nach der Antwort",
@@ -1174,6 +1911,46 @@
           "default": null,
           "description": "Alternativtext; Pflicht, sobald diagram_svg gesetzt ist",
           "title": "Alt Text"
+        },
+        "image_url": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Serverseitig gesetzt: URL eines hochgeladenen Bildes; vom Modell weglassen",
+          "title": "Image Url"
+        },
+        "image_alt": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Alternativtext zum hochgeladenen Bild",
+          "title": "Image Alt"
+        },
+        "hotspot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HotspotArea"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "hotspot: Zielbereich x/y/radius normiert auf 0..1 relativ zu diagram_svg; nie an Spieler:innen ausliefern"
         },
         "correct_index": {
           "anyOf": [
@@ -1276,6 +2053,11 @@
           "title": "Game Id",
           "type": "string"
         },
+        "type": {
+          "default": "quiz_race",
+          "title": "Type",
+          "type": "string"
+        },
         "title": {
           "title": "Title",
           "type": "string"
@@ -1310,6 +2092,20 @@
           "default": false,
           "title": "Compact",
           "type": "boolean"
+        },
+        "stimulus": {
+          "default": false,
+          "title": "Stimulus",
+          "type": "boolean"
+        },
+        "feedback": {
+          "default": "immediate",
+          "enum": [
+            "immediate",
+            "end"
+          ],
+          "title": "Feedback",
+          "type": "string"
         },
         "time_limit_seconds": {
           "default": 20,
@@ -1356,6 +2152,71 @@
         "expires_at"
       ],
       "title": "ResultGame",
+      "type": "object"
+    },
+    "ResultPair": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "left": {
+          "title": "Left",
+          "type": "string"
+        },
+        "right": {
+          "title": "Right",
+          "type": "string"
+        },
+        "rights": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Rights",
+          "type": "array"
+        },
+        "answered": {
+          "title": "Answered",
+          "type": "integer"
+        },
+        "correct": {
+          "title": "Correct",
+          "type": "integer"
+        },
+        "correct_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Correct Rate"
+        },
+        "attempts": {
+          "default": 0,
+          "title": "Attempts",
+          "type": "integer"
+        },
+        "given_counts": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Given Counts",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "left",
+        "right",
+        "answered",
+        "correct",
+        "correct_rate"
+      ],
+      "title": "ResultPair",
       "type": "object"
     },
     "ResultPlayer": {
@@ -1415,7 +2276,8 @@
             "ordering",
             "anagram",
             "true_false",
-            "cloze"
+            "cloze",
+            "hotspot"
           ],
           "title": "Type",
           "type": "string"
@@ -1430,6 +2292,18 @@
           ],
           "title": "Skill",
           "type": "string"
+        },
+        "passage_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Passage Id"
         },
         "prompt": {
           "title": "Prompt",
@@ -1571,6 +2445,17 @@
           "default": null,
           "title": "Blank Counts"
         },
+        "hotspot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HotspotArea"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "explanation": {
           "title": "Explanation",
           "type": "string"
@@ -1638,6 +2523,20 @@
             "$ref": "#/$defs/SkillSummary"
           },
           "title": "Skills",
+          "type": "array"
+        },
+        "passages": {
+          "items": {
+            "$ref": "#/$defs/PassageSummary"
+          },
+          "title": "Passages",
+          "type": "array"
+        },
+        "pairs": {
+          "items": {
+            "$ref": "#/$defs/ResultPair"
+          },
+          "title": "Pairs",
           "type": "array"
         }
       },

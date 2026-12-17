@@ -115,7 +115,7 @@ def test_full_view_mit_luecke() -> None:
     assert body["game"]["questions"][0]["ordinal"] == 2
 
 
-def test_export_schreibt_vier_schemata(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_export_schreibt_sechs_schemata(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(export, "SCHEMA_DIR", tmp_path)
 
     export.main()
@@ -124,6 +124,8 @@ def test_export_schreibt_vier_schemata(tmp_path, monkeypatch: pytest.MonkeyPatch
     assert names == [
         "api.v1.json",
         "game.v1.json",
+        "game.v1.match_pairs.json",
+        "game.v1.match_pairs.public.json",
         "game.v1.public.json",
         "question.v1.json",
     ]
@@ -152,6 +154,8 @@ def test_export_schreibt_vier_schemata(tmp_path, monkeypatch: pytest.MonkeyPatch
         "#/$defs/GivenText",
         "#/$defs/GivenValue",
         "#/$defs/GivenBlanks",
+        "#/$defs/GivenRight",
+        "#/$defs/GivenPoint",
     }
     assert "correct_index" in defs["ResultQuestion"]["properties"]
     assert "correct_index" not in defs["PublicQuestion"]["properties"]
@@ -183,12 +187,17 @@ ERWARTETE_API_MODELLE = {
     "GivenIndex",
     "GivenIndices",
     "GivenOrder",
+    "GivenPoint",
+    "GivenRight",
     "GivenText",
     "GivenValue",
+    "PassageSummary",
     "PlaySnapshot",
     "PlayerAnswer",
+    "QuestionImageResponse",
     "RegenerateResponse",
     "ResultGame",
+    "ResultPair",
     "ResultPlayer",
     "ResultQuestion",
     "ResultsView",
