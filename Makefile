@@ -1,4 +1,4 @@
-.PHONY: help env up down logs backend-test frontend-check test lint eval coverage bench infra-init infra-plan infra-apply provision deploy
+.PHONY: help env up down logs backend-test frontend-test frontend-check test lint eval coverage bench infra-init infra-plan infra-apply provision deploy
 
 help: ## Diese Hilfe
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -23,8 +23,11 @@ logs: ## Logs aller Services
 backend-test: ## Backend-Tests
 	cd backend && python -m pytest
 
-frontend-check: ## Frontend: Typen und Build
-	cd frontend && npm run typecheck && npm run build
+frontend-test: ## Frontend-Tests
+	cd frontend && npm test
+
+frontend-check: ## Frontend: Tests, Typen und Build
+	cd frontend && npm test && npm run typecheck && npm run build
 
 lint: ## Ruff
 	cd backend && python -m ruff check .
