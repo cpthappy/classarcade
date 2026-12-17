@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     model_max_tokens: int = 800
     model_timeout_first_seconds: float = 20.0
     model_timeout_seconds: float = 60.0
+    # Transport-Retries pro Modellaufruf (Timeouts, 429, 5xx).
+    model_retry_attempts: int = 3
+    model_retry_backoff_seconds: float = 0.5
 
     # In-Memory-Rate-Limit pro Stunde (docs/api.md §9, entschieden 15.12.2026).
     rate_limit_games_per_hour: int = 5

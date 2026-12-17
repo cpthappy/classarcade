@@ -1,8 +1,10 @@
 """Frage-für-Frage-Generierung über Fireworks (``docs/api.md`` §3, §4.3).
 
-Ablauf: Frage 1 sofort, danach 2–n parallel. Jede Frage wird einzeln validiert,
-bei Fehlern genau einmal mit Fehlerfeedback wiederholt und danach als fehlend
-markiert — das Spiel bleibt spielbar, statt komplett zu scheitern.
+Ablauf: Frage 1 sofort, danach 2–n parallel. Vorübergehende Transportfehler
+(Timeout, 429, 5xx) werden mit Backoff wiederholt. Jede Frage wird einzeln
+validiert, bei Formatfehlern genau einmal mit Fehlerfeedback wiederholt und
+danach als fehlend markiert — das Spiel bleibt spielbar, statt komplett zu
+scheitern.
 
 Die Funktionen :func:`generate_question` und :func:`call_model` sind bewusst
 modulweit: Die Eval-Suite ruft denselben Pfad auf wie der Service.
@@ -406,6 +408,23 @@ async def generate_match_pairs(
     raise GenerationError("Paare konnten nicht erzeugt werden", attempts=2)
 
 
+TRANSIENT_STATUS = {408, 429, 500, 502, 503, 504}
+MAX_RETRY_AFTER_SECONDS = 10.0
+
+
+def retry_delay(settings: Settings, attempt: int, response=None) -> float:
+    """Wartezeit vor dem nächsten Versuch; Retry-After des Upstreams geht vor."""
+    headers = getattr(response, "headers", None)
+    raw = headers.get("retry-after") if headers is not None else None
+    try:
+        retry_after = float(raw) if raw is not None else None
+    except (TypeError, ValueError):
+        retry_after = None
+    if retry_after is not None and retry_after >= 0:
+        return min(retry_after, MAX_RETRY_AFTER_SECONDS)
+    return settings.model_retry_backoff_seconds * (2 ** (attempt - 1))
+
+
 async def call_model(
     settings: Settings,
     messages: list[dict],
@@ -414,7 +433,12 @@ async def call_model(
     schema_name: str = "quiz_question",
     schema: dict | None = None,
 ) -> str:
-    """Ein Modellaufruf. Wirft ``GenerationError`` bei Transport- oder Formatfehlern."""
+    """Ein Modellaufruf. Wirft ``GenerationError`` bei Transport- oder Formatfehlern.
+
+    Vorübergehende Fehler (Timeout, Verbindungsabbruch, 408/429/5xx) werden bis
+    ``model_retry_attempts`` mal mit Backoff wiederholt. Sonst geht eine einzelne
+    Störung als fehlende Frage durch.
+    """
     model = settings.model_first if ordinal == 1 else settings.model_questions
     timeout = (
         settings.model_timeout_first_seconds
@@ -435,15 +459,41 @@ async def call_model(
         },
     }
     headers = {"Authorization": f"Bearer {settings.fireworks_api_key}"}
-    try:
-        async with httpx.AsyncClient(
-            base_url=settings.fireworks_base_url,
-            timeout=timeout,
-        ) as client:
-            response = await client.post("/chat/completions", json=payload, headers=headers)
-    except httpx.HTTPError as exc:
-        raise GenerationError("Fireworks nicht erreichbar") from exc
+    attempts = max(1, settings.model_retry_attempts)
+    response = None
+    for attempt in range(1, attempts + 1):
+        try:
+            async with httpx.AsyncClient(
+                base_url=settings.fireworks_base_url,
+                timeout=timeout,
+            ) as client:
+                response = await client.post(
+                    "/chat/completions", json=payload, headers=headers
+                )
+        except httpx.HTTPError as exc:
+            if attempt < attempts:
+                logger.warning(
+                    "Fireworks nicht erreichbar (Versuch %s/%s): %s",
+                    attempt,
+                    attempts,
+                    exc,
+                )
+                await asyncio.sleep(retry_delay(settings, attempt))
+                continue
+            raise GenerationError("Fireworks nicht erreichbar") from exc
 
+        if response.status_code in TRANSIENT_STATUS and attempt < attempts:
+            logger.warning(
+                "Fireworks antwortet mit %s (Versuch %s/%s), versuche es erneut",
+                response.status_code,
+                attempt,
+                attempts,
+            )
+            await asyncio.sleep(retry_delay(settings, attempt, response))
+            continue
+        break
+
+    assert response is not None
     if response.status_code >= 400:
         raise GenerationError(f"Fireworks antwortet mit {response.status_code}")
 

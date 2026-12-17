@@ -18,25 +18,27 @@ export function CollapsiblePreview({ children, defaultOpen = false }: Collapsibl
 
   return (
     <section className={styles.section}>
-      <Card className={styles.bar}>
-        <div className={styles.text}>
-          <h2 className={styles.title}>Fragenvorschau</h2>
-          <p className={styles.lead}>
-            Ausklappen, um das Quiz zu sehen und einzelne Fragen neu zu erstellen.
-          </p>
+      <Card className={styles.tile}>
+        <div className={styles.bar}>
+          <div className={styles.text}>
+            <h2 className={styles.title}>Fragenvorschau</h2>
+            <p className={styles.lead}>
+              Ausklappen, um das Quiz zu sehen und einzelne Fragen neu zu erstellen.
+            </p>
+          </div>
+          <Button
+            variant="ghost"
+            aria-expanded={open}
+            aria-controls={panelId}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {open ? "Fragen ausblenden" : "Fragen anzeigen"}
+          </Button>
         </div>
-        <Button
-          variant="ghost"
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={() => setOpen((value) => !value)}
-        >
-          {open ? "Fragen ausblenden" : "Fragen anzeigen"}
-        </Button>
+        <div id={panelId} hidden={!open} className={styles.panel}>
+          {open ? children : null}
+        </div>
       </Card>
-      <div id={panelId} hidden={!open} className={styles.panel}>
-        {open ? children : null}
-      </div>
     </section>
   );
 }

@@ -282,7 +282,7 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
 | Fall | Verhalten |
 |---|---|
 | Modell liefert kaputtes JSON | 1 Retry mit Fehlermeldung im Prompt, danach `partial` + Button „Frage neu erzeugen" |
-| ModellTimeout | wie oben, pro Frage isoliert — Frage 1 fehlschlagen darf das Spiel retten |
+| ModellTimeout oder 429/5xx | bis zu 3 Versuche mit Backoff (Retry-After wird beachtet), danach wie oben, pro Frage isoliert — Frage 1 fehlschlagen darf das Spiel retten |
 | Alle Fragen fehlgeschlagen | `failed`, klare Fehlermeldung, kein QR-Code |
 | Spieler:in öffnet abgelaufenes Spiel | klare Meldung „Dieses Spiel ist nicht mehr verfügbar" |
 | Unbekannter `/results/{token}` | 404, keine Rückmeldung, ob die ID existiert |
