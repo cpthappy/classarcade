@@ -21,7 +21,7 @@ from app.errors import (
 )
 from app.middleware import RequestGuardMiddleware
 from app.ratelimit import DailyBudget, RateLimiter, StreamLimiter
-from app.routers import answers, games, results
+from app.routers import answers, games, results, templates
 from app.services.cleanup import CleanupService
 from app.services.events import EventBus
 from app.services.generation import GenerationService
@@ -70,6 +70,7 @@ app.add_exception_handler(StarletteHTTPException, http_error_handler)
 app.include_router(games.router)
 app.include_router(answers.router)
 app.include_router(results.router)
+app.include_router(templates.router)
 
 
 @app.get("/health/live", tags=["health"])

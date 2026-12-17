@@ -77,7 +77,8 @@ class GameCreate(_ApiModel):
 
 class GameCreated(_ApiModel):
     game_id: UUID
-    status: Literal["generating"]
+    # "ready" bei einer Kopie aus einer Vorlage, sonst "generating".
+    status: Literal["generating", "ready"]
     result_token: str
     expected_question_count: int
     difficulty: Difficulty = "medium"
@@ -86,6 +87,20 @@ class GameCreated(_ApiModel):
     time_limit_seconds: int = 20
     created_at: datetime
     expires_at: datetime
+
+
+class TemplateSummary(_ApiModel):
+    id: str
+    title: str
+    topic: str
+    grade_level: str
+    content_language: LanguageCode
+    question_count: int
+    description: str
+
+
+class TemplateListResponse(_ApiModel):
+    templates: list[TemplateSummary]
 
 
 class PlaySnapshot(_ApiModel):

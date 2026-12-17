@@ -1,0 +1,71 @@
+{
+  "id": "lineare_gleichungen_klasse_8",
+  "title": "Lineare Gleichungen",
+  "topic": "Lineare Gleichungen",
+  "grade_level": "Klasse 8",
+  "content_language": "de",
+  "ui_language": "de",
+  "description": "Lineare Gleichungen erkennen, nach x auflösen und im Alltag anwenden.",
+  "questions": [
+    {
+      "ordinal": 1,
+      "type": "single_choice",
+      "prompt": "Löse die Gleichung: 2x + 5 = 17",
+      "options": ["x = 4", "x = 6", "x = 11", "x = 22"],
+      "correct_index": 1,
+      "explanation": "Zuerst werden auf beiden Seiten 5 abgezogen, das ergibt 2x = 12. Teilen durch 2 liefert x = 6; x = 11 entsteht, wenn man vergisst zu teilen.",
+      "skill": "apply",
+      "format": "plain",
+      "time_limit_seconds": 20
+    },
+    {
+      "ordinal": 2,
+      "type": "single_choice",
+      "prompt": "Welche der folgenden Gleichungen ist eine lineare Gleichung?",
+      "options": ["x² + 1 = 5", "2x + 3 = 9", "1 geteilt durch x = 2", "Wurzel aus x = 3"],
+      "correct_index": 1,
+      "explanation": "Bei einer linearen Gleichung kommt die Variable x nur in der ersten Potenz vor, wie in 2x + 3 = 9. Die anderen Gleichungen enthalten x², x im Nenner oder unter der Wurzel.",
+      "skill": "understand",
+      "format": "plain",
+      "time_limit_seconds": 20
+    },
+    {
+      "ordinal": 3,
+      "type": "single_choice",
+      "prompt": "Löse die Gleichung: 3(x - 2) = 12",
+      "options": ["x = 2", "x = 4", "x = 6", "x = 10"],
+      "correct_index": 2,
+      "explanation": "Ausmultipliziert ergibt sich 3x - 6 = 12, also 3x = 18 und damit x = 6. Der Wert x = 4 entsteht, wenn man die Klammer nicht mit 3 multipliziert.",
+      "skill": "apply",
+      "format": "plain",
+      "time_limit_seconds": 20
+    },
+    {
+      "ordinal": 4,
+      "type": "single_choice",
+      "prompt": "Eine Gerade hat die Gleichung y = m mal x + b. Was beschreibt der Wert m?",
+      "options": [
+        "Den Schnittpunkt mit der y Achse",
+        "Die Steigung der Geraden",
+        "Den Abstand der Geraden zum Ursprung",
+        "Die Nullstelle der Geraden"
+      ],
+      "correct_index": 1,
+      "explanation": "Der Faktor m vor dem x gibt die Steigung der Geraden an. Der Schnittpunkt mit der y Achse wird dagegen durch b bestimmt.",
+      "skill": "understand",
+      "format": "plain",
+      "time_limit_seconds": 20
+    },
+    {
+      "ordinal": 5,
+      "type": "single_choice",
+      "prompt": "Ein Handytarif kostet 10 Euro Grundgebühr und 0,20 Euro pro Minute. Nach wie vielen Minuten betragen die Kosten 16 Euro?",
+      "options": ["20 Minuten", "25 Minuten", "30 Minuten", "40 Minuten"],
+      "correct_index": 2,
+      "explanation": "Die Gleichung lautet 10 + 0,20 mal x = 16. Nach dem Abziehen von 10 bleibt 0,20 mal x = 6, und Teilen durch 0,20 ergibt x = 30 Minuten.",
+      "skill": "apply",
+      "format": "plain",
+      "time_limit_seconds": 20
+    }
+  ]
+}
