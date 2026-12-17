@@ -1,0 +1,46 @@
+.quiz {
+  display: grid;
+  gap: var(--s-4);
+  touch-action: manipulation;
+}
+
+.prompt {
+  font-size: 1.2rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  scroll-margin-top: var(--s-4);
+}
+
+.instruction {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.options {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.submitRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.count {
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.submit {
+  min-width: 9rem;
+}
+
+@media (max-width: 400px) {
+  .submit {
+    width: 100%;
+  }
+}

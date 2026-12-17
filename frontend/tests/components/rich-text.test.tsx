@@ -1,7 +1,49 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { RichText, safeUrl } from "@/components/content/rich-text";
+import { QuizRaceRenderer } from "@/components/play/quiz-race-renderer";
+import type { AnswerFeedback, PublicGame, PublicQuestion } from "@/lib/play-types";
+
+const GAME: PublicGame = {
+  schema_version: 1,
+  game_id: "123e4567-e89b-12d3-a456-426614174000",
+  type: "quiz_race",
+  title: "Test",
+  content_language: "de",
+  ui_language: "de",
+  grade_level: "Klasse 7",
+  questions: [],
+};
+
+const QUESTION: PublicQuestion = {
+  ordinal: 1,
+  type: "single_choice",
+  prompt: "Was ist **x**?",
+  options: ["$x^2$", "Wurzel"],
+  scrambled: null,
+  text: null,
+  blanks: null,
+  time_limit_seconds: 20,
+  skill: "recall",
+  format: "markdown",
+  diagram_svg: null,
+  alt_text: null,
+};
+
+const FEEDBACK: AnswerFeedback = {
+  correct: true,
+  correct_index: 0,
+  correct_indices: null,
+  correct_order: null,
+  solution: null,
+  correct_value: null,
+  correct_blanks: null,
+  blank_results: null,
+  explanation: "Weil $x^2$ gilt.",
+  points: 1,
+  total_score: 1,
+};
 
 describe("safeUrl", () => {
   it("blockt javascript und Mischformen mit Steuerzeichen", () => {
@@ -56,5 +98,24 @@ describe("RichText", () => {
 
     expect(screen.getByText("Ein Diagramm")).toBeInTheDocument();
     expect(document.querySelector("img")).toBeNull();
+  });
+
+  it("rendert Markdown und Formeln in der Spieleransicht", () => {
+    render(
+      <QuizRaceRenderer
+        game={GAME}
+        question={QUESTION}
+        given={null}
+        feedback={FEEDBACK}
+        pending={false}
+        error={null}
+        onSubmit={vi.fn()}
+        onContinue={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("heading", { name: "Was ist x?" })).toBeInTheDocument();
+    expect(screen.getByRole("heading").querySelector("strong")?.textContent).toBe("x");
+    expect(document.querySelectorAll(".katex").length).toBeGreaterThan(0);
   });
 });

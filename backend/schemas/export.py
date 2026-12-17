@@ -10,7 +10,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from schemas.game import GeneratedQuestion, PublicQuizRaceGame, QuizRaceGame
+from schemas.game import (
+    GeneratedQuestion,
+    MatchPairsGame,
+    PublicMatchPairsGame,
+    PublicQuizRaceGame,
+    QuizRaceGame,
+)
 
 SCHEMA_DIR = Path(__file__).resolve().parents[2] / "docs" / "schema"
 
@@ -26,6 +32,11 @@ def main() -> None:
     written = [
         _write("game.v1.json", QuizRaceGame.model_json_schema()),
         _write("game.v1.public.json", PublicQuizRaceGame.model_json_schema()),
+        _write("game.v1.match_pairs.json", MatchPairsGame.model_json_schema()),
+        _write(
+            "game.v1.match_pairs.public.json",
+            PublicMatchPairsGame.model_json_schema(),
+        ),
         _write("question.v1.json", GeneratedQuestion.model_json_schema()),
     ]
     for path in written:
