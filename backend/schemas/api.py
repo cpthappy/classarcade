@@ -7,6 +7,7 @@ Antworten und Auswertung.
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -15,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from schemas.game import (
     GameType,
+    HotspotArea,
     LanguageCode,
     MatchPair,
     Passage,
@@ -174,6 +176,20 @@ class GivenRight(_ApiModel):
     right_id: str = Field(pattern=r"^r[1-9]\d*$", max_length=10)
 
 
+class GivenPoint(_ApiModel):
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+
+    @field_validator("x", "y", mode="before")
+    @classmethod
+    def coordinate_is_finite_number(cls, value: object) -> object:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("Koordinate muss eine Zahl sein")
+        if not math.isfinite(value):
+            raise ValueError("Koordinate muss endlich sein")
+        return value
+
+
 GivenAnswer = (
     GivenIndex
     | GivenIndices
@@ -182,6 +198,7 @@ GivenAnswer = (
     | GivenValue
     | GivenBlanks
     | GivenRight
+    | GivenPoint
 )
 
 
@@ -203,6 +220,7 @@ class AnswerFeedback(_ApiModel):
     correct_blanks: list[int] | None = None
     blank_results: list[bool] | None = None
     correct_right_id: str | None = None
+    correct_hotspot: HotspotArea | None = None
     explanation: str
     points: int
     total_score: int
@@ -258,6 +276,8 @@ class PlayerAnswer(_ApiModel):
     given_value: bool | None = None
     given_blanks: list[int] | None = None
     given_right_id: str | None = None
+    given_x: float | None = None
+    given_y: float | None = None
     attempts: int = 1
     correct: bool
     points: int
@@ -288,6 +308,7 @@ class ResultQuestion(_ApiModel):
     correct_value: bool | None = None
     correct_blanks: list[int] | None = None
     blank_counts: list[list[int]] | None = None
+    hotspot: HotspotArea | None = None
     explanation: str
     answered: int
     correct: int

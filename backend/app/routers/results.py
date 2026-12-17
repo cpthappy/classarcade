@@ -68,6 +68,18 @@ def _given_value_blanks(answer: Answer) -> tuple[bool | None, list[int] | None]:
     return None, None
 
 
+def _given_point(answer: Answer) -> tuple[float | None, float | None]:
+    x, y = answer.given.get("x"), answer.given.get("y")
+    if (
+        isinstance(x, bool)
+        or isinstance(y, bool)
+        or not isinstance(x, (int, float))
+        or not isinstance(y, (int, float))
+    ):
+        return None, None
+    return float(x), float(y)
+
+
 @router.get("/results/{token}", response_model=ResultsView)
 async def results(token: str, session: AsyncSession = Depends(get_session)) -> Response:
     result = await session.execute(
@@ -125,6 +137,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
         given_index, given_indices = _given_fields(answer)
         given_order, given_text = _given_order_text(answer)
         given_value, given_blanks = _given_value_blanks(answer)
+        given_x, given_y = _given_point(answer)
         player.answers.append(
             PlayerAnswer(
                 ordinal=int(answer.item_ref[1:]),
@@ -134,6 +147,8 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
                 given_text=given_text,
                 given_value=given_value,
                 given_blanks=given_blanks,
+                given_x=given_x,
+                given_y=given_y,
                 attempts=answer.attempts or 1,
                 correct=answer.correct,
                 points=answer.points,
@@ -277,6 +292,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
                 if question.type == "cloze"
                 else None,
                 blank_counts=blank_counts,
+                hotspot=question.hotspot if question.type == "hotspot" else None,
                 explanation=question.explanation,
                 answered=answered,
                 correct=correct,
