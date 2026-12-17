@@ -80,8 +80,10 @@ DIFFICULTY_HINTS = {
 def context_from_game(game: Game) -> GameContext:
     passages = game.passages or []
     first = passages[0] if passages else None
-    passage_text = str(first.get("text")) if isinstance(first, dict) else None
-    passage_id = str(first.get("id")) if isinstance(first, dict) else None
+    raw_text = first.get("text") if isinstance(first, dict) else None
+    raw_id = first.get("id") if isinstance(first, dict) else None
+    passage_text = raw_text if isinstance(raw_text, str) and raw_text else None
+    passage_id = raw_id if isinstance(raw_id, str) and raw_id else None
     return GameContext(
         topic=game.topic,
         grade_level=game.grade_level,
@@ -248,7 +250,14 @@ def build_prompt(
                 f"Setze passage_id=\"{context.passage_id or 'p1'}\".",
             ]
         )
-    if context.source_text:
+        if question_type == "cloze":
+            lines.append(
+                "Bei cloze keine Lückensätze wörtlich aus der Passage kopieren; "
+                "die Lösung muss aus der Passage erschlossen werden."
+            )
+    # Stammt die Passage aus der Quelle, ist sie die Grundlage; das lange
+    # Material würde sonst Fragen außerhalb der Passage provozieren.
+    if context.source_text and not context.passage_text:
         lines.extend(
             [
                 "Grundlage ist ausschließlich dieses Material:",
@@ -500,11 +509,26 @@ class GenerationService:
             await self._finalize_safely(game_id)
 
     async def _regenerate(self, game_id: UUID, ordinal: int) -> None:
+        key = (game_id, ordinal)
         try:
+            if ordinal == 1:
+                async with self._session_factory() as session:
+                    game = await session.get(Game, game_id)
+                    if (
+                        game is not None
+                        and game.type == "quiz_race"
+                        and game.stimulus
+                        and not game.passages
+                    ):
+                        await self._generate_stimulus(
+                            game_id, context_from_game(game), reserved=True
+                        )
+                        return
             await self._generate_question(game_id, ordinal, reserved=True)
         except Exception:
             logger.exception("Regenerierung von Frage %s in %s abgebrochen", ordinal, game_id)
         finally:
+            self._running.discard(key)
             await self._finalize_safely(game_id)
 
     async def _finalize_safely(self, game_id: UUID) -> None:
@@ -514,40 +538,49 @@ class GenerationService:
             logger.exception("Status für Spiel %s konnte nicht gesetzt werden", game_id)
 
     async def _generate_stimulus(
-        self, game_id: UUID, context: GameContext
+        self, game_id: UUID, context: GameContext, *, reserved: bool = False
     ) -> GameContext | None:
-        try:
-            async with self._semaphore:
-                passage, question, attempts = await generate_stimulus_question(
-                    self._settings, context
-                )
-        except GenerationError as exc:
-            logger.warning("Stimulus für Spiel %s bleibt offen: %s", game_id, exc)
-            return None
-        if attempts > 1:
-            logger.info("Stimulus für Spiel %s brauchte %s Versuche", game_id, attempts)
-
-        async with self._session_factory() as session:
-            game = await session.get(Game, game_id)
-            if game is None or game.closed_at is not None:
+        key = (game_id, 1)
+        if not reserved:
+            if key in self._running:
                 return None
-            game.passages = [passage.model_dump(mode="json")]
-            row = await session.get(GameQuestion, (game_id, 1))
-            payload = question.model_dump(mode="json")
-            if row is None:
-                session.add(GameQuestion(game_id=game_id, ordinal=1, payload=payload))
-            else:
-                row.payload = payload
-            await session.commit()
-        if self._events is not None:
-            self._events.publish(
-                game_id,
-                {
-                    "type": "question",
-                    "question": question.to_public(game_id).model_dump(mode="json"),
-                },
-            )
-        return replace(context, passage_text=passage.text, passage_id=passage.id)
+            self._running.add(key)
+        try:
+            try:
+                async with self._semaphore:
+                    passage, question, attempts = await generate_stimulus_question(
+                        self._settings, context
+                    )
+            except GenerationError as exc:
+                logger.warning("Stimulus für Spiel %s bleibt offen: %s", game_id, exc)
+                return None
+            if attempts > 1:
+                logger.info("Stimulus für Spiel %s brauchte %s Versuche", game_id, attempts)
+
+            async with self._session_factory() as session:
+                game = await session.get(Game, game_id)
+                if game is None or game.closed_at is not None:
+                    return None
+                game.passages = [passage.model_dump(mode="json")]
+                row = await session.get(GameQuestion, (game_id, 1))
+                payload = question.model_dump(mode="json")
+                if row is None:
+                    session.add(GameQuestion(game_id=game_id, ordinal=1, payload=payload))
+                else:
+                    row.payload = payload
+                await session.commit()
+            if self._events is not None:
+                self._events.publish(
+                    game_id,
+                    {
+                        "type": "question",
+                        "question": question.to_public(game_id).model_dump(mode="json"),
+                    },
+                )
+            return replace(context, passage_text=passage.text, passage_id=passage.id)
+        finally:
+            if not reserved:
+                self._running.discard(key)
 
     async def _generate_question(
         self,

@@ -313,7 +313,8 @@ SSE-Event kommt — ein Format, zwei Transportwege.
 - **Gemeinsame Passage:** Bei `stimulus=true` liefert `game.passages` die Passagen
   (`id`, optional `title`, `text`, `format`, optional `diagram_svg`/`alt_text`) in der
   Spieler-Sicht mit; Fragen verweisen über `passage_id` darauf. Passagen enthalten
-  keine Lösungen. Ohne `stimulus` ist `passages` leer.
+  keine Lösungen. Ohne `stimulus` ist `passages` leer. Stammt die Passage aus einer
+  Quelle, werden die ersten 1500 Zeichen des extrahierten Materials übernommen.
 - **Kompetenzstufe:** `skill` ist `recall`, `understand`, `apply` oder `analyze`
   (Default `understand`); der Prompt wählt sie passend zur Schwierigkeitsstufe.
   `explanation` erklärt in 2–3 Sätzen zusätzlich, warum die naheliegendste falsche

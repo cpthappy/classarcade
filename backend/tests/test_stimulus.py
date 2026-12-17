@@ -211,6 +211,119 @@ def test_generation_service_erzeugt_passage_und_frage_gemeinsam(
     assert [item["passage_id"] for item in stored] == ["p1", "p1"]
 
 
+def test_prompt_mit_quellpassage_ohne_materialblock() -> None:
+    context = GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=2,
+        source_text="Sehr langes Quellmaterial außerhalb der Passage.",
+        stimulus=True,
+        passage_text="Pflanzen brauchen Licht und Wasser.",
+        passage_id="p1",
+    )
+    prompt = build_prompt(context, 2)
+    assert "Gemeinsame Passage" in prompt
+    assert "Grundlage ist ausschließlich dieses Material" not in prompt
+
+
+def test_langes_topic_bei_stimulus_upload(test_app) -> None:
+    topic = "T" * 180
+    response = test_app.client.post(
+        "/games/upload",
+        files={
+            "file": (
+                "notizen.txt",
+                b"Photosynthese braucht Licht und Wasser und produziert Sauerstoff.",
+                "text/plain",
+            )
+        },
+        data={
+            "topic": topic,
+            "grade_level": "Klasse 7",
+            "question_count": "1",
+            "content_language": "de",
+            "ui_language": "de",
+            "stimulus": "true",
+        },
+    )
+
+    assert response.status_code == 201
+    snapshot = test_app.wait_status(response.json()["game_id"])
+    assert len(snapshot["game"]["passages"][0]["title"]) == 120
+
+
+def test_gescheiterter_stimulus_wird_durch_regenerate_geheilt(
+    test_app, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    game_id, _ = test_app.create_game_row(
+        status="generating",
+        count=1,
+        with_questions=False,
+        stimulus=True,
+        passages=[],
+    )
+    calls = 0
+
+    async def fake_call(settings, messages, ordinal, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls <= 2:
+            return "kein json"
+        return json.dumps(
+            {
+                "passage": {
+                    "title": "Photosynthese",
+                    "text": "Pflanzen nutzen Licht und Wasser für Glucose und Sauerstoff.",
+                    "format": "plain",
+                },
+                "question": {
+                    "type": "single_choice",
+                    "prompt": "Was nutzen Pflanzen?",
+                    "options": ["Licht", "Sand", "Stein", "Eisen"],
+                    "correct_index": 0,
+                    "explanation": "Licht steht in der Passage.",
+                    "time_limit_seconds": 20,
+                },
+            }
+        )
+
+    monkeypatch.setattr(generation, "call_model", fake_call)
+    service = GenerationService(test_app.factory, test_app.settings)
+
+    async def wait_status(expected: str) -> Game:
+        deadline = asyncio.get_running_loop().time() + 3
+        while True:
+            async with test_app.factory() as session:
+                game = await session.get(Game, game_id)
+            assert game is not None
+            if game.status == expected:
+                return game
+            if asyncio.get_running_loop().time() > deadline:
+                raise AssertionError(f"Status blieb {game.status}")
+            await asyncio.sleep(0.02)
+
+    async def run() -> Game:
+        service.start(game_id)
+        failed = await wait_status("failed")
+        assert not failed.passages
+        assert service.regenerate(game_id, 1) is True
+        ready = await wait_status("ready")
+        await service.shutdown()
+        return ready
+
+    game = asyncio.run(run())
+    assert game.passages and game.passages[0]["id"] == "p1"
+
+    async def payload() -> dict:
+        async with test_app.factory() as session:
+            row = await session.get(GameQuestion, (game_id, 1))
+        assert row is not None
+        return row.payload
+
+    assert asyncio.run(payload())["passage_id"] == "p1"
+
+
 def test_results_aggregieren_passage(test_app) -> None:
     game_id, token = test_app.create_game_row(count=2, stimulus=True)
     player = uuid4()

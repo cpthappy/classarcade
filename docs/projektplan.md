@@ -71,7 +71,7 @@ Erweiterungen seit dem ersten M2-Stand (alle auf `main`, Stand 16.12.2026):
 - [x] Schwierigkeitsstufen `difficulty` (#52, PR #57) — Auswahl im Formular folgt mit #77
 - [x] Kurzmodus `compact` (PR #66)
 - [x] Content-Tiefe: Kompetenzstufen `skill`, tiefere Erklärungen, Skill-Auswertung
-      (PR #62); gemeinsamer Stimulus (#63) bleibt offen
+      (PR #62); gemeinsamer Stimulus (#63, PR #97) umgesetzt
 - [x] Fragetypen im Backend: `multi_select` (#47), `ordering` (#49), `anagram` (#67),
       `true_false` (#65), `cloze` (#48), jeweils mit Prompt, Validierung und Scoring
       (PRs #68, #69); Renderer im Frontend offen (#77)

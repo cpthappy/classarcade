@@ -221,7 +221,8 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
   Bestehende Renderer prüfen `type` und bleiben unberührt. Konkrete Vorschläge für
   den zweiten Typ (Zuordnungsspiel, Lückentext) stehen in `spieltypen.md`.
 - **Stimulus:** Mit `stimulus=true` erzeugt der erste Aufruf Passage und Frage 1
-  gemeinsam (bei gesetztem `source_text` wird der Quelltext als Passage genutzt);
+  gemeinsam (bei gesetztem `source_text` werden die ersten 1500 Zeichen des
+  Quelltexts als Passage genutzt);
   Fragen 2–n bekommen die Passage in den Prompt und verweisen mit `passage_id`
   darauf. `passages` stehen in der Spieler-Sicht, die Auswertung aggregiert je
   Passage.

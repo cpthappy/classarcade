@@ -182,7 +182,7 @@ async def _create_game_record(
         passages = [
             Passage(
                 id="p1",
-                title=payload.topic,
+                title=payload.topic[:120],
                 text=source.text[:PASSAGE_MAX_CHARS],
                 format="plain",
             ).model_dump(mode="json")
