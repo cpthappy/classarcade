@@ -90,7 +90,7 @@ export function QuizRaceRenderer({
           if (feedback) {
             if (index === feedback.correct_index) {
               state = "correct";
-            } else if (given?.index === index) {
+            } else if (given && "index" in given && given.index === index) {
               state = "wrong";
             }
           } else if (selected === index) {

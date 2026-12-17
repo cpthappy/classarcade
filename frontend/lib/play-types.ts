@@ -1,16 +1,36 @@
-// Spieler-Sicht aus docs/api.md §4.2 und §4.6. Bewusst ohne correct_index und
-// explanation: die kommen ausschließlich in der Antwort auf POST /answers.
+// Spieler-Sicht aus docs/api.md §4.2 und §4.6, abgeglichen mit
+// backend/schemas/game.py und backend/schemas/api.py. Bewusst ohne Lösungen:
+// correct_* und explanation kommen ausschließlich in der Antwort auf POST /answers.
 
 export type GameStatus = "generating" | "ready" | "partial" | "failed";
 
-export type ContentFormat = "markdown" | "plain";
+export type QuestionType =
+  | "single_choice"
+  | "multi_select"
+  | "ordering"
+  | "anagram"
+  | "true_false"
+  | "cloze";
+
+export type Skill = "recall" | "understand" | "apply" | "analyze";
+
+export type PublicBlank = {
+  options: string[];
+};
 
 export type PublicQuestion = {
   ordinal: number;
+  type: QuestionType;
   prompt: string;
   options: string[];
+  scrambled: string | null;
+  text: string | null;
+  blanks: PublicBlank[] | null;
   time_limit_seconds: number;
-  format?: ContentFormat;
+  skill: Skill;
+  format: "plain" | "markdown";
+  diagram_svg: string | null;
+  alt_text: string | null;
 };
 
 export type PublicGame = {
@@ -32,12 +52,25 @@ export type PlaySnapshot = {
   game: PublicGame | null;
 };
 
-// Typagnostisch wie die Antwort-Tabelle im Backend. quiz_race nutzt { index }.
-export type AnswerGiven = { index: number };
+// Typagnostisch wie die Antwort-Tabelle im Backend. Welche Variante gilt,
+// hängt vom question.type ab.
+export type AnswerGiven =
+  | { index: number }
+  | { indices: number[] }
+  | { order: number[] }
+  | { value: boolean }
+  | { blanks: number[] }
+  | { text: string };
 
 export type AnswerFeedback = {
   correct: boolean;
-  correct_index: number;
+  correct_index: number | null;
+  correct_indices: number[] | null;
+  correct_order: number[] | null;
+  solution: string | null;
+  correct_value: boolean | null;
+  correct_blanks: number[] | null;
+  blank_results: boolean[] | null;
   explanation: string;
   points: number;
   total_score: number;
