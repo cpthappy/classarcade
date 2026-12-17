@@ -69,11 +69,44 @@
               "type": "boolean"
             },
             {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
               "type": "null"
             }
           ],
           "default": null,
           "title": "Correct Value"
+        },
+        "accepted_answers": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Accepted Answers"
+        },
+        "tolerance": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tolerance"
         },
         "correct_blanks": {
           "anyOf": [
@@ -191,6 +224,9 @@
             },
             {
               "$ref": "#/$defs/GivenValue"
+            },
+            {
+              "$ref": "#/$defs/GivenNumber"
             },
             {
               "$ref": "#/$defs/GivenBlanks"
@@ -498,11 +534,13 @@
               "anagram",
               "true_false",
               "cloze",
+              "short_answer",
+              "numeric",
               "hotspot"
             ],
             "type": "string"
           },
-          "maxItems": 7,
+          "maxItems": 9,
           "minItems": 1,
           "title": "Question Types",
           "type": "array"
@@ -740,6 +778,27 @@
         "indices"
       ],
       "title": "GivenIndices",
+      "type": "object"
+    },
+    "GivenNumber": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "title": "GivenNumber",
       "type": "object"
     },
     "GivenOrder": {
@@ -1170,6 +1229,18 @@
           "default": null,
           "title": "Given Value"
         },
+        "given_number": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Given Number"
+        },
         "given_blanks": {
           "anyOf": [
             {
@@ -1478,6 +1549,8 @@
             "anagram",
             "true_false",
             "cloze",
+            "short_answer",
+            "numeric",
             "hotspot"
           ],
           "title": "Type",
@@ -1763,7 +1836,7 @@
       "properties": {
         "type": {
           "default": "single_choice",
-          "description": "single_choice: genau eine Antwort; multi_select: mehrere; ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort; true_false: Aussage richtig/falsch; cloze: Lückentext; hotspot: Tippen auf eine Stelle im Diagramm",
+          "description": "single_choice: genau eine Antwort; multi_select: mehrere; ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort; true_false: Aussage richtig/falsch; cloze: Lückentext; short_answer: freie Kurzantwort mit akzeptierten Schreibweisen; numeric: Zahl mit Toleranz; hotspot: Tippen auf eine Stelle im Diagramm",
           "enum": [
             "single_choice",
             "multi_select",
@@ -1771,6 +1844,8 @@
             "anagram",
             "true_false",
             "cloze",
+            "short_answer",
+            "numeric",
             "hotspot"
           ],
           "title": "Type",
@@ -1797,7 +1872,7 @@
             }
           ],
           "default": null,
-          "description": "Antwortmöglichkeiten (single/multi) bzw. Elemente in richtiger Reihenfolge (ordering); bei anagram/cloze/true_false nicht gesetzt",
+          "description": "Antwortmöglichkeiten (single/multi) bzw. Elemente in richtiger Reihenfolge (ordering); bei anagram/cloze/true_false/short_answer/numeric nicht gesetzt",
           "title": "Options"
         },
         "text": {
@@ -2003,12 +2078,50 @@
               "type": "boolean"
             },
             {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
               "type": "null"
             }
           ],
           "default": null,
-          "description": "true_false: true = Aussage stimmt, false = stimmt nicht",
+          "description": "true_false: true = Aussage stimmt, false = stimmt nicht; numeric: richtige Zahl",
           "title": "Correct Value"
+        },
+        "accepted_answers": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 6,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "short_answer: 1 bis 6 akzeptierte Schreibweisen (erste ist die Lösung); Vergleich ohne Groß und Kleinschreibung; nie an Spieler:innen ausliefern",
+          "title": "Accepted Answers"
+        },
+        "tolerance": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "numeric: erlaubte Abweichung vom correct_value (inklusive)",
+          "title": "Tolerance"
         },
         "ordinal": {
           "description": "Position im Spiel, beginnend bei 1",
@@ -2277,6 +2390,8 @@
             "anagram",
             "true_false",
             "cloze",
+            "short_answer",
+            "numeric",
             "hotspot"
           ],
           "title": "Type",
@@ -2406,11 +2521,44 @@
               "type": "boolean"
             },
             {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
               "type": "null"
             }
           ],
           "default": null,
           "title": "Correct Value"
+        },
+        "accepted_answers": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Accepted Answers"
+        },
+        "tolerance": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tolerance"
         },
         "correct_blanks": {
           "anyOf": [
@@ -2458,6 +2606,15 @@
         },
         "explanation": {
           "title": "Explanation",
+          "type": "string"
+        },
+        "format": {
+          "default": "markdown",
+          "enum": [
+            "plain",
+            "markdown"
+          ],
+          "title": "Format",
           "type": "string"
         },
         "answered": {
