@@ -26,7 +26,9 @@ Renderer (Stream B). Jede Änderung betrifft beide Seiten.
    ```sh
    cd backend && python -m schemas.export
    ```
-   Schreibt `docs/schema/game.v1.json` und `game.v1.public.json`. Beide committen.
+   Schreibt `docs/schema/game.v1.json`, `game.v1.public.json`, `question.v1.json`
+   (Generierung, ohne `ordinal`) und `api.v1.json` (HTTP-Modelle). Alle committen;
+   `tests/test_misc.py::test_export_im_repo_ist_aktuell` prüft, dass nichts veraltet ist.
 4. **Tests erweitern** in `backend/tests/test_game_schema.py`: pro neuer Regel ein
    Erfolgs- und ein Fehlerfall.
    ```sh

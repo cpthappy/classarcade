@@ -68,8 +68,9 @@ Erweiterungen seit dem ersten M2-Stand (alle auf `main`, Stand 16.12.2026):
 
 - [x] Externe Quellen als Spielgrundlage (#33): Website, YouTube-Untertitel und Upload
       (PDF, DOCX, TXT, MD), Formular auf `/create` mit Link und Datei (PR #72)
-- [x] Schwierigkeitsstufen `difficulty` (#52, PR #57) — Auswahl im Formular folgt mit #77
-- [x] Kurzmodus `compact` (PR #66)
+- [x] Schwierigkeitsstufen `difficulty` (#52, PR #57), Auswahl im Formular (#77)
+- [x] Kurzmodus `compact` (PR #66), Auswahl im Formular (#77)
+- [x] Erstellen Formular: Schwierigkeit, Fragetypen und Kurzmodus (#77)
 - [x] Content-Tiefe: Kompetenzstufen `skill`, tiefere Erklärungen, Skill-Auswertung
       (PR #62); gemeinsamer Stimulus (#63, PR #97) umgesetzt
 - [x] Fragetypen im Backend: `multi_select` (#47), `ordering` (#49), `anagram` (#67),

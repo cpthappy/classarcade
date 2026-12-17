@@ -19,6 +19,34 @@ const GRADES = ["5", "6", "7", "8", "9", "10", "11", "12", "13"];
 
 const ACCEPTED_FILES = ".pdf,.docx,.txt,.md";
 
+type Difficulty = "easy" | "medium" | "hard";
+
+type QuestionType =
+  | "single_choice"
+  | "multi_select"
+  | "ordering"
+  | "anagram"
+  | "true_false"
+  | "cloze";
+
+const DIFFICULTIES: { value: Difficulty; label: string }[] = [
+  { value: "easy", label: "Leicht" },
+  { value: "medium", label: "Mittel" },
+  { value: "hard", label: "Schwer" },
+];
+
+const QUESTION_TYPES: { value: QuestionType; label: string }[] = [
+  { value: "single_choice", label: "Eine Antwort" },
+  { value: "multi_select", label: "Mehrfachauswahl" },
+  { value: "ordering", label: "Sortieren" },
+  { value: "anagram", label: "Anagramm" },
+  { value: "true_false", label: "Richtig oder falsch" },
+  { value: "cloze", label: "Lückentext" },
+];
+
+const DEFAULT_DIFFICULTY: Difficulty = "medium";
+const DEFAULT_QUESTION_TYPES: QuestionType[] = ["single_choice"];
+
 type CreateFormProps = {
   mode: Mode;
 };
@@ -67,12 +95,18 @@ export function CreateForm({ mode }: CreateFormProps) {
   const [topic, setTopic] = useState("");
   const [grade, setGrade] = useState("7");
   const [count, setCount] = useState(mode.questionCount);
+  const [difficulty, setDifficulty] = useState<Difficulty>(DEFAULT_DIFFICULTY);
+  const [questionTypes, setQuestionTypes] =
+    useState<QuestionType[]>(DEFAULT_QUESTION_TYPES);
+  const [compact, setCompact] = useState(false);
   const [sourceUrl, setSourceUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [loading, setLoading] = useState(false);
 
   const isQuiz = mode.id === "quiz";
+  const optionsStep = isQuiz ? 4 : 3;
+  const sourceStep = optionsStep + 3;
   const parsedPreview = parseSourceLink(sourceUrl);
   const previewSource = file
     ? file.name
@@ -81,6 +115,14 @@ export function CreateForm({ mode }: CreateFormProps) {
         ? "YouTube Video"
         : "Website"
       : null;
+
+  function toggleQuestionType(type: QuestionType) {
+    setQuestionTypes((current) =>
+      current.includes(type)
+        ? current.filter((entry) => entry !== type)
+        : [...current, type],
+    );
+  }
 
   function clearFile() {
     setFile(null);
@@ -98,6 +140,11 @@ export function CreateForm({ mode }: CreateFormProps) {
       return;
     }
 
+    if (questionTypes.length === 0) {
+      setStatus({ tone: "error", text: "Bitte mindestens einen Fragetyp wählen." });
+      return;
+    }
+
     // Eine gewählte Datei hat Vorrang vor dem Link.
     const link = file ? null : parseSourceLink(sourceUrl);
     if (link && !link.ok) {
@@ -109,6 +156,11 @@ export function CreateForm({ mode }: CreateFormProps) {
       setStatus({ tone: "error", text: "Die Datei ist zu groß (maximal 5 MB)." });
       return;
     }
+
+    // Reihum wie im Backend: Reihenfolge der Chips, nicht die Klickreihenfolge.
+    const orderedTypes = QUESTION_TYPES.map((entry) => entry.value).filter((value) =>
+      questionTypes.includes(value),
+    );
 
     setLoading(true);
     setStatus(null);
@@ -124,6 +176,9 @@ export function CreateForm({ mode }: CreateFormProps) {
         form.append("question_count", String(count));
         form.append("content_language", "de");
         form.append("ui_language", "de");
+        form.append("difficulty", difficulty);
+        form.append("compact", String(compact));
+        form.append("question_types", orderedTypes.join(","));
 
         response = await fetch("/api/games/upload", {
           method: "POST",
@@ -139,6 +194,9 @@ export function CreateForm({ mode }: CreateFormProps) {
             question_count: count,
             content_language: "de",
             ui_language: "de",
+            difficulty,
+            compact,
+            question_types: orderedTypes,
             ...(link?.value ? { source: link.value } : {}),
           }),
         });
@@ -163,6 +221,12 @@ export function CreateForm({ mode }: CreateFormProps) {
     }
   }
 
+  const difficultyLabel =
+    DIFFICULTIES.find((entry) => entry.value === difficulty)?.label ?? "Mittel";
+  const selectedTypeLabels = QUESTION_TYPES.filter((entry) =>
+    questionTypes.includes(entry.value),
+  ).map((entry) => entry.label);
+
   return (
     <div className={styles.layout}>
       <Card>
@@ -186,41 +250,81 @@ export function CreateForm({ mode }: CreateFormProps) {
           />
 
           {isQuiz ? (
-            <>
-              <CountPicker
-                label="3 · Anzahl Fragen"
-                value={count}
-                onChange={setCount}
-              />
+            <CountPicker
+              label={`${optionsStep - 1} · Anzahl Fragen`}
+              value={count}
+              onChange={setCount}
+            />
+          ) : null}
 
-              <div className={styles.field}>
-                <span className={styles.label}>4 · Modus</span>
-                <div className={styles.types}>
-                  <Chip selected>Quiz</Chip>
-                  <Chip disabled title="Kommt nach dem MVP">
-                    Zuordnung
-                  </Chip>
-                  <Chip disabled title="Kommt nach dem MVP">
-                    Lückentext
-                  </Chip>
-                </div>
-              </div>
+          <fieldset className={styles.fieldset}>
+            <legend className={styles.label}>{optionsStep} · Schwierigkeit</legend>
+            <div className={styles.types}>
+              {DIFFICULTIES.map((entry) => (
+                <Chip
+                  key={entry.value}
+                  selected={difficulty === entry.value}
+                  onClick={() => setDifficulty(entry.value)}
+                >
+                  {entry.label}
+                </Chip>
+              ))}
+            </div>
+            <p className={styles.hint}>
+              Leicht fragt Grundlagen ab, Schwer verlangt Transfer.
+            </p>
+          </fieldset>
 
-              <Input
-                id="source-url"
-                label="5 · Quelle (optional)"
-                value={sourceUrl}
-                onChange={(event) => setSourceUrl(event.target.value)}
-                placeholder="https://… oder YouTube Link"
-                hint="Website oder YouTube Video als Grundlage. Ohne Quelle wird nur aus dem Thema erzeugt."
-                maxLength={2048}
-                autoComplete="off"
-                inputMode="url"
-              />
-            </>
+          <fieldset className={styles.fieldset}>
+            <legend className={styles.label}>{optionsStep + 1} · Fragetypen</legend>
+            <div className={styles.types}>
+              {QUESTION_TYPES.map((entry) => (
+                <Chip
+                  key={entry.value}
+                  selected={questionTypes.includes(entry.value)}
+                  onClick={() => toggleQuestionType(entry.value)}
+                >
+                  {entry.label}
+                </Chip>
+              ))}
+            </div>
+            <p className={styles.hint}>
+              Mehrere auswählbar. Die Typen wechseln sich reihum auf die Fragen ab.
+            </p>
+          </fieldset>
+
+          <fieldset className={styles.fieldset}>
+            <legend className={styles.label}>{optionsStep + 2} · Kurzmodus</legend>
+            <div className={styles.types}>
+              <Chip selected={!compact} onClick={() => setCompact(false)}>
+                Aus
+              </Chip>
+              <Chip selected={compact} onClick={() => setCompact(true)}>
+                An
+              </Chip>
+            </div>
+            <p className={styles.hint}>
+              Kurze Fragen und Antworten, 10 bis 15 Sekunden pro Frage.
+            </p>
+          </fieldset>
+
+          {isQuiz ? (
+            <Input
+              id="source-url"
+              label={`${sourceStep} · Quelle (optional)`}
+              value={sourceUrl}
+              onChange={(event) => setSourceUrl(event.target.value)}
+              placeholder="https://… oder YouTube Link"
+              hint="Website oder YouTube Video als Grundlage. Ohne Quelle wird nur aus dem Thema erzeugt."
+              maxLength={2048}
+              autoComplete="off"
+              inputMode="url"
+            />
           ) : (
             <div className={styles.upload}>
-              <span className={styles.label}>3 · Materialien (optional)</span>
+              <span className={styles.label}>
+                {sourceStep} · Materialien (optional)
+              </span>
 
               <Input
                 id="source-url"
@@ -288,6 +392,15 @@ export function CreateForm({ mode }: CreateFormProps) {
           {mode.name} · Klasse {grade}
         </p>
         <p className={styles.previewTopic}>{topic.trim() || "Noch kein Thema"}</p>
+        <p className={styles.previewMeta}>
+          {difficultyLabel}
+          {compact ? " · Kurzmodus" : ""}
+        </p>
+        <p className={styles.previewMeta}>
+          {selectedTypeLabels.length > 0
+            ? `Fragetypen: ${selectedTypeLabels.join(", ")}`
+            : "Noch kein Fragetyp gewählt"}
+        </p>
         {previewSource ? (
           <p className={styles.previewSource}>Quelle: {previewSource}</p>
         ) : null}

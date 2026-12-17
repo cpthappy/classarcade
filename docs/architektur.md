@@ -218,6 +218,12 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
 }
 ```
 
+- **Die Generierung nutzt ein eigenes Frage Schema:** `GeneratedQuestion` in
+  `backend/schemas/game.py` hat dieselben Felder wie `QuizQuestion`, aber kein
+  `ordinal` — das setzt der Aufrufer. Exportiert liegt es als
+  `docs/schema/question.v1.json`; `docs/schema/api.v1.json` hält alle Modelle für
+  Requests und Responses aus `backend/schemas/api.py` unter `$defs`. Beide Dateien
+  schreibt `python -m schemas.export`.
 - **`correct_index` wird nie an Spieler:innen geschickt.** Die Auswertung passiert im
   Backend beim Schreiben der Antwort — der Client schickt nur die gewählte Option und
   bekommt „richtig/falsch" zurück. Damit ist Schummeln per Browser-Konsole unmöglich.
@@ -250,9 +256,11 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
   `multi_select` (`correct_indices`, mindestens zwei), `ordering` (Elemente sortieren,
   `options` in richtiger Reihenfolge, öffentlich gemischt), `anagram` (Lösungswort,
   öffentlich `scrambled`), `true_false` (`correct_value`), `cloze` (`text` mit
-  `{{1}}`…-Platzhaltern, `blanks` mit Optionen/Lösung je Lücke) oder `hotspot`
-  (`diagram_svg` plus `hotspot`-Zielbereich `x`/`y`/`radius`). Die Typen
-  werden reihum auf die Fragen verteilt (`question_types` am Spiel).
+  `{{1}}`…-Platzhaltern, `blanks` mit Optionen/Lösung je Lücke), `short_answer`
+  (`accepted_answers`, Vergleich ohne Groß und Kleinschreibung), `numeric`
+  (`correct_value` und `tolerance`) oder `hotspot` (`diagram_svg` plus
+  `hotspot`-Zielbereich `x`/`y`/`radius`). Die Typen werden reihum auf die Fragen
+  verteilt (`question_types` am Spiel).
 
 ---
 

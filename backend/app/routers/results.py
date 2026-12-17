@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import secrets
-from typing import get_args
+from typing import Literal, get_args
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
@@ -68,6 +70,178 @@ def _given_value_blanks(answer: Answer) -> tuple[bool | None, list[int] | None]:
     return None, None
 
 
+ResultsFormat = Literal["json", "csv"]
+
+CSV_HEADER = [
+    "Spieler",
+    "Frage",
+    "Kompetenz",
+    "Aufgabe",
+    "Antwort",
+    "Lösung",
+    "Richtig",
+    "Punkte",
+]
+
+
+CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
+
+
+def _csv_text(value: str) -> str:
+    """Entschärft Textzellen, damit Excel sie nicht als Formel ausführt."""
+    if value.startswith(CSV_FORMULA_PREFIXES):
+        return "'" + value
+    return value
+
+
+def _option_texts(question: ResultQuestion, indices: list[int] | None) -> str:
+    options = question.options
+    if not indices:
+        return ""
+    return ", ".join(
+        options[index] for index in indices if 0 <= index < len(options)
+    )
+
+
+def _number_text(value: float) -> str:
+    """Zahl ohne überflüssige Nachkommastellen, etwa 42 statt 42.0."""
+    if float(value).is_integer():
+        return str(int(value))
+    return f"{value:g}"
+
+
+def _point_text(x: float, y: float) -> str:
+    return f"x {_number_text(x)}, y {_number_text(y)}"
+
+
+def _solution_text(question: ResultQuestion) -> str:
+    if question.type == "multi_select":
+        return _option_texts(question, question.correct_indices)
+    if question.type == "ordering":
+        return " > ".join(question.options)
+    if question.type == "anagram":
+        return question.solution or ""
+    if question.type == "short_answer":
+        return " | ".join(question.accepted_answers or [])
+    if question.type == "numeric":
+        value = question.correct_value
+        if value is None or isinstance(value, bool):
+            return ""
+        text = _number_text(float(value))
+        if question.tolerance:
+            return f"{text} ± {_number_text(question.tolerance)}"
+        return text
+    if question.type == "hotspot":
+        area = question.hotspot
+        if area is None:
+            return ""
+        return f"{_point_text(area.x, area.y)}, Radius {_number_text(area.radius)}"
+    if question.type == "true_false":
+        if question.correct_value is None:
+            return ""
+        return "Richtig" if question.correct_value else "Falsch"
+    if question.type == "cloze":
+        blanks = question.blanks or []
+        correct = question.correct_blanks or []
+        return " | ".join(
+            blanks[position][index]
+            for position, index in enumerate(correct)
+            if position < len(blanks) and 0 <= index < len(blanks[position])
+        )
+    if question.correct_index is None:
+        return ""
+    return _option_texts(question, [question.correct_index])
+
+
+def _given_text(question: ResultQuestion, answer: PlayerAnswer | None) -> str:
+    if answer is None:
+        return ""
+    if question.type == "multi_select":
+        return _option_texts(question, answer.given_indices)
+    if question.type == "ordering":
+        return " > ".join(
+            question.options[index]
+            for index in (answer.given_order or [])
+            if 0 <= index < len(question.options)
+        )
+    if question.type == "anagram":
+        return answer.given_text or ""
+    if question.type == "short_answer":
+        return answer.given_text or ""
+    if question.type == "numeric":
+        if answer.given_number is None:
+            return ""
+        return _number_text(answer.given_number)
+    if question.type == "hotspot":
+        if answer.given_x is None or answer.given_y is None:
+            return ""
+        return _point_text(answer.given_x, answer.given_y)
+    if question.type == "true_false":
+        if answer.given_value is None:
+            return ""
+        return "Richtig" if answer.given_value else "Falsch"
+    if question.type == "cloze":
+        blanks = question.blanks or []
+        chosen = answer.given_blanks or []
+        return " | ".join(
+            blanks[position][index]
+            for position, index in enumerate(chosen)
+            if position < len(blanks) and 0 <= index < len(blanks[position])
+        )
+    if answer.given_index is None:
+        return ""
+    return _option_texts(question, [answer.given_index])
+
+
+def results_csv(view: ResultsView) -> bytes:
+    """CSV pro Person und Frage, Semikolon, UTF-8 mit BOM für Excel."""
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
+    writer.writerow(CSV_HEADER)
+    questions = sorted(view.questions, key=lambda q: q.ordinal)
+    for player in view.players:
+        by_ordinal = {answer.ordinal: answer for answer in player.answers}
+        for question in questions:
+            answer = by_ordinal.get(question.ordinal)
+            writer.writerow(
+                [
+                    _csv_text(player.player_name),
+                    question.ordinal,
+                    question.skill,
+                    _csv_text(question.prompt),
+                    _csv_text(_given_text(question, answer)),
+                    _csv_text(_solution_text(question)),
+                    "" if answer is None else ("ja" if answer.correct else "nein"),
+                    "" if answer is None else answer.points,
+                ]
+            )
+    return ("﻿" + buffer.getvalue()).encode("utf-8")
+
+
+def _csv_response(view: ResultsView) -> Response:
+    return Response(
+        content=results_csv(view),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="ergebnisse-{view.game.game_id}.csv"'
+        },
+    )
+
+
+@router.get("/results/{token}.csv")
+async def results_csv_download(
+    token: str, session: AsyncSession = Depends(get_session)
+) -> Response:
+    return _render(await _load_view(token, session), "csv")
+
+
+def _given_number(answer: Answer) -> float | None:
+    value = answer.given.get("value")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
 def _given_point(answer: Answer) -> tuple[float | None, float | None]:
     x, y = answer.given.get("x"), answer.given.get("y")
     if (
@@ -81,7 +255,21 @@ def _given_point(answer: Answer) -> tuple[float | None, float | None]:
 
 
 @router.get("/results/{token}", response_model=ResultsView)
-async def results(token: str, session: AsyncSession = Depends(get_session)) -> Response:
+async def results(
+    token: str,
+    format: ResultsFormat = "json",
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    return _render(await _load_view(token, session), format)
+
+
+def _render(view: ResultsView, format: ResultsFormat) -> Response:
+    if format == "csv":
+        return _csv_response(view)
+    return Response(content=view.model_dump_json(), media_type="application/json")
+
+
+async def _load_view(token: str, session: AsyncSession) -> ResultsView:
     result = await session.execute(
         select(Game)
         .options(joinedload(Game.questions))
@@ -137,6 +325,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
         given_index, given_indices = _given_fields(answer)
         given_order, given_text = _given_order_text(answer)
         given_value, given_blanks = _given_value_blanks(answer)
+        given_number = _given_number(answer)
         given_x, given_y = _given_point(answer)
         player.answers.append(
             PlayerAnswer(
@@ -146,6 +335,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
                 given_order=given_order,
                 given_text=given_text,
                 given_value=given_value,
+                given_number=given_number,
                 given_blanks=given_blanks,
                 given_x=given_x,
                 given_y=given_y,
@@ -215,7 +405,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
             passages=[],
             pairs=pair_rows,
         )
-        return Response(content=view.model_dump_json(), media_type="application/json")
+        return view
 
     per_question: dict[int, list[Answer]] = {}
     for answer in answers:
@@ -287,14 +477,19 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
                 if question.type == "cloze"
                 else None,
                 correct_value=question.correct_value
-                if question.type == "true_false"
+                if question.type in {"true_false", "numeric"}
                 else None,
+                accepted_answers=question.accepted_answers
+                if question.type == "short_answer"
+                else None,
+                tolerance=question.tolerance if question.type == "numeric" else None,
                 correct_blanks=[blank.correct_index for blank in blanks]
                 if question.type == "cloze"
                 else None,
                 blank_counts=blank_counts,
                 hotspot=question.hotspot if question.type == "hotspot" else None,
                 explanation=question.explanation,
+                format=question.format,
                 answered=answered,
                 correct=correct,
                 correct_rate=(correct / answered) if answered else None,
@@ -370,4 +565,4 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
         skills=skill_rows,
         passages=passage_rows,
     )
-    return Response(content=view.model_dump_json(), media_type="application/json")
+    return view

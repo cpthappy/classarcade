@@ -7,6 +7,7 @@ import { joinBaseUrl, teacherBaseUrl } from "@/lib/hosts";
 import { readResultToken } from "@/lib/share";
 
 import { QrCode } from "./qr-code";
+import { SecretLink } from "./secret-link";
 import { ShareLink } from "./share-link";
 
 import styles from "./share-view.module.css";
@@ -65,16 +66,13 @@ export function ShareView({ gameId }: ShareViewProps) {
 
       <div className={styles.side}>
         <Card className={styles.secret}>
-          <div className={styles.secretHead}>
-            <span className={styles.secretBadge}>Geheim</span>
-            <h2 className={styles.secretTitle}>Auswertung</h2>
-          </div>
+          <h2 className={styles.secretTitle}>Auswertung</h2>
           <p className={styles.secretLead}>
             Dieser Link zeigt Ergebnisse und Lösungen. Zeige ihn nicht am Beamer und gib ihn
             nicht an die Klasse weiter.
           </p>
           {resultUrl ? (
-            <ShareLink url={resultUrl} />
+            <SecretLink url={resultUrl} />
           ) : (
             <p className={styles.secretMissing} role="status">
               Der Auswertungslink ist auf diesem Gerät nicht gespeichert. Öffne diese Seite auf

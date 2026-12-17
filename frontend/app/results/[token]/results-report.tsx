@@ -1,11 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
+import { RichText } from "@/components/content/rich-text";
 import { PageHead } from "@/components/page-head";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tile } from "@/components/ui/tile";
+import type { QuestionType, Skill } from "@/lib/play-types";
+import {
+  fillCloze,
+  normalizeQuestionType,
+  questionTypeLabel,
+} from "@/lib/question-display";
 
 import styles from "./page.module.css";
 
@@ -23,7 +30,12 @@ type ResultGame = {
 
 type PlayerAnswer = {
   ordinal: number;
-  given_index: number;
+  given_index: number | null;
+  given_indices: number[] | null;
+  given_order: number[] | null;
+  given_text: string | null;
+  given_value: boolean | null;
+  given_blanks: number[] | null;
   correct: boolean;
   points: number;
 };
@@ -39,10 +51,21 @@ type ResultPlayer = {
 
 type ResultQuestion = {
   ordinal: number;
+  type: QuestionType;
+  skill: Skill;
   prompt: string;
   options: string[];
-  correct_index: number;
+  correct_index: number | null;
+  correct_indices: number[] | null;
+  correct_order: number[] | null;
+  solution: string | null;
+  text: string | null;
+  blanks: string[][] | null;
+  correct_value: boolean | null;
+  correct_blanks: number[] | null;
+  blank_counts: number[][] | null;
   explanation: string;
+  format?: "markdown" | "plain";
   answered: number;
   correct: number;
   correct_rate: number | null;
@@ -142,12 +165,343 @@ function percent(value: number | null): string {
   return value === null ? "—" : `${Math.round(value * 100)} %`;
 }
 
-function correctAnswerText(question: ResultQuestion): string {
-  return question.options[question.correct_index] ?? `Antwort ${question.correct_index + 1}`;
-}
-
 function optionLetter(index: number): string {
   return String.fromCharCode(65 + index);
+}
+
+function correctOptionIndices(question: ResultQuestion): number[] {
+  const type = normalizeQuestionType(question.type);
+  if (type === "multi_select") {
+    return [...(question.correct_indices ?? [])].sort((a, b) => a - b);
+  }
+  if (type === "single_choice" && question.correct_index !== null) {
+    return [question.correct_index];
+  }
+  return [];
+}
+
+function correctAnswerText(question: ResultQuestion): string {
+  const type = normalizeQuestionType(question.type);
+  const options = question.options ?? [];
+
+  if (type === "single_choice") {
+    const index = question.correct_index;
+    if (index === null) {
+      return "Keine Lösung";
+    }
+    return options[index] ?? `Antwort ${index + 1}`;
+  }
+
+  if (type === "multi_select") {
+    const indices = correctOptionIndices(question);
+    if (indices.length === 0) {
+      return "Keine Lösung";
+    }
+    return indices
+      .map((index) => options[index] ?? `Antwort ${index + 1}`)
+      .join(" · ");
+  }
+
+  if (type === "ordering") {
+    return options.length > 0 ? options.join(" → ") : "Keine Lösung";
+  }
+
+  if (type === "anagram") {
+    return question.solution ?? "Keine Lösung";
+  }
+
+  if (type === "true_false") {
+    if (question.correct_value === true) {
+      return "Richtig";
+    }
+    if (question.correct_value === false) {
+      return "Falsch";
+    }
+    return "Keine Lösung";
+  }
+
+  // cloze: den Lückentext mit den richtigen Optionen füllen.
+  const blanks = question.blanks ?? [];
+  const choices = (question.correct_blanks ?? []).map(
+    (index, position) => blanks[position]?.[index],
+  );
+  return fillCloze(question.text ?? "", choices);
+}
+
+function givenAnswerText(question: ResultQuestion, answer: PlayerAnswer): string {
+  const type = normalizeQuestionType(question.type);
+  const options = question.options ?? [];
+
+  if (type === "single_choice") {
+    if (answer.given_index === null) {
+      return "Keine Antwort";
+    }
+    const option = options[answer.given_index];
+    return option
+      ? `${optionLetter(answer.given_index)} · ${option}`
+      : optionLetter(answer.given_index);
+  }
+
+  if (type === "multi_select") {
+    const indices = answer.given_indices ?? [];
+    if (indices.length === 0) {
+      return "Keine Antwort";
+    }
+    return indices
+      .map((index) => {
+        const option = options[index];
+        return option ? `${optionLetter(index)} · ${option}` : optionLetter(index);
+      })
+      .join(", ");
+  }
+
+  if (type === "ordering") {
+    const order = answer.given_order ?? [];
+    if (order.length === 0) {
+      return "Keine Antwort";
+    }
+    return order
+      .map((index) => options[index] ?? `Element ${index + 1}`)
+      .join(" → ");
+  }
+
+  if (type === "anagram") {
+    return answer.given_text ?? "Keine Antwort";
+  }
+
+  if (type === "true_false") {
+    if (answer.given_value === true) {
+      return "Richtig";
+    }
+    if (answer.given_value === false) {
+      return "Falsch";
+    }
+    return "Keine Antwort";
+  }
+
+  // cloze: den Lückentext mit den gewählten Optionen füllen.
+  const blanks = question.blanks ?? [];
+  const chosen = answer.given_blanks ?? [];
+  if (chosen.length === 0) {
+    return "Keine Antwort";
+  }
+  const choices = chosen.map(
+    (index, position) => blanks[position]?.[index] ?? `Lücke ${position + 1}`,
+  );
+  return fillCloze(question.text ?? "", choices);
+}
+
+function OptionRow({
+  letter,
+  label,
+  format,
+  count,
+  share,
+  tone,
+  correct = false,
+  showCorrectTag = false,
+}: {
+  letter?: string;
+  label: string;
+  format?: "markdown" | "plain";
+  count: number;
+  share: number;
+  tone: "good" | "bad" | "neutral";
+  correct?: boolean;
+  showCorrectTag?: boolean;
+}) {
+  const barClass =
+    tone === "good"
+      ? styles.optionBarGood
+      : tone === "bad"
+        ? styles.optionBarBad
+        : styles.optionBarNeutral;
+
+  return (
+    <li className={`${styles.option} ${correct ? styles.optionCorrect : ""}`}>
+      <div className={styles.optionHead}>
+        <span className={styles.optionText}>
+          {letter ? <span className={styles.optionLetter}>{letter}</span> : null}
+          <RichText text={label} format={format} inline />
+          {showCorrectTag ? <span className={styles.correctTag}>richtig</span> : null}
+        </span>
+        <span className={styles.optionCount}>{formatNumber(count)}×</span>
+      </div>
+      <div className={styles.optionBar} aria-hidden="true">
+        <span
+          className={barClass}
+          style={{ width: `${Math.min(Math.max(share, 0), 100)}%` }}
+        />
+      </div>
+    </li>
+  );
+}
+
+function QuestionDistribution({
+  question,
+  wrong,
+  open,
+}: {
+  question: ResultQuestion;
+  wrong: number;
+  open: number;
+}) {
+  if (question.answered === 0) {
+    return <p className={styles.noAnswer}>Niemand hat diese Frage beantwortet.</p>;
+  }
+
+  const type = normalizeQuestionType(question.type);
+  const options = question.options ?? [];
+  const answered = question.answered;
+  const share = (question.correct / answered) * 100;
+  let body: ReactNode;
+
+  if ((type === "single_choice" || type === "multi_select") && options.length > 0) {
+    const correctIndices = new Set(correctOptionIndices(question));
+    body = (
+      <div className={styles.options}>
+        <p className={styles.optionsLabel}>
+          {type === "multi_select"
+            ? "So oft wurde jede Option gewählt (Mehrfachauswahl)"
+            : "So oft wurde jede Antwort gewählt"}
+        </p>
+        <ul className={styles.optionList}>
+          {options.map((option, index) => {
+            const count = question.given_counts[index] ?? 0;
+            const isCorrect = correctIndices.has(index);
+            return (
+              <OptionRow
+                key={`${question.ordinal}-${index}`}
+                letter={optionLetter(index)}
+                label={option}
+                format={question.format}
+                count={count}
+                share={(count / answered) * 100}
+                tone={isCorrect ? "good" : "bad"}
+                correct={isCorrect}
+                showCorrectTag={isCorrect}
+              />
+            );
+          })}
+        </ul>
+      </div>
+    );
+  } else if (type === "ordering" && options.length > 0) {
+    body = (
+      <div className={styles.options}>
+        <p className={styles.optionsLabel}>
+          So oft stand die Option an der richtigen Stelle
+        </p>
+        <ul className={styles.optionList}>
+          {options.map((option, index) => {
+            const count = question.given_counts[index] ?? 0;
+            return (
+              <OptionRow
+                key={`${question.ordinal}-${index}`}
+                letter={String(index + 1)}
+                label={option}
+                format={question.format}
+                count={count}
+                share={(count / answered) * 100}
+                tone="neutral"
+              />
+            );
+          })}
+        </ul>
+      </div>
+    );
+  } else if (type === "true_false") {
+    const rows = [
+      { label: "Falsch", value: false, position: 0 },
+      { label: "Richtig", value: true, position: 1 },
+    ];
+    body = (
+      <div className={styles.options}>
+        <p className={styles.optionsLabel}>So oft wurde geantwortet</p>
+        <ul className={styles.optionList}>
+          {rows.map((row) => {
+            const count = question.given_counts[row.position] ?? 0;
+            const isCorrect = question.correct_value === row.value;
+            return (
+              <OptionRow
+                key={row.label}
+                label={row.label}
+                format={question.format}
+                count={count}
+                share={(count / answered) * 100}
+                tone={isCorrect ? "good" : "bad"}
+                correct={isCorrect}
+              />
+            );
+          })}
+        </ul>
+      </div>
+    );
+  } else if (type === "cloze") {
+    const blanks = question.blanks ?? [];
+    body = (
+      <div className={styles.options}>
+        <p className={styles.optionsLabel}>So oft wurde je Lücke gewählt</p>
+        <div className={styles.blankGroups}>
+          {blanks.map((blankOptions, blankIndex) => {
+            const counts = question.blank_counts?.[blankIndex] ?? [];
+            const correctIndex = question.correct_blanks?.[blankIndex];
+            return (
+              <div key={blankIndex} className={styles.blankGroup}>
+                <p className={styles.blankTitle}>Lücke {blankIndex + 1}</p>
+                <ul className={styles.optionList}>
+                  {blankOptions.map((option, optionIndex) => {
+                    const count = counts[optionIndex] ?? 0;
+                    const isCorrect = optionIndex === correctIndex;
+                    return (
+                      <OptionRow
+                        key={`${blankIndex}-${optionIndex}`}
+                        letter={optionLetter(optionIndex)}
+                        label={option}
+                format={question.format}
+                        count={count}
+                        share={(count / answered) * 100}
+                        tone={isCorrect ? "good" : "bad"}
+                        correct={isCorrect}
+                        showCorrectTag={isCorrect}
+                      />
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  } else {
+    // anagram und Rückfall: nur richtig und falsch.
+    body = (
+      <div
+        className={styles.bar}
+        role="img"
+        aria-label={`${question.correct} richtig, ${wrong} falsch beantwortet`}
+      >
+        <span className={styles.barCorrect} style={{ width: `${share}%` }} />
+        <span className={styles.barWrong} style={{ width: `${100 - share}%` }} />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {body}
+      <p className={styles.distribution}>
+        <span>
+          <b className={styles.good}>{question.correct}</b> richtig
+        </span>
+        <span>
+          <b className={styles.bad}>{wrong}</b> falsch
+        </span>
+        {open > 0 ? <span>{open} ohne Antwort</span> : null}
+      </p>
+    </>
+  );
 }
 
 function statusTone(status: string): string {
@@ -254,6 +608,7 @@ export function ResultsReport({ token }: ResultsReportProps) {
   const hardest = [...questions]
     .filter((question) => question.answered > 0)
     .sort((a, b) => (a.correct_rate ?? 0) - (b.correct_rate ?? 0))[0];
+  const questionByOrdinal = new Map(questions.map((question) => [question.ordinal, question]));
 
   return (
     <div className={styles.page}>
@@ -405,36 +760,68 @@ export function ResultsReport({ token }: ResultsReportProps) {
                       {formatNumber(player.score)} Punkte
                     </span>
                   </div>
-                  <div className={styles.badges}>
-                    {questions.map((question) => {
-                      const answer = player.answers.find(
-                        (entry) => entry.ordinal === question.ordinal,
-                      );
-                      const state = answer
-                        ? answer.correct
-                          ? "richtig"
-                          : "falsch"
-                        : "ohne Antwort";
-                      const tone = answer
-                        ? answer.correct
-                          ? styles.badgeGood
-                          : styles.badgeBad
-                        : styles.badgeOpen;
+                  <div className={styles.perPlayerBody}>
+                    <div className={styles.badges}>
+                      {questions.map((question) => {
+                        const answer = player.answers.find(
+                          (entry) => entry.ordinal === question.ordinal,
+                        );
+                        const state = answer
+                          ? answer.correct
+                            ? "richtig"
+                            : "falsch"
+                          : "ohne Antwort";
+                        const tone = answer
+                          ? answer.correct
+                            ? styles.badgeGood
+                            : styles.badgeBad
+                          : styles.badgeOpen;
 
-                      return (
-                        <span
-                          key={question.ordinal}
-                          className={`${styles.badge} ${tone}`}
-                          title={`Frage ${question.ordinal}: ${state}`}
-                        >
-                          <span className={styles.badgeQ}>F{question.ordinal}</span>
-                          <span className={styles.badgeState}>
-                            {answer ? (answer.correct ? "R" : "F") : "–"}
+                        return (
+                          <span
+                            key={question.ordinal}
+                            className={`${styles.badge} ${tone}`}
+                            title={`Frage ${question.ordinal}: ${state}`}
+                          >
+                            <span className={styles.badgeQ}>F{question.ordinal}</span>
+                            <span className={styles.badgeState}>
+                              {answer ? (answer.correct ? "R" : "F") : "–"}
+                            </span>
+                            <span className={styles.srOnly}>{state}</span>
                           </span>
-                          <span className={styles.srOnly}>{state}</span>
-                        </span>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
+                    {player.answers.length > 0 ? (
+                      <details className={styles.answerDetails}>
+                        <summary className={styles.answerSummary}>
+                          Gegebene Antworten
+                        </summary>
+                        <ul className={styles.answerList}>
+                          {player.answers.map((answer) => {
+                            const question = questionByOrdinal.get(answer.ordinal);
+                            const text = question
+                              ? givenAnswerText(question, answer)
+                              : "Keine Antwort";
+                            return (
+                              <li key={answer.ordinal} className={styles.answerItem}>
+                                <span className={styles.answerQ}>
+                                  Frage {answer.ordinal}
+                                </span>
+                                <span
+                                  className={
+                                    answer.correct ? styles.answerGood : styles.answerBad
+                                  }
+                                >
+                                  {answer.correct ? "richtig" : "falsch"}
+                                </span>
+                                <span className={styles.answerGiven}>{text}</span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </details>
+                    ) : null}
                   </div>
                 </li>
               ))}
@@ -469,13 +856,16 @@ export function ResultsReport({ token }: ResultsReportProps) {
             {questions.map((question) => {
               const wrong = question.answered - question.correct;
               const open = Math.max(players.length - question.answered, 0);
-              const share =
-                question.answered > 0 ? (question.correct / question.answered) * 100 : 0;
 
               return (
                 <Card key={question.ordinal} className={styles.question}>
                   <div className={styles.questionTop}>
-                    <span className={styles.questionNum}>Frage {question.ordinal}</span>
+                    <div className={styles.questionMeta}>
+                      <span className={styles.questionNum}>Frage {question.ordinal}</span>
+                      <span className={styles.typeChip}>
+                        {questionTypeLabel(question.type)}
+                      </span>
+                    </div>
                     <span className={styles.rate}>
                       {question.answered > 0
                         ? `${percent(question.correct_rate)} richtig`
@@ -483,108 +873,28 @@ export function ResultsReport({ token }: ResultsReportProps) {
                     </span>
                   </div>
 
-                  <h3 className={styles.prompt}>{question.prompt}</h3>
+                  <h3 className={styles.prompt}>
+                    <RichText text={question.prompt} format={question.format} inline />
+                  </h3>
 
                   <p className={styles.correct}>
                     <span className={styles.correctLabel}>Richtige Antwort</span>
-                    <span>{correctAnswerText(question)}</span>
+                    <span>
+                      <RichText
+                        text={correctAnswerText(question)}
+                        format={question.format}
+                        inline
+                      />
+                    </span>
                   </p>
 
-                  {question.answered > 0 ? (
-                    question.options.length > 0 ? (
-                      <div className={styles.options}>
-                        <p className={styles.optionsLabel}>
-                          So oft wurde jede Antwort gewählt
-                        </p>
-                        <ul className={styles.optionList}>
-                          {question.options.map((option, index) => {
-                            const count = question.given_counts[index] ?? 0;
-                            const optionShare =
-                              question.answered > 0
-                                ? (count / question.answered) * 100
-                                : 0;
-                            const isCorrect = index === question.correct_index;
-
-                            return (
-                              <li
-                                key={`${question.ordinal}-${index}`}
-                                className={`${styles.option} ${
-                                  isCorrect ? styles.optionCorrect : ""
-                                }`}
-                              >
-                                <div className={styles.optionHead}>
-                                  <span className={styles.optionText}>
-                                    <span className={styles.optionLetter}>
-                                      {optionLetter(index)}
-                                    </span>
-                                    {option}
-                                    {isCorrect ? (
-                                      <span className={styles.correctTag}>richtig</span>
-                                    ) : null}
-                                  </span>
-                                  <span className={styles.optionCount}>
-                                    {formatNumber(count)}×
-                                  </span>
-                                </div>
-                                <div className={styles.optionBar} aria-hidden="true">
-                                  <span
-                                    className={
-                                      isCorrect
-                                        ? styles.optionBarGood
-                                        : styles.optionBarBad
-                                    }
-                                    style={{ width: `${optionShare}%` }}
-                                  />
-                                </div>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                        <p className={styles.distribution}>
-                          <span>
-                            <b className={styles.good}>{question.correct}</b> richtig
-                          </span>
-                          <span>
-                            <b className={styles.bad}>{wrong}</b> falsch
-                          </span>
-                          {open > 0 ? <span>{open} ohne Antwort</span> : null}
-                        </p>
-                      </div>
-                    ) : (
-                      <>
-                        <div
-                          className={styles.bar}
-                          role="img"
-                          aria-label={`${question.correct} richtig, ${wrong} falsch beantwortet`}
-                        >
-                          <span
-                            className={styles.barCorrect}
-                            style={{ width: `${share}%` }}
-                          />
-                          <span
-                            className={styles.barWrong}
-                            style={{ width: `${100 - share}%` }}
-                          />
-                        </div>
-                        <p className={styles.distribution}>
-                          <span>
-                            <b className={styles.good}>{question.correct}</b> richtig
-                          </span>
-                          <span>
-                            <b className={styles.bad}>{wrong}</b> falsch
-                          </span>
-                          {open > 0 ? <span>{open} ohne Antwort</span> : null}
-                        </p>
-                      </>
-                    )
-                  ) : (
-                    <p className={styles.noAnswer}>Niemand hat diese Frage beantwortet.</p>
-                  )}
+                  <QuestionDistribution question={question} wrong={wrong} open={open} />
 
                   {question.explanation ? (
-                    <p className={styles.explanation}>
-                      <b>Erklärung.</b> {question.explanation}
-                    </p>
+                    <div className={styles.explanation}>
+                      <b>Erklärung.</b>{" "}
+                      <RichText text={question.explanation} format={question.format} />
+                    </div>
                   ) : null}
                 </Card>
               );
