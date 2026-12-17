@@ -130,6 +130,11 @@ Aus dem Brainstorming: „als Demo-Teaser stark, als MVP zu teuer".
 Wenn er kommt, dann als eigener `type` mit eigener Zustands-Tabelle
 (`player_state`), nicht als Erweiterung des Quiz.
 
+Das ausgearbeitete Konzept für die bewusst kleine Version (drei Räume linear,
+Tür öffnet nach den Fragen im Raum, ein Gegenstand pro Raum) steht in
+[`escape-room-konzept.md`](escape-room-konzept.md). Es bleibt geparkt und ist
+nicht Teil des Buildathon.
+
 ---
 
 ## 6. Was jetzt schon dafür getan ist

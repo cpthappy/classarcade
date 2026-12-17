@@ -380,6 +380,7 @@ async def _load_view(token: str, session: AsyncSession) -> ResultsView:
             ui_language=game.ui_language,
             difficulty=game.difficulty or "medium",
             compact=bool(game.compact),
+            time_limit_seconds=game.time_limit_seconds or 20,
             status=game.status,
             closed_at=utc(game.closed_at) if game.closed_at else None,
             created_at=utc(game.created_at),

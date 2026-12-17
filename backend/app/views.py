@@ -39,6 +39,7 @@ def snapshot(game: Game, questions: list[QuizQuestion]) -> dict:
     view = PlaySnapshot(
         status=game.status,
         expected_question_count=game.question_count,
+        time_limit_seconds=game.time_limit_seconds or 20,
         created_at=utc(game.created_at),
         expires_at=utc(game.expires_at),
         game=public_game(game, questions),
@@ -52,6 +53,7 @@ def full_view(game: Game, questions: list[QuizQuestion]) -> dict:
     view = FullGameView(
         status=game.status,
         expected_question_count=game.question_count,
+        time_limit_seconds=game.time_limit_seconds or 20,
         missing_ordinals=missing,
         created_at=utc(game.created_at),
         expires_at=utc(game.expires_at),
