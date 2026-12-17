@@ -68,6 +68,13 @@ def _given_value_blanks(answer: Answer) -> tuple[bool | None, list[int] | None]:
     return None, None
 
 
+def _given_number(answer: Answer) -> float | None:
+    value = answer.given.get("value")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
 def _given_point(answer: Answer) -> tuple[float | None, float | None]:
     x, y = answer.given.get("x"), answer.given.get("y")
     if (
@@ -137,6 +144,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
         given_index, given_indices = _given_fields(answer)
         given_order, given_text = _given_order_text(answer)
         given_value, given_blanks = _given_value_blanks(answer)
+        given_number = _given_number(answer)
         given_x, given_y = _given_point(answer)
         player.answers.append(
             PlayerAnswer(
@@ -146,6 +154,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
                 given_order=given_order,
                 given_text=given_text,
                 given_value=given_value,
+                given_number=given_number,
                 given_blanks=given_blanks,
                 given_x=given_x,
                 given_y=given_y,
@@ -287,8 +296,12 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
                 if question.type == "cloze"
                 else None,
                 correct_value=question.correct_value
-                if question.type == "true_false"
+                if question.type in {"true_false", "numeric"}
                 else None,
+                accepted_answers=question.accepted_answers
+                if question.type == "short_answer"
+                else None,
+                tolerance=question.tolerance if question.type == "numeric" else None,
                 correct_blanks=[blank.correct_index for blank in blanks]
                 if question.type == "cloze"
                 else None,
