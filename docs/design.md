@@ -123,9 +123,9 @@ beide Ansichten.
 - **Chip:** Pille, `--surface`, 1 px `--line`. Gewählt: `--primary-soft`, Rahmen `--primary`, Text `--primary`.
 - **Klassenstufe:** Kacheln als Radiogruppe, neun in einer Reihe, auf dem Handy drei mal drei. Trefferfläche mindestens 44 px. Gewählt: Fläche `--primary`, Text `--primary-ink`.
 - **Symbol:** eigene Linienzeichnung, 20 px, `currentColor`. Kein Iconpaket.
-- **Materialien:** gestrichelte Fläche in `--surface-2`, Dateien auswählen, Liste der Namen, ehrlicher Hinweis auf den fehlenden Upload.
+- **Materialien:** gestrichelte Fläche in `--surface-2`, eine Datei auswählen (PDF, DOCX, TXT, MD, maximal 5 MB), gewählte Datei mit Name und Größe, dazu ein Linkfeld für Website oder YouTube. Eine gewählte Datei hat Vorrang vor dem Link.
 - **Teilen:** Linkfeld mit Kopierknopf, QR Platzhalter mit Beschriftung.
-- **Schritte:** nummerierte Abschnitte im Formular. Quiz: `1 · Thema`, `2 · Klassenstufe`, `3 · Anzahl Fragen`, `4 · Modus`. Probeklausuren: `1 · Thema`, `2 · Klassenstufe`, `3 · Materialien`.
+- **Schritte:** nummerierte Abschnitte im Formular. Quiz: `1 · Thema`, `2 · Klassenstufe`, `3 · Anzahl Fragen`, `4 · Modus`, `5 · Quelle (optional)`. Probeklausuren: `1 · Thema`, `2 · Klassenstufe`, `3 · Materialien`.
 - **Anzahl Fragen:** Zähler mit 1 bis 10, Vorgabe aus dem Modus, Trefferfläche 44 px.
 - **Vorschau:** Karte rechts, gleich hoch wie das Formular, mit Modus, Klassenstufe, Thema und einem Satz Erklärung.
 - **Eingabe:** `--surface`, 1 px `--line-strong`, Radius `--r-sm`. Label sichtbar darüber.
@@ -189,7 +189,7 @@ Ist die Generierung nicht konfiguriert, zeigt `/create` die Meldung des Backends
 |---|---|---|
 | `/create` | Thema, Klassenstufe, Spieltyp, Generierung verfolgen | C |
 | `/probeklausuren` | Ablauf mit mehr Fragen und Materialien | C |
-| `/hausaufgaben` | Platzhalter, später derselbe Ablauf mit sofortiger Rückmeldung | C |
+| `/hausaufgaben` | Ablauf mit drei Fragen und sofortiger Rückmeldung | C |
 | `/game/{id}` | Vorschau, Link, QR Code, geheimer Auswertungslink | C |
 | `/game/demo` | Demo der Teilen Seite: Link und QR Platzhalter, Teil des Erstell Ablaufs | C |
 | `/results/{token}` | Teilnahme, Punkte, schwere Fragen | C |
@@ -199,9 +199,9 @@ Gemeinsame Bausteine gehören beiden Streams. Änderungen daran gehen durch beid
 
 Modi wie Probeklausuren oder Hausaufgaben haben eigene Routen, rendern aber
 denselben Formularbaustein mit einer `mode` Eigenschaft. Es gibt keine
-Platzhalterseiten. Probeklausuren zeigen keine Spieltypen, das Quiz zeigt
-Quiz, Zuordnung und Lückentext. Hausaufgaben ist in der Leiste als „Bald“
-markiert und nicht klickbar.
+Platzhalterseiten. Probeklausuren und Hausaufgaben zeigen keine Spieltypen, das
+Quiz zeigt Quiz, Zuordnung und Lückentext. Hausaufgaben hat drei Fragen und
+sofortige Rückmeldung.
 
 Zwei Hostnamen, eine App: `playclassarcade.com` zeigt die Lehrkraftansicht mit
 Seitenleiste, `joinclassarcade.com` nur `/play/{id}`. Teilen Links und QR Codes

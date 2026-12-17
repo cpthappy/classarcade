@@ -1,0 +1,134 @@
+{
+  "$defs": {
+    "PublicMatchLeft": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 10,
+          "pattern": "^p[1-9]\\d*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "PublicMatchLeft",
+      "type": "object"
+    },
+    "PublicMatchRight": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 10,
+          "pattern": "^r[1-9]\\d*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "PublicMatchRight",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Spieler-Sicht des Zuordnungsspiels: gemischte rechte Seite, keine Lösung.",
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "game_id": {
+      "format": "uuid",
+      "title": "Game Id",
+      "type": "string"
+    },
+    "type": {
+      "const": "match_pairs",
+      "default": "match_pairs",
+      "title": "Type",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "content_language": {
+      "examples": [
+        "de",
+        "en",
+        "fr-CA"
+      ],
+      "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+      "title": "Content Language",
+      "type": "string"
+    },
+    "ui_language": {
+      "examples": [
+        "de",
+        "en",
+        "fr-CA"
+      ],
+      "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+      "title": "Ui Language",
+      "type": "string"
+    },
+    "grade_level": {
+      "title": "Grade Level",
+      "type": "string"
+    },
+    "feedback": {
+      "default": "immediate",
+      "enum": [
+        "immediate",
+        "end"
+      ],
+      "title": "Feedback",
+      "type": "string"
+    },
+    "left": {
+      "items": {
+        "$ref": "#/$defs/PublicMatchLeft"
+      },
+      "title": "Left",
+      "type": "array"
+    },
+    "right": {
+      "items": {
+        "$ref": "#/$defs/PublicMatchRight"
+      },
+      "title": "Right",
+      "type": "array"
+    },
+    "time_limit_seconds": {
+      "title": "Time Limit Seconds",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "game_id",
+    "title",
+    "content_language",
+    "ui_language",
+    "grade_level",
+    "left",
+    "right",
+    "time_limit_seconds"
+  ],
+  "title": "PublicMatchPairsGame",
+  "type": "object"
+}

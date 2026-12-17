@@ -136,6 +136,12 @@ games (
   question_count  int not null,
   difficulty      text,                       -- easy | medium | hard (#52)
   compact         boolean,                    -- Kurzmodus (weniger Text)
+  stimulus        boolean,                    -- gemeinsame Passage (#63)
+  feedback        varchar(10),                -- immediate | end (#41)
+  passages        jsonb,                      -- [{id, title, text, format, diagram_svg, alt_text}]
+  pairs           jsonb,                      -- match_pairs: [{id, left, right}] (#82)
+  extra_right     jsonb,                      -- match_pairs: optionale Ablenker
+  time_limit_seconds int not null default 20, -- Zeitlimit Vorgabe pro Frage (#55)
   question_types  jsonb,                      -- z. B. ["single_choice", "multi_select"]
   source_text     text,                       -- extrahiertes Material (#33), max. 12.000 Zeichen
   source_kind     text,                       -- url | youtube | pdf | docx | text
@@ -151,13 +157,24 @@ games_questions (
   primary key (game_id, ordinal)
 )
 
+question_images (
+  game_id      uuid references games(id) on delete cascade,
+  ordinal      int not null,
+  content_type text not null,                -- image/jpeg | image/png | image/webp
+  data         bytea not null,               -- max. 2 MB, Magic-Byte-geprüft (#56)
+  alt_text     text,
+  updated_at   timestamptz not null default now(),
+  primary key (game_id, ordinal)
+)
+
 answers (
   game_id     uuid references games(id) on delete cascade,
   player_id   uuid not null,                 -- vom Client erzeugt, trennt Namensvettern
   item_ref    text not null,                 -- 'q1' bei quiz_race, 'p3' bei match_pairs
   player_name text not null,                 -- pseudonym, kein Account
   score       int not null,
-  given       jsonb not null,                -- typabhängig: {"index": 2} oder {"pairs": {...}}
+  given       jsonb not null,                -- typabhängig: {"index": 2} oder {"right_id": "r3"}
+  attempts    int not null default 1,        -- match_pairs: Fehlversuche zählen (#82)
   created_at  timestamptz not null default now(),
   unique (game_id, player_id, item_ref)      -- erste Antwort zählt, Retry ist idempotent
 )
@@ -217,12 +234,23 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
 - Erweiterung = neues `type` plus neue Felder darunter, `schema_version` hochziehen.
   Bestehende Renderer prüfen `type` und bleiben unberührt. Konkrete Vorschläge für
   den zweiten Typ (Zuordnungsspiel, Lückentext) stehen in `spieltypen.md`.
+- **Zuordnungsspiel (`match_pairs`):** Zweiter Spieltyp mit `left`/`right`-Paaren,
+  optionalen Ablenkern und deterministisch gemischter rechter Seite. Ein Punkt pro
+  Paar, falsche Versuche werden als `attempts` gezählt; die Auswertung fasst je
+  Paar zusammen.
+- **Stimulus:** Mit `stimulus=true` erzeugt der erste Aufruf Passage und Frage 1
+  gemeinsam (bei gesetztem `source_text` werden die ersten 1500 Zeichen des
+  Quelltexts als Passage genutzt);
+  Fragen 2–n bekommen die Passage in den Prompt und verweisen mit `passage_id`
+  darauf. `passages` stehen in der Spieler-Sicht, die Auswertung aggregiert je
+  Passage.
 - **Fragetypen:** `questions[].type` ist `single_choice` (Default, `correct_index`),
   `multi_select` (`correct_indices`, mindestens zwei), `ordering` (Elemente sortieren,
   `options` in richtiger Reihenfolge, öffentlich gemischt), `anagram` (Lösungswort,
-  öffentlich `scrambled`), `true_false` (`correct_value`) oder `cloze` (`text` mit
-  `{{1}}`…-Platzhaltern, `blanks` mit Optionen/Lösung je Lücke). Die Typen werden
-  reihum auf die Fragen verteilt (`question_types` am Spiel).
+  öffentlich `scrambled`), `true_false` (`correct_value`), `cloze` (`text` mit
+  `{{1}}`…-Platzhaltern, `blanks` mit Optionen/Lösung je Lücke) oder `hotspot`
+  (`diagram_svg` plus `hotspot`-Zielbereich `x`/`y`/`radius`). Die Typen
+  werden reihum auf die Fragen verteilt (`question_types` am Spiel).
 
 ---
 
@@ -289,7 +317,8 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
 
 **Erster gemeinsamer Meilenstein:** Spiel-JSON-Schema v1 als Datei im Repo —
 `backend/schemas/game.py` (Pydantic) plus exportiertes JSON-Schema in
-`docs/schema/game.v1.json` und `docs/schema/game.v1.public.json` (ohne Lösungen) —
+`docs/schema/game.v1.json` und `docs/schema/game.v1.public.json` (ohne Lösungen),
+dazu `game.v1.match_pairs.json` und `game.v1.match_pairs.public.json` —
 *bevor* Stream A und B parallel anfangen. Das ist die direkte Umsetzung der
 Risiko-Gegenmaßnahme „Vertrag vor dem ersten Feature festziehen".
 

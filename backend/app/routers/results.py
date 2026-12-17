@@ -15,16 +15,18 @@ from app.db import get_session
 from app.deps import is_expired
 from app.errors import ApiError
 from app.models import Answer, Game
-from app.views import questions_from_rows, utc
+from app.views import game_passages, match_pairs_of, questions_from_rows, utc
 from schemas.api import (
+    PassageSummary,
     PlayerAnswer,
     ResultGame,
+    ResultPair,
     ResultPlayer,
     ResultQuestion,
     ResultsView,
     SkillSummary,
 )
-from schemas.game import Skill
+from schemas.game import Skill, match_pairs_public_rights
 
 router = APIRouter(tags=["results"])
 
@@ -64,6 +66,18 @@ def _given_value_blanks(answer: Answer) -> tuple[bool | None, list[int] | None]:
     if isinstance(blanks, list):
         return None, [index for index in blanks if isinstance(index, int)]
     return None, None
+
+
+def _given_point(answer: Answer) -> tuple[float | None, float | None]:
+    x, y = answer.given.get("x"), answer.given.get("y")
+    if (
+        isinstance(x, bool)
+        or isinstance(y, bool)
+        or not isinstance(x, (int, float))
+        or not isinstance(y, (int, float))
+    ):
+        return None, None
+    return float(x), float(y)
 
 
 @router.get("/results/{token}", response_model=ResultsView)
@@ -107,9 +121,23 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
         player.answered += 1
         player.correct += 1 if answer.correct else 0
         player.score += answer.points
+        if game.type == "match_pairs":
+            right_id = answer.given.get("right_id")
+            player.answers.append(
+                PlayerAnswer(
+                    ordinal=int(answer.item_ref[1:]),
+                    pair_id=answer.item_ref,
+                    given_right_id=right_id if isinstance(right_id, str) else None,
+                    attempts=answer.attempts or 1,
+                    correct=answer.correct,
+                    points=answer.points,
+                )
+            )
+            continue
         given_index, given_indices = _given_fields(answer)
         given_order, given_text = _given_order_text(answer)
         given_value, given_blanks = _given_value_blanks(answer)
+        given_x, given_y = _given_point(answer)
         player.answers.append(
             PlayerAnswer(
                 ordinal=int(answer.item_ref[1:]),
@@ -119,10 +147,75 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
                 given_text=given_text,
                 given_value=given_value,
                 given_blanks=given_blanks,
+                given_x=given_x,
+                given_y=given_y,
+                attempts=answer.attempts or 1,
                 correct=answer.correct,
                 points=answer.points,
             )
         )
+
+    if game.type == "match_pairs":
+        pairs = match_pairs_of(game)
+        rights = match_pairs_public_rights(
+            game.id, pairs, list(game.extra_right or [])
+        )
+        right_ids = [public_id for public_id, _text, _index in rights]
+        rights_text = [text for _public_id, text, _index in rights]
+        by_pair: dict[str, list[Answer]] = {}
+        for answer in answers:
+            by_pair.setdefault(answer.item_ref, []).append(answer)
+        pair_rows = []
+        for pair in pairs:
+            pair_answers = by_pair.get(pair.id, [])
+            answered = len(pair_answers)
+            correct = sum(1 for answer in pair_answers if answer.correct)
+            counts = [0] * len(right_ids)
+            for answer in pair_answers:
+                right_id = answer.given.get("right_id")
+                if isinstance(right_id, str) and right_id in right_ids:
+                    counts[right_ids.index(right_id)] += 1
+            pair_rows.append(
+                ResultPair(
+                    id=pair.id,
+                    left=pair.left,
+                    right=pair.right,
+                    rights=rights_text,
+                    answered=answered,
+                    correct=correct,
+                    correct_rate=(correct / answered) if answered else None,
+                    attempts=sum(answer.attempts or 1 for answer in pair_answers),
+                    given_counts=counts,
+                )
+            )
+        for player in players.values():
+            player.answers.sort(key=lambda entry: entry.ordinal)
+        view = ResultsView(
+            game=ResultGame(
+                game_id=game.id,
+                type=game.type,
+                title=game.title,
+                topic=game.topic,
+                grade_level=game.grade_level,
+                content_language=game.content_language,
+                ui_language=game.ui_language,
+                difficulty=game.difficulty or "medium",
+                compact=bool(game.compact),
+                stimulus=False,
+                feedback=game.feedback or "immediate",
+                time_limit_seconds=game.time_limit_seconds or 20,
+                status=game.status,
+                closed_at=utc(game.closed_at) if game.closed_at else None,
+                created_at=utc(game.created_at),
+                expires_at=utc(game.expires_at),
+            ),
+            players=sorted(players.values(), key=lambda p: (-p.score, p.player_name)),
+            questions=[],
+            skills=[],
+            passages=[],
+            pairs=pair_rows,
+        )
+        return Response(content=view.model_dump_json(), media_type="application/json")
 
     per_question: dict[int, list[Answer]] = {}
     for answer in answers:
@@ -180,6 +273,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
                 ordinal=question.ordinal,
                 type=question.type,
                 skill=question.skill,
+                passage_id=question.passage_id,
                 prompt=question.prompt,
                 options=options,
                 correct_index=question.correct_index,
@@ -199,6 +293,7 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
                 if question.type == "cloze"
                 else None,
                 blank_counts=blank_counts,
+                hotspot=question.hotspot if question.type == "hotspot" else None,
                 explanation=question.explanation,
                 answered=answered,
                 correct=correct,
@@ -235,9 +330,26 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
     for player in players.values():
         player.answers.sort(key=lambda entry: entry.ordinal)
 
+    passage_rows: list[PassageSummary] = []
+    for passage in game_passages(game):
+        matching = [row for row in question_rows if row.passage_id == passage.id]
+        answered = sum(row.answered for row in matching)
+        correct = sum(row.correct for row in matching)
+        passage_rows.append(
+            PassageSummary(
+                id=passage.id,
+                title=passage.title,
+                questions=len(matching),
+                answered=answered,
+                correct=correct,
+                correct_rate=(correct / answered) if answered else None,
+            )
+        )
+
     view = ResultsView(
         game=ResultGame(
             game_id=game.id,
+            type=game.type,
             title=game.title,
             topic=game.topic,
             grade_level=game.grade_level,
@@ -245,6 +357,9 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
             ui_language=game.ui_language,
             difficulty=game.difficulty or "medium",
             compact=bool(game.compact),
+            stimulus=bool(game.stimulus) or bool(game.passages),
+            feedback=game.feedback or "immediate",
+            time_limit_seconds=game.time_limit_seconds or 20,
             status=game.status,
             closed_at=utc(game.closed_at) if game.closed_at else None,
             created_at=utc(game.created_at),
@@ -253,5 +368,6 @@ async def results(token: str, session: AsyncSession = Depends(get_session)) -> R
         players=sorted(players.values(), key=lambda p: (-p.score, p.player_name)),
         questions=question_rows,
         skills=skill_rows,
+        passages=passage_rows,
     )
     return Response(content=view.model_dump_json(), media_type="application/json")
