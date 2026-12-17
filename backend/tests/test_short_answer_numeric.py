@@ -67,6 +67,10 @@ def test_short_answer_schema_regeln() -> None:
     with pytest.raises(ValidationError):
         QuizQuestion.model_validate(_short_answer(accepted_answers=["Licht", "licht"]))
     with pytest.raises(ValidationError):
+        QuizQuestion.model_validate(_short_answer(accepted_answers=["a b", "a  b"]))
+    with pytest.raises(ValidationError):
+        QuizQuestion.model_validate(_short_answer(accepted_answers=["a b", "A B"]))
+    with pytest.raises(ValidationError):
         QuizQuestion.model_validate(_short_answer(accepted_answers=["x" * 61]))
     with pytest.raises(ValidationError):
         QuizQuestion.model_validate(_short_answer(options=["A", "B"]))

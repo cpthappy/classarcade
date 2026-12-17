@@ -274,7 +274,8 @@ class _AnswerFields(_QuestionFields):
             raise ValueError("accepted_answers dürfen nicht leer sein")
         if any(len(value) > 60 for value in cleaned):
             raise ValueError("accepted_answers höchstens 60 Zeichen lang")
-        if len({value.casefold() for value in cleaned}) != len(cleaned):
+        normalized = [" ".join(value.split()).casefold() for value in cleaned]
+        if len(set(normalized)) != len(normalized):
             raise ValueError("accepted_answers müssen eindeutig sein")
         return cleaned
 
