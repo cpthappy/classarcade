@@ -8,6 +8,11 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import type { FullGameView, PreviewQuestion } from "@/lib/game-preview-types";
 import type { ApiErrorBody, GameStatus } from "@/lib/play-types";
+import {
+  clozeSegments,
+  normalizeQuestionType,
+  questionTypeLabel,
+} from "@/lib/question-display";
 import { readResultToken } from "@/lib/share";
 import { useGameStream, type GameStreamEvent } from "@/lib/use-game-stream";
 
@@ -34,10 +39,140 @@ type GamePreviewProps = {
 };
 
 function isCorrect(question: PreviewQuestion, index: number): boolean {
-  if (question.correct_indices && question.correct_indices.length > 0) {
-    return question.correct_indices.includes(index);
+  const type = normalizeQuestionType(question.type);
+  if (type === "multi_select") {
+    return (question.correct_indices ?? []).includes(index);
   }
-  return question.correct_index === index;
+  if (type === "single_choice") {
+    return question.correct_index === index;
+  }
+  return false;
+}
+
+function QuestionAnswers({ question }: { question: PreviewQuestion }) {
+  const type = normalizeQuestionType(question.type);
+  const options = question.options ?? [];
+
+  if (type === "single_choice" || type === "multi_select") {
+    return (
+      <>
+        {type === "multi_select" ? (
+          <p className={styles.hint}>Mehr als eine Antwort ist richtig.</p>
+        ) : null}
+        <ul className={styles.options}>
+          {options.map((option, index) => {
+            const correct = isCorrect(question, index);
+            return (
+              <li
+                key={index}
+                className={correct ? `${styles.option} ${styles.correct}` : styles.option}
+              >
+                <span className={styles.letter}>{LETTERS[index] ?? index + 1}</span>
+                <span className={styles.optionText}>{option}</span>
+                {correct ? <span className={styles.correctBadge}>Richtig</span> : null}
+              </li>
+            );
+          })}
+        </ul>
+      </>
+    );
+  }
+
+  if (type === "ordering") {
+    return (
+      <div className={styles.answerBlock}>
+        <span className={styles.answerLabel}>Richtige Reihenfolge</span>
+        <ol className={`${styles.options} ${styles.sequence}`}>
+          {options.map((option, index) => (
+            <li key={index} className={`${styles.option} ${styles.correct}`}>
+              <span className={styles.letter}>{index + 1}</span>
+              <span className={styles.optionText}>{option}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    );
+  }
+
+  if (type === "anagram") {
+    return (
+      <div className={styles.answerBlock}>
+        <span className={styles.answerLabel}>Lösungswort</span>
+        <p className={`${styles.option} ${styles.correct}`}>
+          <span className={styles.optionText}>{question.solution ?? "Keine Lösung"}</span>
+          <span className={styles.correctBadge}>Richtig</span>
+        </p>
+      </div>
+    );
+  }
+
+  if (type === "true_false") {
+    return (
+      <div className={styles.answerBlock}>
+        <span className={styles.answerLabel}>Richtige Antwort</span>
+        <ul className={styles.options}>
+          {["Richtig", "Falsch"].map((label, index) => {
+            const correct = question.correct_value === (index === 0);
+            return (
+              <li
+                key={label}
+                className={correct ? `${styles.option} ${styles.correct}` : styles.option}
+              >
+                <span className={styles.optionText}>{label}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
+  }
+
+  // cloze: Satz mit eingesetzten Lösungen und die Optionen je Lücke.
+  const blanks = question.blanks ?? [];
+  const segments = clozeSegments(question.text ?? "");
+
+  return (
+    <div className={styles.answerBlock}>
+      <span className={styles.answerLabel}>Lückentext mit Lösung</span>
+      <p className={styles.clozeText}>
+        {segments.map((segment, index) => {
+          if (segment.kind === "text") {
+            return <span key={index}>{segment.text}</span>;
+          }
+          const blank = blanks[segment.number - 1];
+          const answer = blank?.options[blank.correct_index] ?? `Lücke ${segment.number}`;
+          return (
+            <span key={index} className={styles.clozeBlank}>
+              {answer}
+            </span>
+          );
+        })}
+      </p>
+      {blanks.length > 0 ? (
+        <ul className={styles.blankList}>
+          {blanks.map((blank, blankIndex) => (
+            <li key={blankIndex} className={styles.blankRow}>
+              <span className={styles.blankLabel}>Lücke {blankIndex + 1}</span>
+              <span className={styles.blankOptions}>
+                {blank.options.map((option, optionIndex) => (
+                  <span
+                    key={optionIndex}
+                    className={
+                      optionIndex === blank.correct_index
+                        ? `${styles.blankOption} ${styles.blankOptionCorrect}`
+                        : styles.blankOption
+                    }
+                  >
+                    {option}
+                  </span>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
 }
 
 export function GamePreview({ gameId }: GamePreviewProps) {
@@ -406,7 +541,12 @@ export function GamePreview({ gameId }: GamePreviewProps) {
             <li key={ordinal}>
               <Card className={styles.question}>
                 <div className={styles.questionHead}>
-                  <span className={styles.number}>Frage {ordinal}</span>
+                  <div className={styles.questionMeta}>
+                    <span className={styles.number}>Frage {ordinal}</span>
+                    <span className={styles.typeChip}>
+                      {questionTypeLabel(question.type)}
+                    </span>
+                  </div>
                   <div className={styles.questionActions}>
                     {busy ? (
                       <span className={styles.busy} role="status">
@@ -434,23 +574,7 @@ export function GamePreview({ gameId }: GamePreviewProps) {
                   />
                 ) : null}
 
-                <ul className={styles.options}>
-                  {question.options.map((option, index) => {
-                    const correct = isCorrect(question, index);
-                    return (
-                      <li
-                        key={index}
-                        className={
-                          correct ? `${styles.option} ${styles.correct}` : styles.option
-                        }
-                      >
-                        <span className={styles.letter}>{LETTERS[index] ?? index + 1}</span>
-                        <span className={styles.optionText}>{option}</span>
-                        {correct ? <span className={styles.correctBadge}>Richtig</span> : null}
-                      </li>
-                    );
-                  })}
-                </ul>
+                <QuestionAnswers question={question} />
 
                 <div className={styles.explanation}>
                   <span className={styles.explanationLabel}>Erklärung</span>

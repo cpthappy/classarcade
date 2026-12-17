@@ -200,12 +200,32 @@
   gap: var(--s-2);
 }
 
+.questionMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
 .questionNum {
   color: var(--muted);
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.typeChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .rate {
@@ -342,10 +362,79 @@
   font-variant-numeric: tabular-nums;
 }
 
+.perPlayerBody {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
 .badges {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-1);
+}
+
+.answerDetails {
+  min-width: 0;
+}
+
+.answerSummary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.answerSummary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.answerList {
+  display: grid;
+  gap: var(--s-1);
+  margin: var(--s-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.answerItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-2);
+  padding: var(--s-1) var(--s-2);
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  font-size: 0.82rem;
+}
+
+.answerQ {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.answerGood {
+  color: var(--good);
+  font-weight: 700;
+}
+
+.answerBad {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+.answerGiven {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .badge {
@@ -515,6 +604,26 @@
 
 .optionBarBad {
   background: var(--bad);
+}
+
+.optionBarNeutral {
+  background: var(--primary);
+}
+
+.blankGroups {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.blankGroup {
+  display: grid;
+  gap: var(--s-1);
+}
+
+.blankTitle {
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 700;
 }
 
 /* Ruhezustände: laden, Fehler, leer. */
