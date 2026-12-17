@@ -15,7 +15,7 @@ export const MODES: Mode[] = [
     id: "quiz",
     href: "/create",
     name: "Quiz",
-    description: "Fünf Fragen, Mehrfachauswahl.",
+    description: "Fünf Fragen, alle Fragetypen.",
     questionCount: 5,
     detail:
       "Kurze Einheit für den Einstieg. Die Klasse spielt am Handy, nach jeder Antwort gibt es sofort eine Rückmeldung.",

@@ -1,49 +1,176 @@
-/* Startseite des M1-Skeletts. Wird ersetzt, sobald es echte Einstiege gibt. */
+/* Einstiegsseite: Hauptaktion oben, darunter die verfügbaren Modi. */
 
-.wrap {
-  max-width: var(--reading);
-  margin: 0 auto;
+.page {
+  display: grid;
+  gap: var(--s-8);
+  width: 100%;
+  max-width: 1600px;
 }
 
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-3);
-  padding: var(--s-2) var(--s-4);
-  border: 1px solid var(--line);
-  border-radius: var(--pill);
-  background: var(--surface);
-  font-size: 0.9rem;
+.hero {
+  display: grid;
+  gap: var(--s-4);
+  justify-items: start;
+  max-width: 760px;
+  padding-top: var(--s-6);
 }
 
-.dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--good);
-}
-
-.dot.offline {
-  background: var(--bad);
-}
-
-.next {
-  margin-top: var(--s-8);
-  padding-top: var(--s-5);
-  border-top: 1px solid var(--line);
+.eyebrow {
   color: var(--muted);
-  font-size: 0.92rem;
-}
-
-.next h2 {
-  margin-bottom: var(--s-2);
-  color: var(--ink);
-  font-size: 0.78rem;
-  letter-spacing: 0.1em;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
-.next ol {
-  margin: 0;
-  padding-left: var(--s-5);
+.lead {
+  max-width: 60ch;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  margin-top: var(--s-2);
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: 44px;
+  padding: 11px 20px;
+  border-radius: var(--r-sm);
+  background: var(--primary);
+  color: var(--primary-ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 120ms ease;
+}
+
+.primary:hover {
+  transform: translateY(-1px);
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.modes {
+  display: grid;
+  gap: var(--s-5);
+}
+
+.modesHead {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.modesLead {
+  max-width: 60ch;
+  color: var(--muted);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-4);
+}
+
+.modeCard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--s-4);
+  padding: var(--s-5);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+
+.modeCard:hover {
+  border-color: var(--primary);
+  transform: translateY(-2px);
+}
+
+.modeIcon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: var(--r-sm);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.examIcon {
+  background: var(--violet-soft);
+  color: var(--violet);
+}
+
+.modeText {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+}
+
+.modeName {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.modeDescription {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.modeDetail {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.modeArrow {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 32px;
+  height: 32px;
+  color: var(--muted);
+  transition: color 140ms ease, transform 140ms ease;
+}
+
+.modeCard:hover .modeArrow {
+  color: var(--primary);
+  transform: translateX(2px);
+}
+
+@media (max-width: 860px) {
+  .page {
+    gap: var(--s-7);
+  }
+
+  .hero {
+    padding-top: var(--s-2);
+  }
+
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .modeCard {
+    gap: var(--s-3);
+    padding: var(--s-4);
+  }
 }
