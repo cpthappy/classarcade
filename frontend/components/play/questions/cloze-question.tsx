@@ -98,9 +98,9 @@ export function ClozeQuestion({
 
   const segments = parseCloze(question.text);
 
-  function renderSegment(segment: Segment): ReactNode {
+  function renderSegment(segment: Segment, index: number): ReactNode {
     if (segment.kind === "text") {
-      return <Fragment key={`text-${segment.value}`}>{segment.value}</Fragment>;
+      return <Fragment key={`text-${index}`}>{segment.value}</Fragment>;
     }
 
     const blankIndex = segment.number - 1;
@@ -118,7 +118,7 @@ export function ClozeQuestion({
 
     return (
       <span
-        key={`blank-${segment.number}`}
+        key={`blank-${index}`}
         className={styles.blankSlot}
         data-state={result === undefined ? "idle" : result ? "correct" : "wrong"}
       >
