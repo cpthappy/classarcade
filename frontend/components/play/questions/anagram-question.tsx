@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 
+import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { RendererProps } from "@/lib/renderers";
@@ -37,7 +38,7 @@ export function AnagramQuestion({
   return (
     <section className={styles.quiz} aria-labelledby={headingId}>
       <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
-        {question.prompt}
+        <RichText text={question.prompt} format={question.format} inline />
       </h2>
 
       <div className={styles.scrambledBox}>
@@ -90,6 +91,7 @@ export function AnagramQuestion({
         pending={pending}
         error={error}
         hint="Bringe die Buchstaben in die richtige Reihenfolge."
+        format={question.format}
         onContinue={onContinue}
       />
     </section>
