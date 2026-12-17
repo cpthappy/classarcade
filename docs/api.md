@@ -612,7 +612,13 @@ Der Token steht wie bei JSON im Pfad, die Prüfungen sind dieselben.
   `Lösung` nennen bei Auswahlfragen den Text der Option (mehrere mit `, `
   getrennt), bei `ordering` die Reihenfolge mit ` > ` verbunden, bei `cloze`
   die gewählten Optionen je Lücke mit ` | ` verbunden, bei `true_false`
-  `Richtig` oder `Falsch` und bei `anagram` das eingetippte Wort.
+  `Richtig` oder `Falsch` und bei `anagram` das normalisierte Lösungswort
+  (kleingeschrieben, mehrfache Leerzeichen zusammengefasst), so wie es
+  gespeichert wird.
+- Textzellen (`Spieler`, `Aufgabe`, `Antwort`, `Lösung`), die mit `=`, `+`,
+  `-`, `@`, Tab oder einem Zeilenumbruch beginnen, bekommen ein führendes `'`,
+  damit Excel sie nicht als Formel auswertet. `Frage` und `Punkte` bleiben
+  Zahlen.
 - Unbekannter Token → 404 `game_not_found`, abgelaufen → 410 `game_expired`,
   jeweils im JSON Fehlerumschlag aus §2.
 
