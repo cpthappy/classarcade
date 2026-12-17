@@ -1,23 +1,5 @@
-.quiz {
-  display: grid;
-  gap: var(--s-4);
-  touch-action: manipulation;
-}
+/* Gemeinsamer Rahmen für Fehler, Rückmeldung, Punkte und Weiter. */
 
-.prompt {
-  font-size: 1.2rem;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-  scroll-margin-top: var(--s-4);
-}
-
-.options {
-  display: grid;
-  gap: var(--s-2);
-}
-
-/* Der Platz unter den Antworten bleibt reserviert, damit die Antworten beim
-   Erscheinen von Rückmeldung und Punkten nicht springen. */
 .feedbackSlot {
   display: grid;
   gap: var(--s-3);
@@ -62,4 +44,36 @@
   border-radius: var(--r-sm);
   background: var(--bad-soft);
   font-size: 0.86rem;
+}
+
+.mark {
+  display: inline-block;
+  margin-left: var(--s-2);
+  padding: 1px 8px;
+  border-radius: var(--pill);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.markGood {
+  background: var(--good-soft);
+  color: var(--good);
+}
+
+.markBad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }

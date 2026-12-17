@@ -50,7 +50,7 @@ LanguageCode = Annotated[
     Field(pattern=LANGUAGE_PATTERN, examples=["de", "en", "fr-CA"]),
 ]
 
-GameType = Literal["quiz_race"]
+GameType = Literal["quiz_race", "match_pairs"]
 QuestionType = Literal[
     "single_choice",
     "multi_select",
@@ -60,8 +60,10 @@ QuestionType = Literal[
     "cloze",
     "short_answer",
     "numeric",
+    "hotspot",
 ]
 Skill = Literal["recall", "understand", "apply", "analyze"]
+FeedbackMode = Literal["immediate", "end"]
 
 
 class _BaseModel(BaseModel):
@@ -99,6 +101,122 @@ class PublicBlank(_BaseModel):
     options: list[str]
 
 
+class _PassageFields(_BaseModel):
+    """Gemeinsamer Stimulus: Lesetext, Quelle oder Fallbeispiel."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    text: str = Field(min_length=1, max_length=3000)
+    format: Literal["plain", "markdown"] = "markdown"
+    diagram_svg: str | None = Field(default=None, max_length=MAX_SVG_CHARS)
+    alt_text: str | None = Field(default=None, max_length=300)
+
+    @field_validator("diagram_svg")
+    @classmethod
+    def passage_diagram_is_safe_svg(cls, value: str | None) -> str | None:
+        if not value:
+            return None
+        try:
+            return sanitize_svg(value)
+        except ValueError as exc:
+            raise ValueError(f"diagram_svg ist ungültig: {exc}") from exc
+
+    @model_validator(mode="after")
+    def passage_diagram_has_alt_text(self) -> _PassageFields:
+        if self.diagram_svg and not self.alt_text:
+            raise ValueError("diagram_svg braucht einen alt_text")
+        return self
+
+
+class Passage(_PassageFields):
+    """Passage in der Lehrkraft-/DB-Sicht."""
+
+    id: str = Field(pattern=r"^p[1-9]\d*$", max_length=10)
+
+
+class PublicPassage(_BaseModel):
+    """Passage in der Spieler-Sicht — enthält keine Lösungen."""
+
+    id: str = Field(pattern=r"^p[1-9]\d*$", max_length=10)
+    title: str | None = None
+    text: str
+    format: Literal["plain", "markdown"] = "markdown"
+    diagram_svg: str | None = None
+    alt_text: str | None = None
+
+
+class MatchPair(_BaseModel):
+    """Ein Begriff-Definition-Paar im Zuordnungsspiel."""
+
+    id: str = Field(pattern=r"^p[1-9]\d*$", max_length=10)
+    left: str = Field(min_length=1, max_length=120)
+    right: str = Field(min_length=1, max_length=200)
+
+
+class GeneratedMatchPairs(_BaseModel):
+    """Was das Modell für ein Zuordnungsspiel liefert."""
+
+    pairs: list[MatchPair] = Field(min_length=3, max_length=6)
+    extra_right: list[str] = Field(default_factory=list, max_length=2)
+
+    @model_validator(mode="after")
+    def pairs_are_valid(self) -> GeneratedMatchPairs:
+        ids = [pair.id for pair in self.pairs]
+        if ids != [f"p{index}" for index in range(1, len(self.pairs) + 1)]:
+            raise ValueError("pair ids müssen p1..pN in Reihenfolge sein")
+        lefts = [pair.left.casefold() for pair in self.pairs]
+        rights = [pair.right.casefold() for pair in self.pairs]
+        if len(set(lefts)) != len(lefts):
+            raise ValueError("linke Begriffe müssen eindeutig sein")
+        if len(set(rights)) != len(rights):
+            raise ValueError("rechte Begriffe müssen eindeutig sein")
+        extras = [value.strip() for value in self.extra_right]
+        if any(not value for value in extras):
+            raise ValueError("extra_right darf nicht leer sein")
+        if any(value.casefold() in set(rights) | set(lefts) for value in extras):
+            raise ValueError("extra_right darf keine Paar-Antwort wiederholen")
+        if len({value.casefold() for value in extras}) != len(extras):
+            raise ValueError("extra_right müssen eindeutig sein")
+        self.extra_right = extras
+        return self
+
+
+class PublicMatchRight(_BaseModel):
+    id: str = Field(pattern=r"^r[1-9]\d*$", max_length=10)
+    text: str
+
+
+class PublicMatchLeft(_BaseModel):
+    id: str = Field(pattern=r"^p[1-9]\d*$", max_length=10)
+    text: str
+
+
+def match_pairs_public_rights(
+    game_id: UUID, pairs: list[MatchPair], extra_right: list[str]
+) -> list[tuple[str, str, int | None]]:
+    """Deterministisch gemischte rechte Seite als (public_id, text, pair_index)."""
+    items: list[tuple[str, int | None]] = [
+        (pair.right, index) for index, pair in enumerate(pairs)
+    ] + [(text, None) for text in extra_right]
+    rng = random.Random(f"match:{game_id}")
+    original = list(range(len(items)))
+    order = list(original)
+    if len(order) > 1:
+        while order == original:
+            rng.shuffle(order)
+    return [
+        (f"r{public_pos + 1}", items[item_index][0], items[item_index][1])
+        for public_pos, item_index in enumerate(order)
+    ]
+
+
+class HotspotArea(_BaseModel):
+    """Zielbereich auf einem Diagramm/Bild, normiert auf 0..1."""
+
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+    radius: float = Field(ge=0.01, le=0.5)
+
+
 class _QuestionFields(_BaseModel):
     """Felder, die eine Frage unabhängig von ihrer Position beschreiben."""
 
@@ -109,7 +227,7 @@ class _QuestionFields(_BaseModel):
             "ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort; "
             "true_false: Aussage richtig/falsch; cloze: Lückentext; "
             "short_answer: freie Kurzantwort mit akzeptierten Schreibweisen; "
-            "numeric: Zahl mit Toleranz"
+            "numeric: Zahl mit Toleranz; hotspot: Tippen auf eine Stelle im Diagramm"
         ),
     )
     prompt: str = Field(min_length=1, max_length=500)
@@ -134,6 +252,12 @@ class _QuestionFields(_BaseModel):
         min_length=1,
         max_length=4,
         description="cloze: eine Lücke pro Platzhalter",
+    )
+    passage_id: str | None = Field(
+        default=None,
+        pattern=r"^p[1-9]\d*$",
+        max_length=10,
+        description="Optionaler Verweis auf eine gemeinsame Passage am Spiel",
     )
     explanation: str = Field(
         min_length=1,
@@ -161,6 +285,23 @@ class _QuestionFields(_BaseModel):
         default=None,
         max_length=300,
         description="Alternativtext; Pflicht, sobald diagram_svg gesetzt ist",
+    )
+    image_url: str | None = Field(
+        default=None,
+        max_length=500,
+        description="Serverseitig gesetzt: URL eines hochgeladenen Bildes; vom Modell weglassen",
+    )
+    image_alt: str | None = Field(
+        default=None,
+        max_length=300,
+        description="Alternativtext zum hochgeladenen Bild",
+    )
+    hotspot: HotspotArea | None = Field(
+        default=None,
+        description=(
+            "hotspot: Zielbereich x/y/radius normiert auf 0..1 relativ zu "
+            "diagram_svg; nie an Spieler:innen ausliefern"
+        ),
     )
 
     @field_validator("diagram_svg")
@@ -318,6 +459,7 @@ class _AnswerFields(_QuestionFields):
             "true_false",
             "short_answer",
             "numeric",
+            "hotspot",
         } and (self.text is not None or self.blanks is not None):
             raise ValueError(f"{self.type} nutzt kein text/blanks")
         if (
@@ -329,6 +471,8 @@ class _AnswerFields(_QuestionFields):
             raise ValueError(f"{self.type} nutzt kein accepted_answers")
         if self.type != "numeric" and self.tolerance is not None:
             raise ValueError(f"{self.type} nutzt keine tolerance")
+        if self.type != "hotspot" and self.hotspot is not None:
+            raise ValueError(f"{self.type} nutzt kein hotspot")
 
         if self.type == "single_choice":
             if self.correct_index is None:
@@ -425,6 +569,24 @@ class _AnswerFields(_QuestionFields):
                 raise ValueError("numeric braucht tolerance")
             return self
 
+        if self.type == "hotspot":
+            if options:
+                raise ValueError("hotspot nutzt keine options")
+            if (
+                self.correct_index is not None
+                or self.correct_indices is not None
+                or self.solution is not None
+                or self.correct_value is not None
+            ):
+                raise ValueError(
+                    "hotspot nutzt kein correct_index/solution/correct_value"
+                )
+            if not self.diagram_svg:
+                raise ValueError("hotspot braucht ein diagram_svg")
+            if self.hotspot is None:
+                raise ValueError("hotspot braucht hotspot")
+            return self
+
         # cloze
         if options:
             raise ValueError("cloze nutzt keine options")
@@ -453,6 +615,17 @@ class GeneratedQuestion(_AnswerFields):
     Das ist das Schema für ``response_format`` in der Generierung. Es ist bewusst
     nicht das Spiel-Schema: Titel, Sprachen und Position gehören zur Hülle.
     """
+
+
+class GeneratedPassage(_PassageFields):
+    """Passage, wie das Modell sie für den ersten Stimulus-Aufruf liefert."""
+
+
+class GeneratedStimulus(_BaseModel):
+    """Antwort des ersten Aufrufs bei ``stimulus=true``: Passage plus Frage 1."""
+
+    passage: GeneratedPassage
+    question: GeneratedQuestion
 
 
 class QuizQuestion(_AnswerFields):
@@ -504,6 +677,22 @@ class QuizQuestion(_AnswerFields):
                 return difference <= Decimal(str(tolerance))
             except InvalidOperation:
                 return False
+        if self.type == "hotspot":
+            x, y = given.get("x"), given.get("y")
+            if (
+                self.hotspot is None
+                or isinstance(x, bool)
+                or isinstance(y, bool)
+                or not isinstance(x, (int, float))
+                or not isinstance(y, (int, float))
+                or not math.isfinite(x)
+                or not math.isfinite(y)
+            ):
+                return False
+            return (
+                math.hypot(x - self.hotspot.x, y - self.hotspot.y)
+                <= self.hotspot.radius
+            )
         text = given.get("text")
         return (
             isinstance(text, str)
@@ -539,11 +728,14 @@ class QuizQuestion(_AnswerFields):
             scrambled=scrambled,
             text=text,
             blanks=blanks,
+            passage_id=self.passage_id,
             time_limit_seconds=self.time_limit_seconds,
             skill=self.skill,
             format=self.format,
             diagram_svg=self.diagram_svg,
             alt_text=self.alt_text,
+            image_url=self.image_url,
+            image_alt=self.image_alt,
         )
 
 
@@ -557,11 +749,14 @@ class PublicQuestion(_BaseModel):
     scrambled: str | None = None
     text: str | None = None
     blanks: list[PublicBlank] | None = None
+    passage_id: str | None = None
     time_limit_seconds: int
     skill: Skill = "understand"
     format: Literal["plain", "markdown"] = "markdown"
     diagram_svg: str | None = None
     alt_text: str | None = None
+    image_url: str | None = None
+    image_alt: str | None = None
 
 
 class QuizRaceGame(_BaseModel):
@@ -569,11 +764,13 @@ class QuizRaceGame(_BaseModel):
 
     schema_version: Literal[1] = SCHEMA_VERSION
     game_id: UUID
-    type: GameType = "quiz_race"
+    type: Literal["quiz_race"] = "quiz_race"
     title: str = Field(min_length=1, max_length=200)
     content_language: LanguageCode = Field(description="Sprache des Spiels")
     ui_language: LanguageCode = Field(description="Sprache der Oberfläche")
     grade_level: str = Field(min_length=1, max_length=50, examples=["Klasse 7"])
+    feedback: FeedbackMode = "immediate"
+    passages: list[Passage] = Field(default_factory=list, max_length=3)
     questions: list[QuizQuestion] = Field(min_length=1, max_length=10)
 
     @model_validator(mode="after")
@@ -583,6 +780,16 @@ class QuizRaceGame(_BaseModel):
             raise ValueError("ordinal muss innerhalb eines Spiels eindeutig sein")
         if sorted(ordinals) != list(range(1, len(ordinals) + 1)):
             raise ValueError("ordinal muss lückenlos bei 1 beginnen")
+        passage_ids = [passage.id for passage in self.passages]
+        if len(set(passage_ids)) != len(passage_ids):
+            raise ValueError("passage id muss innerhalb eines Spiels eindeutig sein")
+        known = set(passage_ids)
+        for question in self.questions:
+            if question.passage_id is not None and question.passage_id not in known:
+                raise ValueError(
+                    f"Frage {question.ordinal} verweist auf unbekannte Passage "
+                    f"{question.passage_id}"
+                )
         return self
 
     def question(self, ordinal: int) -> QuizQuestion:
@@ -600,6 +807,18 @@ class QuizRaceGame(_BaseModel):
             content_language=self.content_language,
             ui_language=self.ui_language,
             grade_level=self.grade_level,
+            feedback=self.feedback,
+            passages=[
+                PublicPassage(
+                    id=passage.id,
+                    title=passage.title,
+                    text=passage.text,
+                    format=passage.format,
+                    diagram_svg=passage.diagram_svg,
+                    alt_text=passage.alt_text,
+                )
+                for passage in self.passages
+            ],
             questions=[question.to_public(self.game_id) for question in self.questions],
         )
 
@@ -609,14 +828,75 @@ class PublicQuizRaceGame(_BaseModel):
 
     schema_version: Literal[1] = SCHEMA_VERSION
     game_id: UUID
-    type: GameType = "quiz_race"
+    type: Literal["quiz_race"] = "quiz_race"
     title: str
     content_language: LanguageCode
     ui_language: LanguageCode
     grade_level: str
+    feedback: FeedbackMode = "immediate"
+    passages: list[PublicPassage] = Field(default_factory=list)
     questions: list[PublicQuestion]
+
+
+class MatchPairsGame(_BaseModel):
+    """Vollständiges Spiel-JSON v1 für das Zuordnungsspiel."""
+
+    schema_version: Literal[1] = SCHEMA_VERSION
+    game_id: UUID
+    type: Literal["match_pairs"] = "match_pairs"
+    title: str = Field(min_length=1, max_length=200)
+    content_language: LanguageCode = Field(description="Sprache des Spiels")
+    ui_language: LanguageCode = Field(description="Sprache der Oberfläche")
+    grade_level: str = Field(min_length=1, max_length=50, examples=["Klasse 7"])
+    feedback: FeedbackMode = "immediate"
+    pairs: list[MatchPair] = Field(min_length=3, max_length=6)
+    extra_right: list[str] = Field(default_factory=list, max_length=2)
+    time_limit_seconds: int = Field(default=20, ge=5, le=120)
+
+    @model_validator(mode="after")
+    def pairs_are_valid(self) -> MatchPairsGame:
+        validated = GeneratedMatchPairs(pairs=self.pairs, extra_right=self.extra_right)
+        self.extra_right = validated.extra_right
+        return self
+
+    def to_public(self) -> PublicMatchPairsGame:
+        rights = match_pairs_public_rights(self.game_id, self.pairs, self.extra_right)
+        return PublicMatchPairsGame(
+            schema_version=self.schema_version,
+            game_id=self.game_id,
+            type=self.type,
+            title=self.title,
+            content_language=self.content_language,
+            ui_language=self.ui_language,
+            grade_level=self.grade_level,
+            feedback=self.feedback,
+            left=[
+                PublicMatchLeft(id=pair.id, text=pair.left) for pair in self.pairs
+            ],
+            right=[
+                PublicMatchRight(id=public_id, text=text)
+                for public_id, text, _ in rights
+            ],
+            time_limit_seconds=self.time_limit_seconds,
+        )
+
+
+class PublicMatchPairsGame(_BaseModel):
+    """Spieler-Sicht des Zuordnungsspiels: gemischte rechte Seite, keine Lösung."""
+
+    schema_version: Literal[1] = SCHEMA_VERSION
+    game_id: UUID
+    type: Literal["match_pairs"] = "match_pairs"
+    title: str
+    content_language: LanguageCode
+    ui_language: LanguageCode
+    grade_level: str
+    feedback: FeedbackMode = "immediate"
+    left: list[PublicMatchLeft]
+    right: list[PublicMatchRight]
+    time_limit_seconds: int
 
 
 # Erweiterungspunkt: neue Spieltypen kommen als weitere Modelle mit eigenem
 # ``type``-Literal in diese Union. Der Renderer verzweigt über ``type``.
-Game = Annotated[QuizRaceGame, Field(discriminator="type")]
+Game = Annotated[QuizRaceGame | MatchPairsGame, Field(discriminator="type")]

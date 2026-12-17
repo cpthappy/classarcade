@@ -29,10 +29,18 @@ from schemas.api import (
     GivenIndices,
     GivenNumber,
     GivenOrder,
+    GivenPoint,
+    GivenRight,
     GivenText,
     GivenValue,
 )
-from schemas.game import QuizQuestion, correct_public_order, ordering_public_indices
+from schemas.game import (
+    MatchPair,
+    QuizQuestion,
+    correct_public_order,
+    match_pairs_public_rights,
+    ordering_public_indices,
+)
 
 router = APIRouter(tags=["answers"])
 
@@ -77,6 +85,7 @@ def _feedback(
         if question.type == "cloze"
         else None,
         blank_results=blank_results,
+        correct_hotspot=question.hotspot if question.type == "hotspot" else None,
         explanation=question.explanation,
         points=1 if correct else 0,
         total_score=total_score,
@@ -162,6 +171,13 @@ def _validated_given(
             )
         return {"value": float(given.value)}
 
+    if question.type == "hotspot":
+        if not isinstance(given, GivenPoint):
+            raise ApiError(
+                422, "validation_error", "Diese Frage erwartet eine Position."
+            )
+        return {"x": float(given.x), "y": float(given.y)}
+
     if question.type in {"anagram", "short_answer"}:
         if not isinstance(given, GivenText):
             message = (
@@ -176,6 +192,163 @@ def _validated_given(
         return {"text": text}
 
     raise ApiError(422, "validation_error", "Diese Frage erwartet eine Antwort.")
+
+
+def _match_feedback(
+    *, correct: bool, total_score: int, correct_right_id: str | None
+) -> AnswerFeedback:
+    return AnswerFeedback(
+        correct=correct,
+        correct_right_id=correct_right_id if correct else None,
+        explanation=(
+            "Richtig zugeordnet."
+            if correct
+            else "Noch nicht die richtige Zuordnung. Versuch es nochmal."
+        ),
+        points=1 if correct else 0,
+        total_score=total_score,
+    )
+
+
+async def _submit_match_pairs(
+    payload: AnswerSubmit,
+    game: Game,
+    session: AsyncSession,
+    answers_budget: DailyBudget,
+    settings: Settings,
+) -> AnswerFeedback:
+    if not payload.item_ref.startswith("p"):
+        raise ApiError(404, "pair_not_found", "Dieses Paar gibt es nicht.")
+    if not isinstance(payload.given, GivenRight):
+        raise ApiError(
+            422, "validation_error", "Diese Frage erwartet eine Zuordnung."
+        )
+    pairs = [MatchPair.model_validate(item) for item in (game.pairs or [])]
+    if game.status == "generating" and not pairs:
+        raise ApiError(409, "game_not_ready", "Die Paare werden noch erzeugt.")
+    pair_ordinal = int(payload.item_ref[1:])
+    if pair_ordinal < 1 or pair_ordinal > len(pairs):
+        raise ApiError(404, "pair_not_found", "Dieses Paar gibt es nicht.")
+    rights = match_pairs_public_rights(
+        game.id, pairs, list(game.extra_right or [])
+    )
+    right_map = {
+        public_id: original_index
+        for public_id, _text, original_index in rights
+    }
+    right_id = payload.given.right_id
+    if right_id not in right_map:
+        raise ApiError(
+            422, "validation_error", "Diese Antwortmöglichkeit gibt es nicht."
+        )
+    correct = right_map[right_id] == pair_ordinal - 1
+
+    existing = await _locked_answer(
+        session, game.id, payload.player_id, payload.item_ref
+    )
+    # Erst nach dem Lock lesen: die Zeile ist jetzt frisch, der Punktestand
+    # schließt also auch eine parallele Antwort mit ein.
+    answers = await _player_answers(session, game.id, payload.player_id)
+    prior_total = sum(answer.points for answer in answers)
+    if existing is not None:
+        if existing.given.get("right_id") == right_id:
+            return _match_feedback(
+                correct=existing.correct,
+                total_score=prior_total,
+                correct_right_id=right_id,
+            )
+        if existing.correct:
+            raise ApiError(
+                409,
+                "answer_already_submitted",
+                "Für diese Frage liegt schon eine Antwort vor.",
+            )
+        allowed, retry_after = answers_budget.allow(settings.budget_answers_per_day)
+        if not allowed:
+            raise ApiError(
+                429,
+                "rate_limited",
+                "Das Tagesbudget für Antworten ist erreicht.",
+                headers={"Retry-After": str(retry_after)},
+            )
+        existing.given = {"right_id": right_id}
+        existing.correct = correct
+        existing.points = 1 if correct else 0
+        existing.attempts = (existing.attempts or 1) + 1
+        await session.commit()
+        return _match_feedback(
+            correct=correct,
+            total_score=await _total_score(session, game.id, payload.player_id),
+            correct_right_id=right_id,
+        )
+
+    allowed, retry_after = answers_budget.allow(settings.budget_answers_per_day)
+    if not allowed:
+        raise ApiError(
+            429,
+            "rate_limited",
+            "Das Tagesbudget für Antworten ist erreicht.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    session.add(
+        Answer(
+            game_id=game.id,
+            player_id=payload.player_id,
+            player_name=payload.player_name,
+            item_ref=payload.item_ref,
+            given={"right_id": right_id},
+            correct=correct,
+            points=1 if correct else 0,
+            attempts=1,
+        )
+    )
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        answers = await _player_answers(session, game.id, payload.player_id)
+        existing = next(
+            (answer for answer in answers if answer.item_ref == payload.item_ref), None
+        )
+        if existing is not None and existing.given.get("right_id") == right_id:
+            return _match_feedback(
+                correct=existing.correct,
+                total_score=sum(answer.points for answer in answers),
+                correct_right_id=right_id,
+            )
+        raise ApiError(
+            409,
+            "answer_already_submitted",
+            "Für diese Frage liegt schon eine Antwort vor.",
+        ) from None
+    return _match_feedback(
+        correct=correct,
+        total_score=await _total_score(session, game.id, payload.player_id),
+        correct_right_id=right_id,
+    )
+
+
+async def _locked_answer(
+    session: AsyncSession, game_id: UUID, player_id: UUID, item_ref: str
+) -> Answer | None:
+    """Antwortzeile unter Zeilenlock laden und Werte aus der DB auffrischen.
+
+    Die Zeile kann durch eine frühere Abfrage schon in der Identity Map liegen.
+    Ohne ``populate_existing`` liefert die Query trotz Lock die alten Attribute,
+    und zwei parallele Retries könnten sich gegenseitig überschreiben.
+    """
+    return (
+        await session.execute(
+            select(Answer)
+            .where(
+                Answer.game_id == game_id,
+                Answer.player_id == player_id,
+                Answer.item_ref == item_ref,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
 
 
 async def _player_answers(
@@ -244,6 +417,12 @@ async def submit_answer(
         raise ApiError(410, "game_expired", "Dieses Spiel ist nicht mehr verfügbar.")
     if is_closed(game):
         raise ApiError(410, "game_closed", "Dieses Spiel wurde beendet.")
+    if game.type == "match_pairs":
+        return await _submit_match_pairs(
+            payload, game, session, answers_budget, settings
+        )
+    if not payload.item_ref.startswith("q"):
+        raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
     if ordinal > game.question_count:
         raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
     if question_row is None:
@@ -289,6 +468,7 @@ async def submit_answer(
             given=given,
             correct=correct,
             points=points,
+            attempts=1,
         )
     )
     try:

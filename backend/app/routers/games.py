@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFil
 from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings, get_settings
@@ -33,10 +34,11 @@ from app.deps import (
     require_result_token_with_questions,
 )
 from app.errors import ApiError
-from app.models import Game, GameQuestion
+from app.models import Game, GameQuestion, QuestionImage
 from app.ratelimit import DailyBudget, RateLimiter, StreamLimiter
 from app.services.events import EventBus
-from app.services.generation import GenerationService
+from app.services.generation import PASSAGE_MAX_CHARS, GenerationService
+from app.services.images import MAX_IMAGE_BYTES, detect_image_type
 from app.services.sources import (
     MAX_UPLOAD_BYTES,
     SourceError,
@@ -46,8 +48,14 @@ from app.services.sources import (
     extract_youtube,
 )
 from app.views import full_view, questions_from_rows, snapshot, utc
-from schemas.api import CloseResponse, GameCreate, GameCreated, RegenerateResponse
-from schemas.game import QuizQuestion
+from schemas.api import (
+    CloseResponse,
+    GameCreate,
+    GameCreated,
+    QuestionImageResponse,
+    RegenerateResponse,
+)
+from schemas.game import Passage, QuizQuestion
 
 router = APIRouter(tags=["games"])
 
@@ -88,6 +96,7 @@ async def create_game_from_upload(
     response: Response,
     request: Request,
     file: UploadFile = File(...),
+    type: str = Form("quiz_race"),
     topic: str = Form(..., min_length=3, max_length=200),
     grade_level: str = Form(..., min_length=1, max_length=50),
     question_count: int = Form(5, ge=1, le=10),
@@ -95,6 +104,8 @@ async def create_game_from_upload(
     ui_language: str = Form("de"),
     difficulty: str = Form("medium"),
     compact: bool = Form(False),
+    stimulus: bool = Form(False),
+    feedback: str = Form("immediate"),
     time_limit_seconds: int = Form(20, ge=5, le=120),
     question_types: str = Form("single_choice"),
     session: AsyncSession = Depends(get_session),
@@ -105,6 +116,7 @@ async def create_game_from_upload(
 ) -> GameCreated:
     try:
         payload = GameCreate(
+            type=type,
             topic=topic,
             grade_level=grade_level,
             question_count=question_count,
@@ -112,6 +124,8 @@ async def create_game_from_upload(
             ui_language=ui_language,
             difficulty=difficulty,
             compact=compact,
+            stimulus=stimulus,
+            feedback=feedback,
             time_limit_seconds=time_limit_seconds,
             question_types=[
                 value.strip() for value in question_types.split(",") if value.strip()
@@ -175,11 +189,21 @@ async def _create_game_record(
     generator: GenerationService,
 ) -> GameCreated:
     now = datetime.now(UTC)
+    passages: list[dict] = []
+    if payload.stimulus and source is not None:
+        passages = [
+            Passage(
+                id="p1",
+                title=payload.topic[:120],
+                text=source.text[:PASSAGE_MAX_CHARS],
+                format="plain",
+            ).model_dump(mode="json")
+        ]
     game = Game(
         id=uuid4(),
         result_token=secrets.token_urlsafe(32),
         status="generating",
-        type="quiz_race",
+        type=payload.type,
         title=payload.topic,
         topic=payload.topic,
         grade_level=payload.grade_level,
@@ -188,8 +212,13 @@ async def _create_game_record(
         question_count=payload.question_count,
         difficulty=payload.difficulty,
         compact=payload.compact,
+        stimulus=payload.stimulus,
+        feedback=payload.feedback,
+        passages=passages or None,
         time_limit_seconds=payload.time_limit_seconds,
-        question_types=list(payload.question_types),
+        question_types=(
+            list(payload.question_types) if payload.type == "quiz_race" else None
+        ),
         source_text=source.text if source else None,
         source_kind=source.kind if source else None,
         created_at=now,
@@ -202,11 +231,14 @@ async def _create_game_record(
     response.headers["Location"] = f"/api/games/{game.id}/play"
     return GameCreated(
         game_id=game.id,
+        type=game.type,
         status="generating",
         result_token=game.result_token,
         expected_question_count=game.question_count,
         difficulty=game.difficulty or "medium",
         compact=bool(game.compact),
+        stimulus=bool(game.stimulus),
+        feedback=game.feedback or "immediate",
         time_limit_seconds=game.time_limit_seconds or 20,
         created_at=game.created_at,
         expires_at=game.expires_at,
@@ -247,6 +279,109 @@ async def close_game(
         game_id=game.id,
         status="closed",
         closed_at=utc(game.closed_at),
+    )
+
+
+@router.post(
+    "/games/{game_id}/questions/{ordinal}/image",
+    response_model=QuestionImageResponse,
+)
+async def upload_question_image(
+    game_id: UUID,
+    ordinal: int,
+    file: UploadFile = File(...),
+    alt_text: str | None = Form(None, max_length=300),
+    game: Game = Depends(require_result_token),
+    session: AsyncSession = Depends(get_session),
+) -> QuestionImageResponse:
+    if game.type != "quiz_race":
+        raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
+    if ordinal < 1 or ordinal > game.question_count:
+        raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
+    row = await session.get(GameQuestion, (game.id, ordinal))
+    if row is None:
+        if game.status in FINAL_STATUSES:
+            raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
+        raise ApiError(
+            409, "game_not_ready", "Diese Frage wird noch erzeugt."
+        )
+    data = await file.read(MAX_IMAGE_BYTES + 1)
+    if len(data) > MAX_IMAGE_BYTES:
+        raise ApiError(
+            413, "image_too_large", "Das Bild ist zu groß (maximal 2 MB)."
+        )
+    content_type = detect_image_type(data)
+    if content_type is None:
+        raise ApiError(
+            422,
+            "image_invalid",
+            "Nur JPEG, PNG oder WebP werden unterstützt.",
+        )
+    image_url = f"/api/media/questions/{game.id}/{ordinal}?v={uuid4().hex[:8]}"
+
+    def apply_payload() -> None:
+        question = QuizQuestion.model_validate(row.payload)
+        row.payload = question.model_copy(
+            update={"image_url": image_url, "image_alt": alt_text or None}
+        ).model_dump(mode="json")
+
+    def apply_image(image: QuestionImage | None) -> None:
+        if image is None:
+            session.add(
+                QuestionImage(
+                    game_id=game.id,
+                    ordinal=ordinal,
+                    content_type=content_type,
+                    data=data,
+                    alt_text=alt_text or None,
+                )
+            )
+        else:
+            image.content_type = content_type
+            image.data = data
+            image.alt_text = alt_text or None
+            image.updated_at = datetime.now(UTC)
+
+    apply_payload()
+    apply_image(await session.get(QuestionImage, (game.id, ordinal)))
+    try:
+        await session.commit()
+    except IntegrityError:
+        # Zwei parallele Uploads: der zweite aktualisiert die gewonnene Zeile.
+        await session.rollback()
+        row = await session.get(GameQuestion, (game.id, ordinal))
+        if row is None:
+            raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.") from None
+        apply_payload()
+        apply_image(await session.get(QuestionImage, (game.id, ordinal)))
+        await session.commit()
+    return QuestionImageResponse(
+        game_id=game.id,
+        ordinal=ordinal,
+        image_url=image_url,
+        content_type=content_type,
+        size_bytes=len(data),
+        alt_text=alt_text or None,
+    )
+
+
+@router.get("/media/questions/{game_id}/{ordinal}")
+async def question_image(
+    game_id: UUID,
+    ordinal: int,
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    await load_game(session, game_id)
+    image = await session.get(QuestionImage, (game_id, ordinal))
+    if image is None:
+        raise ApiError(404, "image_not_found", "Dieses Bild gibt es nicht.")
+    return Response(
+        content=image.data,
+        media_type=image.content_type,
+        headers={
+            "Cache-Control": "private, max-age=3600",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 
@@ -514,6 +649,8 @@ async def regenerate(
     settings: Settings = Depends(get_settings),
     bus: EventBus = Depends(get_event_bus),
 ) -> RegenerateResponse:
+    if game.type != "quiz_race":
+        raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
     if ordinal < 1 or ordinal > game.question_count:
         raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
 

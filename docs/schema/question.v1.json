@@ -25,6 +25,37 @@
       ],
       "title": "ClozeBlank",
       "type": "object"
+    },
+    "HotspotArea": {
+      "additionalProperties": false,
+      "description": "Zielbereich auf einem Diagramm/Bild, normiert auf 0..1.",
+      "properties": {
+        "x": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        },
+        "radius": {
+          "maximum": 0.5,
+          "minimum": 0.01,
+          "title": "Radius",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "radius"
+      ],
+      "title": "HotspotArea",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -32,7 +63,7 @@
   "properties": {
     "type": {
       "default": "single_choice",
-      "description": "single_choice: genau eine Antwort; multi_select: mehrere; ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort; true_false: Aussage richtig/falsch; cloze: Lückentext; short_answer: freie Kurzantwort mit akzeptierten Schreibweisen; numeric: Zahl mit Toleranz",
+      "description": "single_choice: genau eine Antwort; multi_select: mehrere; ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort; true_false: Aussage richtig/falsch; cloze: Lückentext; short_answer: freie Kurzantwort mit akzeptierten Schreibweisen; numeric: Zahl mit Toleranz; hotspot: Tippen auf eine Stelle im Diagramm",
       "enum": [
         "single_choice",
         "multi_select",
@@ -41,7 +72,8 @@
         "true_false",
         "cloze",
         "short_answer",
-        "numeric"
+        "numeric",
+        "hotspot"
       ],
       "title": "Type",
       "type": "string"
@@ -102,6 +134,21 @@
       "default": null,
       "description": "cloze: eine Lücke pro Platzhalter",
       "title": "Blanks"
+    },
+    "passage_id": {
+      "anyOf": [
+        {
+          "maxLength": 10,
+          "pattern": "^p[1-9]\\d*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Optionaler Verweis auf eine gemeinsame Passage am Spiel",
+      "title": "Passage Id"
     },
     "explanation": {
       "description": "2 bis 3 Sätze: warum die richtige Antwort stimmt und warum die naheliegendste falsche nicht; erscheint erst nach der Antwort",
@@ -166,6 +213,46 @@
       "default": null,
       "description": "Alternativtext; Pflicht, sobald diagram_svg gesetzt ist",
       "title": "Alt Text"
+    },
+    "image_url": {
+      "anyOf": [
+        {
+          "maxLength": 500,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Serverseitig gesetzt: URL eines hochgeladenen Bildes; vom Modell weglassen",
+      "title": "Image Url"
+    },
+    "image_alt": {
+      "anyOf": [
+        {
+          "maxLength": 300,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Alternativtext zum hochgeladenen Bild",
+      "title": "Image Alt"
+    },
+    "hotspot": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HotspotArea"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "hotspot: Zielbereich x/y/radius normiert auf 0..1 relativ zu diagram_svg; nie an Spieler:innen ausliefern"
     },
     "correct_index": {
       "anyOf": [

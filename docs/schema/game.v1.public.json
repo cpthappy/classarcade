@@ -18,6 +18,73 @@
       "title": "PublicBlank",
       "type": "object"
     },
+    "PublicPassage": {
+      "additionalProperties": false,
+      "description": "Passage in der Spieler-Sicht — enthält keine Lösungen.",
+      "properties": {
+        "id": {
+          "maxLength": 10,
+          "pattern": "^p[1-9]\\d*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "format": {
+          "default": "markdown",
+          "enum": [
+            "plain",
+            "markdown"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "diagram_svg": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Diagram Svg"
+        },
+        "alt_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alt Text"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "PublicPassage",
+      "type": "object"
+    },
     "PublicQuestion": {
       "additionalProperties": false,
       "description": "Frage ohne Lösungsfelder — die Sicht für ``/play/{id}``.",
@@ -37,7 +104,8 @@
             "true_false",
             "cloze",
             "short_answer",
-            "numeric"
+            "numeric",
+            "hotspot"
           ],
           "title": "Type",
           "type": "string"
@@ -92,6 +160,18 @@
           "default": null,
           "title": "Blanks"
         },
+        "passage_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Passage Id"
+        },
         "time_limit_seconds": {
           "title": "Time Limit Seconds",
           "type": "integer"
@@ -139,6 +219,30 @@
           ],
           "default": null,
           "title": "Alt Text"
+        },
+        "image_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image Url"
+        },
+        "image_alt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image Alt"
         }
       },
       "required": [
@@ -197,6 +301,22 @@
     "grade_level": {
       "title": "Grade Level",
       "type": "string"
+    },
+    "feedback": {
+      "default": "immediate",
+      "enum": [
+        "immediate",
+        "end"
+      ],
+      "title": "Feedback",
+      "type": "string"
+    },
+    "passages": {
+      "items": {
+        "$ref": "#/$defs/PublicPassage"
+      },
+      "title": "Passages",
+      "type": "array"
     },
     "questions": {
       "items": {

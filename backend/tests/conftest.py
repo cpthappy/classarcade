@@ -123,6 +123,40 @@ def numeric_question_payload(ordinal: int) -> dict[str, Any]:
     }
 
 
+def hotspot_question_payload(ordinal: int) -> dict[str, Any]:
+    return {
+        "ordinal": ordinal,
+        "type": "hotspot",
+        "prompt": f"Frage {ordinal}: Tippe auf das Blatt im Diagramm.",
+        "diagram_svg": (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+            '<rect x="10" y="10" width="80" height="80" fill="#9be7a0"/>'
+            "</svg>"
+        ),
+        "alt_text": "Diagramm einer Pflanze",
+        "hotspot": {"x": 0.5, "y": 0.5, "radius": 0.1},
+        "explanation": f"Erklärung zu Frage {ordinal} (Hotspot).",
+        "time_limit_seconds": 20,
+    }
+
+
+def stimulus_passage_payload() -> dict[str, Any]:
+    return {
+        "id": "p1",
+        "title": "Photosynthese",
+        "text": "Pflanzen brauchen Licht und Wasser, um Glucose herzustellen.",
+        "format": "plain",
+    }
+
+
+def match_pairs_payload() -> list[dict[str, Any]]:
+    return [
+        {"id": "p1", "left": "Chloroplast", "right": "Ort der Photosynthese"},
+        {"id": "p2", "left": "Stomata", "right": "Aufnahme von CO2"},
+        {"id": "p3", "left": "Glucose", "right": "Produkt der Photosynthese"},
+    ]
+
+
 def payload_for(ordinal: int, question_type: str) -> dict[str, Any]:
     if question_type == "multi_select":
         return multi_question_payload(ordinal)
@@ -138,6 +172,8 @@ def payload_for(ordinal: int, question_type: str) -> dict[str, Any]:
         return short_answer_question_payload(ordinal)
     if question_type == "numeric":
         return numeric_question_payload(ordinal)
+    if question_type == "hotspot":
+        return hotspot_question_payload(ordinal)
     return question_payload(ordinal)
 
 
@@ -164,16 +200,27 @@ class FakeGenerator:
             game = await session.get(Game, game_id)
             if game is None:
                 return
+            if game.type == "match_pairs":
+                game.pairs = match_pairs_payload()
+                game.extra_right = ["Zellkern"]
+                game.status = "ready"
+                await session.commit()
+                return
+            if game.stimulus and not game.passages:
+                game.passages = [stimulus_passage_payload()]
             types = game.question_types or ["single_choice"]
             for ordinal in range(1, game.question_count + 1):
                 if ordinal in self.fail_ordinals:
                     continue
                 question_type = types[(ordinal - 1) % len(types)]
+                payload = payload_for(ordinal, question_type)
+                if game.stimulus:
+                    payload["passage_id"] = "p1"
                 session.add(
                     GameQuestion(
                         game_id=game_id,
                         ordinal=ordinal,
-                        payload=payload_for(ordinal, question_type),
+                        payload=payload,
                     )
                 )
             if len(self.fail_ordinals) == 0:
@@ -189,10 +236,14 @@ class FakeGenerator:
             game = await session.get(Game, game_id)
             if game is None:
                 return
+            if game.stimulus and not game.passages:
+                game.passages = [stimulus_passage_payload()]
             types = game.question_types or ["single_choice"]
             question_type = types[(ordinal - 1) % len(types)]
             row = await session.get(GameQuestion, (game_id, ordinal))
             payload = payload_for(ordinal, question_type)
+            if game.stimulus:
+                payload["passage_id"] = "p1"
             if row is None:
                 session.add(GameQuestion(game_id=game_id, ordinal=ordinal, payload=payload))
             else:
@@ -231,6 +282,12 @@ class TestApp:
         question_types: list[str] | None = None,
         difficulty: str = "medium",
         time_limit_seconds: int = 20,
+        stimulus: bool = False,
+        passages: list[dict[str, Any]] | None = None,
+        feedback: str = "immediate",
+        game_type: str = "quiz_race",
+        pairs: list[dict[str, Any]] | None = None,
+        extra_right: list[str] | None = None,
         closed: bool = False,
     ) -> tuple[UUID, str]:
         from datetime import datetime, timedelta
@@ -247,7 +304,7 @@ class TestApp:
                         id=game_id,
                         result_token=token,
                         status=status,
-                        type="quiz_race",
+                        type=game_type,
                         title="Photosynthese",
                         topic="Photosynthese",
                         grade_level="Klasse 7",
@@ -256,20 +313,44 @@ class TestApp:
                         question_count=count,
                         difficulty=difficulty,
                         time_limit_seconds=time_limit_seconds,
-                        question_types=types,
+                        stimulus=stimulus,
+                        feedback=feedback,
+                        passages=(
+                            passages
+                            if passages is not None
+                            else [stimulus_passage_payload()] if stimulus else None
+                        ),
+                        pairs=(
+                            pairs
+                            if pairs is not None
+                            else match_pairs_payload()
+                            if game_type == "match_pairs"
+                            else None
+                        ),
+                        extra_right=(
+                            extra_right
+                            if extra_right is not None
+                            else ["Zellkern"]
+                            if game_type == "match_pairs"
+                            else None
+                        ),
+                        question_types=types if game_type == "quiz_race" else None,
                         closed_at=now if closed else None,
                         created_at=now,
                         expires_at=now + timedelta(days=expires_days),
                     )
                 )
-                if with_questions:
+                if with_questions and game_type == "quiz_race":
                     for ordinal in range(1, count + 1):
                         question_type = types[(ordinal - 1) % len(types)]
+                        payload = payload_for(ordinal, question_type)
+                        if stimulus:
+                            payload["passage_id"] = "p1"
                         session.add(
                             GameQuestion(
                                 game_id=game_id,
                                 ordinal=ordinal,
-                                payload=payload_for(ordinal, question_type),
+                                payload=payload,
                             )
                         )
                 await session.commit()
