@@ -9,10 +9,11 @@ import styles from "./collapsible-preview.module.css";
 
 type CollapsiblePreviewProps = {
   children: ReactNode;
+  defaultOpen?: boolean;
 };
 
-export function CollapsiblePreview({ children }: CollapsiblePreviewProps) {
-  const [open, setOpen] = useState(false);
+export function CollapsiblePreview({ children, defaultOpen = false }: CollapsiblePreviewProps) {
+  const [open, setOpen] = useState(defaultOpen);
   const panelId = useId();
 
   return (
