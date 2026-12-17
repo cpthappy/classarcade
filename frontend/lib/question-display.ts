@@ -6,7 +6,7 @@ import type { QuestionType } from "./play-types";
 
 export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
   single_choice: "Eine Antwort",
-  multi_select: "Mehrere Antworten",
+  multi_select: "Mehrfachauswahl",
   ordering: "Sortieren",
   anagram: "Anagramm",
   true_false: "Richtig oder falsch",
