@@ -299,6 +299,23 @@ class FinishResult(_ApiModel):
     answers: list[FinishAnswer] = Field(default_factory=list)
 
 
+class LeaderboardEntry(_ApiModel):
+    rank: int
+    player_id: UUID
+    player_name: str
+    score: int
+    answered: int
+
+
+class LeaderboardView(_ApiModel):
+    game_id: UUID
+    type: str = "quiz_race"
+    title: str
+    status: str
+    closed_at: datetime | None = None
+    players: list[LeaderboardEntry] = Field(default_factory=list)
+
+
 class RegenerateResponse(_ApiModel):
     ordinal: int
     status: Literal["generating"]

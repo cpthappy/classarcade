@@ -1,4 +1,4 @@
-"""Abschluss und persönliches Ergebnis — ``docs/api.md`` §4.6a/§4.6b (#78)."""
+"""Abschluss, persönliches Ergebnis und Rangliste — ``docs/api.md`` §4.6a–§4.6c."""
 
 from __future__ import annotations
 
@@ -11,12 +11,18 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
-from app.deps import load_game_with_questions
+from app.deps import load_game, load_game_with_questions
 from app.errors import ApiError
 from app.models import Answer, Game, GamePlayer
 from app.routers.answers import _feedback, _player_answers
-from app.views import questions_from_rows, utc
-from schemas.api import FinishAnswer, FinishRequest, FinishResult
+from app.views import match_pairs_of, questions_from_rows, utc
+from schemas.api import (
+    FinishAnswer,
+    FinishRequest,
+    FinishResult,
+    LeaderboardEntry,
+    LeaderboardView,
+)
 
 router = APIRouter(tags=["players"])
 
@@ -159,3 +165,113 @@ async def player_result(
             "Diese Person hat noch nicht abgegeben.",
         )
     return await _finish_result(session, game, player)
+
+
+async def _requester_finished(
+    session: AsyncSession, game: Game, player_id: UUID
+) -> bool:
+    """Wann gilt eine Person als fertig — die Freigabe der Rangliste."""
+    answers = await _player_answers(session, game.id, player_id)
+    if game.type == "match_pairs":
+        pairs = match_pairs_of(game)
+        correct_pairs = {answer.item_ref for answer in answers if answer.correct}
+        return bool(pairs) and all(
+            pair.id in correct_pairs for pair in pairs
+        )
+    if game.feedback == "end":
+        player = await _game_player(session, game.id, player_id)
+        return player is not None and player.finished_at is not None
+    return len(answers) >= game.question_count
+
+
+@router.get("/games/{game_id}/leaderboard", response_model=LeaderboardView)
+async def leaderboard(
+    game_id: UUID,
+    player_id: UUID | None = Query(default=None),
+    session: AsyncSession = Depends(get_session),
+) -> LeaderboardView:
+    """Rangliste der Klasse am Spielende — tokenfrei, ohne Lösungen.
+
+    Frei für alle, sobald die Lehrkraft das Spiel beendet hat. Vorher sieht sie
+    nur, wer selbst fertig ist: bei ``quiz_race`` nach der letzten Antwort bzw.
+    Abgabe, bei ``match_pairs`` nach dem letzten korrekt zugeordneten Paar.
+    """
+    game = await load_game(session, game_id, allow_closed=True)
+    if game.closed_at is None and (
+        player_id is None or not await _requester_finished(session, game, player_id)
+    ):
+        raise ApiError(
+            409,
+            "leaderboard_not_available",
+            "Die Rangliste ist erst nach dem Spielende verfügbar.",
+        )
+
+    answers = list(
+        (
+            await session.execute(
+                select(Answer).where(Answer.game_id == game.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    stats: dict[UUID, dict] = {}
+    for answer in answers:
+        entry = stats.setdefault(
+            answer.player_id,
+            {
+                "id": answer.player_id,
+                "name": answer.player_name,
+                "score": 0,
+                "items": set(),
+            },
+        )
+        entry["name"] = answer.player_name
+        entry["score"] += answer.points
+        entry["items"].add(answer.item_ref)
+
+    if game.feedback == "end":
+        participants = (
+            await session.execute(
+                select(GamePlayer).where(GamePlayer.game_id == game.id)
+            )
+        ).scalars().all()
+        for participant in participants:
+            stats.setdefault(
+                participant.player_id,
+                {
+                    "id": participant.player_id,
+                    "name": participant.player_name,
+                    "score": 0,
+                    "items": set(),
+                },
+            )
+
+    ordered = sorted(
+        stats.values(), key=lambda entry: (-entry["score"], entry["name"])
+    )
+    players: list[LeaderboardEntry] = []
+    previous_score: int | None = None
+    previous_rank = 0
+    for position, entry in enumerate(ordered, start=1):
+        rank = position if entry["score"] != previous_score else previous_rank
+        previous_score = entry["score"]
+        previous_rank = rank
+        players.append(
+            LeaderboardEntry(
+                rank=rank,
+                player_id=entry["id"],
+                player_name=entry["name"],
+                score=entry["score"],
+                answered=len(entry["items"]),
+            )
+        )
+
+    return LeaderboardView(
+        game_id=game.id,
+        type=game.type,
+        title=game.title,
+        status=game.status,
+        closed_at=utc(game.closed_at) if game.closed_at else None,
+        players=players,
+    )

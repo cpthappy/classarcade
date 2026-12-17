@@ -1228,6 +1228,91 @@
       "title": "HotspotArea",
       "type": "object"
     },
+    "LeaderboardEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "rank": {
+          "title": "Rank",
+          "type": "integer"
+        },
+        "player_id": {
+          "format": "uuid",
+          "title": "Player Id",
+          "type": "string"
+        },
+        "player_name": {
+          "title": "Player Name",
+          "type": "string"
+        },
+        "score": {
+          "title": "Score",
+          "type": "integer"
+        },
+        "answered": {
+          "title": "Answered",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rank",
+        "player_id",
+        "player_name",
+        "score",
+        "answered"
+      ],
+      "title": "LeaderboardEntry",
+      "type": "object"
+    },
+    "LeaderboardView": {
+      "additionalProperties": false,
+      "properties": {
+        "game_id": {
+          "format": "uuid",
+          "title": "Game Id",
+          "type": "string"
+        },
+        "type": {
+          "default": "quiz_race",
+          "title": "Type",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "closed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Closed At"
+        },
+        "players": {
+          "items": {
+            "$ref": "#/$defs/LeaderboardEntry"
+          },
+          "title": "Players",
+          "type": "array"
+        }
+      },
+      "required": [
+        "game_id",
+        "title",
+        "status"
+      ],
+      "title": "LeaderboardView",
+      "type": "object"
+    },
     "MatchPair": {
       "additionalProperties": false,
       "description": "Ein Begriff-Definition-Paar im Zuordnungsspiel.",
