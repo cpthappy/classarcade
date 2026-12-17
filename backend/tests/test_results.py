@@ -362,6 +362,43 @@ def test_csv_alle_fragetypen_lesbar(test_app) -> None:
     assert verdicts[3:] == ["nein", "nein"]
 
 
+def test_csv_kurzantwort_zahl_und_hotspot_lesbar(test_app) -> None:
+    types = ["short_answer", "numeric", "hotspot"]
+    game_id, token = test_app.create_game_row(count=3, question_types=types)
+    player = uuid4()
+    answers = [
+        ("q1", {"text": "Fotosynthese"}),
+        ("q2", {"value": 42.2}),
+        ("q3", {"x": 0.52, "y": 0.5}),
+    ]
+    for item, given in answers:
+        response = test_app.client.post(
+            "/answers",
+            json={
+                "game_id": str(game_id),
+                "player_id": str(player),
+                "player_name": "Anna",
+                "item_ref": item,
+                "given": given,
+            },
+        )
+        assert response.status_code == 200
+
+    rows = _csv_rows(test_app.client.get(f"/results/{token}?format=csv"))
+
+    assert [row[4] for row in rows[1:]] == [
+        "fotosynthese",
+        "42.2",
+        "x 0.52, y 0.5",
+    ]
+    assert [row[5] for row in rows[1:]] == [
+        "Photosynthese | Fotosynthese",
+        "42 ± 0.5",
+        "x 0.5, y 0.5, Radius 0.1",
+    ]
+    assert [row[6] for row in rows[1:]] == ["ja", "ja", "ja"]
+
+
 def test_csv_entschaerft_formeln(test_app) -> None:
     import asyncio
 

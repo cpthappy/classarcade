@@ -754,9 +754,13 @@ Der Token steht wie bei JSON im Pfad, die Prüfungen sind dieselben.
   `Lösung` nennen bei Auswahlfragen den Text der Option (mehrere mit `, `
   getrennt), bei `ordering` die Reihenfolge mit ` > ` verbunden, bei `cloze`
   die gewählten Optionen je Lücke mit ` | ` verbunden, bei `true_false`
-  `Richtig` oder `Falsch` und bei `anagram` das normalisierte Lösungswort
-  (kleingeschrieben, mehrfache Leerzeichen zusammengefasst), so wie es
-  gespeichert wird.
+  `Richtig` oder `Falsch`, bei `anagram` und `short_answer` das normalisierte
+  Wort (kleingeschrieben, mehrfache Leerzeichen zusammengefasst), so wie es
+  gespeichert wird. Bei `short_answer` steht in `Lösung` die akzeptierten
+  Schreibweisen mit ` | ` verbunden, bei `numeric` die richtige Zahl und, falls
+  gesetzt, die Toleranz als `42 ± 0.5` (Antwort als Zahl ohne Einheit), bei
+  `hotspot` die Lösung als `x 0.5, y 0.5, Radius 0.1` und die Antwort als
+  `x 0.52, y 0.5` (Werte auf dem Diagramm zwischen 0 und 1).
 - Textzellen (`Spieler`, `Aufgabe`, `Antwort`, `Lösung`), die mit `=`, `+`,
   `-`, `@`, Tab oder einem Zeilenumbruch beginnen, bekommen ein führendes `'`,
   damit Excel sie nicht als Formel auswertet. `Frage` und `Punkte` bleiben
