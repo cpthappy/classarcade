@@ -45,6 +45,7 @@ def match_pairs_game(game: Game) -> MatchPairsGame:
         content_language=game.content_language,
         ui_language=game.ui_language,
         grade_level=game.grade_level,
+        feedback=game.feedback or "immediate",
         pairs=match_pairs_of(game),
         extra_right=list(game.extra_right or []),
         time_limit_seconds=game.time_limit_seconds or 20,
@@ -69,6 +70,7 @@ def public_game(
         content_language=game.content_language,
         ui_language=game.ui_language,
         grade_level=game.grade_level,
+        feedback=game.feedback or "immediate",
         passages=[
             PublicPassage(
                 id=passage.id,
@@ -89,6 +91,7 @@ def snapshot(game: Game, questions: list[QuizQuestion]) -> dict:
         status=game.status,
         expected_question_count=game.question_count,
         stimulus=bool(game.stimulus) or bool(game.passages),
+        feedback=game.feedback or "immediate",
         time_limit_seconds=game.time_limit_seconds or 20,
         created_at=utc(game.created_at),
         expires_at=utc(game.expires_at),
@@ -112,6 +115,7 @@ def full_view(game: Game, questions: list[QuizQuestion]) -> dict:
                 content_language=game.content_language,
                 ui_language=game.ui_language,
                 grade_level=game.grade_level,
+                feedback=game.feedback or "immediate",
                 pairs=match_pairs_of(game),
                 extra_right=list(game.extra_right or []),
                 time_limit_seconds=game.time_limit_seconds or 20,
@@ -129,6 +133,7 @@ def full_view(game: Game, questions: list[QuizQuestion]) -> dict:
                 content_language=game.content_language,
                 ui_language=game.ui_language,
                 grade_level=game.grade_level,
+                feedback=game.feedback or "immediate",
                 passages=game_passages(game),
                 questions=questions,
             )
@@ -139,6 +144,7 @@ def full_view(game: Game, questions: list[QuizQuestion]) -> dict:
         status=game.status,
         expected_question_count=game.question_count,
         stimulus=bool(game.stimulus) or bool(game.passages),
+        feedback=game.feedback or "immediate",
         time_limit_seconds=game.time_limit_seconds or 20,
         missing_ordinals=missing,
         created_at=utc(game.created_at),

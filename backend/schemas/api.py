@@ -7,6 +7,7 @@ Antworten und Auswertung.
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -14,7 +15,9 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from schemas.game import (
+    FeedbackMode,
     GameType,
+    HotspotArea,
     LanguageCode,
     MatchPair,
     Passage,
@@ -60,6 +63,10 @@ class GameCreate(_ApiModel):
             "und verweist alle Fragen darauf"
         ),
     )
+    feedback: FeedbackMode = Field(
+        default="immediate",
+        description="immediate: Rückmeldung nach jeder Antwort; end: erst nach Abgabe",
+    )
     time_limit_seconds: int = Field(
         default=20,
         ge=5,
@@ -70,7 +77,7 @@ class GameCreate(_ApiModel):
     question_types: list[QuestionType] = Field(
         default_factory=lambda: ["single_choice"],
         min_length=1,
-        max_length=6,
+        max_length=7,
         description="Erlaubte Fragetypen; werden reihum auf die Fragen verteilt",
     )
 
@@ -99,6 +106,7 @@ class GameCreated(_ApiModel):
     difficulty: Difficulty = "medium"
     compact: bool = False
     stimulus: bool = False
+    feedback: FeedbackMode = "immediate"
     time_limit_seconds: int = 20
     created_at: datetime
     expires_at: datetime
@@ -108,6 +116,7 @@ class PlaySnapshot(_ApiModel):
     status: str
     expected_question_count: int
     stimulus: bool = False
+    feedback: FeedbackMode = "immediate"
     time_limit_seconds: int = 20
     created_at: datetime
     expires_at: datetime
@@ -128,6 +137,7 @@ class GameView(_ApiModel):
     content_language: str
     ui_language: str
     grade_level: str
+    feedback: FeedbackMode = "immediate"
     passages: list[Passage] = Field(default_factory=list)
     questions: list[QuizQuestion] = Field(default_factory=list)
     pairs: list[MatchPair] = Field(default_factory=list)
@@ -139,6 +149,7 @@ class FullGameView(_ApiModel):
     status: str
     expected_question_count: int
     stimulus: bool = False
+    feedback: FeedbackMode = "immediate"
     time_limit_seconds: int = 20
     missing_ordinals: list[int]
     created_at: datetime
@@ -174,6 +185,20 @@ class GivenRight(_ApiModel):
     right_id: str = Field(pattern=r"^r[1-9]\d*$", max_length=10)
 
 
+class GivenPoint(_ApiModel):
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+
+    @field_validator("x", "y", mode="before")
+    @classmethod
+    def coordinate_is_finite_number(cls, value: object) -> object:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("Koordinate muss eine Zahl sein")
+        if not math.isfinite(value):
+            raise ValueError("Koordinate muss endlich sein")
+        return value
+
+
 GivenAnswer = (
     GivenIndex
     | GivenIndices
@@ -182,6 +207,7 @@ GivenAnswer = (
     | GivenValue
     | GivenBlanks
     | GivenRight
+    | GivenPoint
 )
 
 
@@ -203,6 +229,7 @@ class AnswerFeedback(_ApiModel):
     correct_blanks: list[int] | None = None
     blank_results: list[bool] | None = None
     correct_right_id: str | None = None
+    correct_hotspot: HotspotArea | None = None
     explanation: str
     points: int
     total_score: int
@@ -239,6 +266,7 @@ class ResultGame(_ApiModel):
     difficulty: Difficulty = "medium"
     compact: bool = False
     stimulus: bool = False
+    feedback: FeedbackMode = "immediate"
     time_limit_seconds: int = 20
     status: str
     closed_at: datetime | None = None
@@ -258,6 +286,8 @@ class PlayerAnswer(_ApiModel):
     given_value: bool | None = None
     given_blanks: list[int] | None = None
     given_right_id: str | None = None
+    given_x: float | None = None
+    given_y: float | None = None
     attempts: int = 1
     correct: bool
     points: int
@@ -288,6 +318,7 @@ class ResultQuestion(_ApiModel):
     correct_value: bool | None = None
     correct_blanks: list[int] | None = None
     blank_counts: list[list[int]] | None = None
+    hotspot: HotspotArea | None = None
     explanation: str
     answered: int
     correct: int

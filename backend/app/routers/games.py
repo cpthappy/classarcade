@@ -105,6 +105,7 @@ async def create_game_from_upload(
     difficulty: str = Form("medium"),
     compact: bool = Form(False),
     stimulus: bool = Form(False),
+    feedback: str = Form("immediate"),
     time_limit_seconds: int = Form(20, ge=5, le=120),
     question_types: str = Form("single_choice"),
     session: AsyncSession = Depends(get_session),
@@ -124,6 +125,7 @@ async def create_game_from_upload(
             difficulty=difficulty,
             compact=compact,
             stimulus=stimulus,
+            feedback=feedback,
             time_limit_seconds=time_limit_seconds,
             question_types=[
                 value.strip() for value in question_types.split(",") if value.strip()
@@ -211,6 +213,7 @@ async def _create_game_record(
         difficulty=payload.difficulty,
         compact=payload.compact,
         stimulus=payload.stimulus,
+        feedback=payload.feedback,
         passages=passages or None,
         time_limit_seconds=payload.time_limit_seconds,
         question_types=(
@@ -235,6 +238,7 @@ async def _create_game_record(
         difficulty=game.difficulty or "medium",
         compact=bool(game.compact),
         stimulus=bool(game.stimulus),
+        feedback=game.feedback or "immediate",
         time_limit_seconds=game.time_limit_seconds or 20,
         created_at=game.created_at,
         expires_at=game.expires_at,

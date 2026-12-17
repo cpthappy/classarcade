@@ -100,6 +100,23 @@ def cloze_question_payload(ordinal: int) -> dict[str, Any]:
     }
 
 
+def hotspot_question_payload(ordinal: int) -> dict[str, Any]:
+    return {
+        "ordinal": ordinal,
+        "type": "hotspot",
+        "prompt": f"Frage {ordinal}: Tippe auf das Blatt im Diagramm.",
+        "diagram_svg": (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+            '<rect x="10" y="10" width="80" height="80" fill="#9be7a0"/>'
+            "</svg>"
+        ),
+        "alt_text": "Diagramm einer Pflanze",
+        "hotspot": {"x": 0.5, "y": 0.5, "radius": 0.1},
+        "explanation": f"Erklärung zu Frage {ordinal} (Hotspot).",
+        "time_limit_seconds": 20,
+    }
+
+
 def stimulus_passage_payload() -> dict[str, Any]:
     return {
         "id": "p1",
@@ -128,6 +145,8 @@ def payload_for(ordinal: int, question_type: str) -> dict[str, Any]:
         return true_false_question_payload(ordinal)
     if question_type == "cloze":
         return cloze_question_payload(ordinal)
+    if question_type == "hotspot":
+        return hotspot_question_payload(ordinal)
     return question_payload(ordinal)
 
 
@@ -238,6 +257,7 @@ class TestApp:
         time_limit_seconds: int = 20,
         stimulus: bool = False,
         passages: list[dict[str, Any]] | None = None,
+        feedback: str = "immediate",
         game_type: str = "quiz_race",
         pairs: list[dict[str, Any]] | None = None,
         extra_right: list[str] | None = None,
@@ -267,6 +287,7 @@ class TestApp:
                         difficulty=difficulty,
                         time_limit_seconds=time_limit_seconds,
                         stimulus=stimulus,
+                        feedback=feedback,
                         passages=(
                             passages
                             if passages is not None

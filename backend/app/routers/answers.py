@@ -28,6 +28,7 @@ from schemas.api import (
     GivenIndex,
     GivenIndices,
     GivenOrder,
+    GivenPoint,
     GivenRight,
     GivenText,
     GivenValue,
@@ -79,6 +80,7 @@ def _feedback(
         if question.type == "cloze"
         else None,
         blank_results=blank_results,
+        correct_hotspot=question.hotspot if question.type == "hotspot" else None,
         explanation=question.explanation,
         points=1 if correct else 0,
         total_score=total_score,
@@ -156,6 +158,13 @@ def _validated_given(
                     422, "validation_error", "Diese Antwortmöglichkeit gibt es nicht."
                 )
         return {"blanks": list(given.blanks)}
+
+    if question.type == "hotspot":
+        if not isinstance(given, GivenPoint):
+            raise ApiError(
+                422, "validation_error", "Diese Frage erwartet eine Position."
+            )
+        return {"x": float(given.x), "y": float(given.y)}
 
     if not isinstance(given, GivenText):
         raise ApiError(

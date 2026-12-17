@@ -67,6 +67,7 @@ class GameContext:
     passage_text: str | None = None
     passage_id: str | None = None
     game_type: str = "quiz_race"
+    feedback: str = "immediate"
 
 
 DIFFICULTY_HINTS = {
@@ -100,6 +101,7 @@ def context_from_game(game: Game) -> GameContext:
         passage_text=passage_text,
         passage_id=passage_id,
         game_type=game.type,
+        feedback=game.feedback or "immediate",
     )
 
 
@@ -172,7 +174,7 @@ def build_prompt(
     if has_options:
         lines.append("Die Optionen müssen eindeutig sein und sich klar unterscheiden.")
     if context.compact:
-        if question_type in {"ordering", "anagram"}:
+        if question_type in {"ordering", "anagram", "hotspot"}:
             lines.append(
                 f"Erklärung: ein Satz mit höchstens {COMPACT_MAX_EXPLANATION} Zeichen, "
                 "warum die Lösung stimmt."
@@ -184,9 +186,14 @@ def build_prompt(
             )
         compact_line = (
             f"Kurzmodus: prompt höchstens {COMPACT_MAX_PROMPT} Zeichen, jede Option "
-            f"höchstens {COMPACT_MAX_OPTION} Zeichen (max. drei Wörter), "
-            f"time_limit_seconds 10–15 (Standard {default_time_limit(context)}). "
-            "Wenn ein Diagramm hilft, nutze es statt langer Beschreibung."
+            f"höchstens {COMPACT_MAX_OPTION} Zeichen (max. drei Wörter)"
+        )
+        if context.feedback != "end":
+            compact_line += (
+                f", time_limit_seconds 10–15 (Standard {default_time_limit(context)})"
+            )
+        compact_line += (
+            ". Wenn ein Diagramm hilft, nutze es statt langer Beschreibung."
         )
         if question_type == "cloze":
             compact_line += (
@@ -194,7 +201,7 @@ def build_prompt(
                 f"Optionen je Lücke höchstens {COMPACT_MAX_OPTION} Zeichen."
             )
         lines.append(compact_line)
-    elif question_type in {"ordering", "anagram"}:
+    elif question_type in {"ordering", "anagram", "hotspot"}:
         lines.append(
             "Erklärung: 2–3 Sätze. Erkläre, warum die Lösung stimmt und welche Regel "
             "oder Merkhilfe dahintersteht. Keine Fangfragen."
@@ -204,7 +211,13 @@ def build_prompt(
             "Erklärung: 2–3 Sätze. Erkläre, warum die richtige Antwort stimmt und warum "
             "die naheliegendste falsche Antwort nicht stimmt. Keine Fangfragen."
         )
-    if not context.compact:
+    if context.feedback == "end":
+        lines.append(
+            "Kontext: Probeklausur. Die Schüler:innen sehen die Rückmeldung erst nach "
+            "der Abgabe. Formuliere die Fragen wie in einer Klassenarbeit: klar und "
+            "eindeutig, ohne Hinweise auf die Lösung im Fragetext."
+        )
+    elif not context.compact:
         lines.append(
             f"Zeitlimit: Setze time_limit_seconds auf {context.time_limit_seconds} "
             "Sekunden. Weiche nur ab, wenn die Frage es braucht (erlaubt 5–120)."
@@ -238,6 +251,15 @@ def build_prompt(
             "{{1}}, {{2}} … (1–4 Lücken); blanks enthält pro Lücke options (2–6) "
             "und correct_index; prompt ist die Aufgabenstellung (z. B. „Ergänze "
             "die Lücken.“). Kein options-Feld, kein correct_index/solution."
+        )
+    elif question_type == "hotspot":
+        lines.append(
+            "Fragetyp: hotspot. Erzeuge ein einfaches, klares SVG-Diagramm "
+            "(diagram_svg, reines SVG ohne Skripte und externe Bilder) mit alt_text "
+            "und markiere mit hotspot den Zielbereich (x, y, radius normiert von 0 "
+            "bis 1 relativ zur Diagrammfläche; radius 0.02–0.2). prompt fordert "
+            "zum Tippen auf die richtige Stelle im Diagramm auf. Keine options, "
+            "kein correct_index/solution/correct_value."
         )
     else:
         lines.append(
