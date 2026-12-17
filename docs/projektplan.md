@@ -73,15 +73,15 @@ Erweiterungen seit dem ersten M2-Stand (alle auf `main`, Stand 16.12.2026):
 - [x] Content-Tiefe: Kompetenzstufen `skill`, tiefere Erklärungen, Skill-Auswertung
       (PR #62); gemeinsamer Stimulus (#63, PR #97) umgesetzt
 - [x] Fragetypen im Backend: `multi_select` (#47), `ordering` (#49), `anagram` (#67),
-      `true_false` (#65), `cloze` (#48), jeweils mit Prompt, Validierung und Scoring
-      (PRs #68, #69); Renderer im Frontend offen (#77)
+      `true_false` (#65), `cloze` (#48), `hotspot` (#70), jeweils mit Prompt, Validierung und Scoring
+      (PRs #68, #69, #100); Renderer im Frontend offen (#77)
 - [x] Rate-Limit und Tagesbudget (#14, #32), DoS-Schutz (PR #61), siehe `api.md` §9
 - [x] Performance: Event-Bus für SSE, Query-Budgets, Benchmark gegen Postgres
       (PR #60, `performance.md`)
 - [x] Vorschau der Fragen auf der Teilen-Seite mit Status und Neu erzeugen (PR #74)
 
 **Zwischenstand:** Die Generierung ist im Backend vorhanden und um Quellen,
-Schwierigkeitsstufen, Kurzmodus, sechs Fragetypen und Härtung erweitert. Ohne
+Schwierigkeitsstufen, Kurzmodus, sieben Fragetypen und Härtung erweitert. Ohne
 `FIREWORKS_API_KEY` antwortet sie mit `upstream_unavailable`, und `/create` zeigt die
 Meldung des Backends ohne Statuscode. Vorschau, Teilen und Join Domain stehen; im
 Frontend fehlen noch die Renderer für die neuen Fragetypen und Formularoptionen (#77).
