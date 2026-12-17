@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, create_model
 
 from app import db, deps, errors, ratelimit, views
 from app.config import Settings
@@ -159,13 +159,13 @@ def test_export_schreibt_vier_schemata(tmp_path, monkeypatch: pytest.MonkeyPatch
 
 def test_export_im_repo_ist_aktuell(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     committed = {
-        path.name: path.read_text(encoding="utf-8") for path in export.SCHEMA_DIR.iterdir()
+        path.name: path.read_text(encoding="utf-8") for path in export.SCHEMA_DIR.glob("*.json")
     }
     monkeypatch.setattr(export, "SCHEMA_DIR", tmp_path)
 
     export.main()
 
-    fresh = {path.name: path.read_text(encoding="utf-8") for path in tmp_path.iterdir()}
+    fresh = {path.name: path.read_text(encoding="utf-8") for path in tmp_path.glob("*.json")}
     assert fresh == committed
 
 
@@ -220,6 +220,17 @@ def test_api_modelle_werden_abgeleitet(tmp_path, monkeypatch: pytest.MonkeyPatch
     assert ERWARTETE_API_MODELLE <= set(defs)
     assert "_ApiModel" not in defs
     assert "BaseModel" not in defs
+
+
+def test_api_schema_meldet_defs_kollision(monkeypatch: pytest.MonkeyPatch) -> None:
+    shared_a = create_model("Shared", a=(int, ...))
+    shared_b = create_model("Shared", b=(str, ...))
+    model_a = create_model("ModelA", shared=(shared_a, ...))
+    model_b = create_model("ModelB", shared=(shared_b, ...))
+    monkeypatch.setattr(export, "API_MODELS", (model_a, model_b))
+
+    with pytest.raises(ValueError, match="Shared"):
+        export.api_schema()
 
 
 def test_rate_limiter_fenster_laeuft_ab(monkeypatch: pytest.MonkeyPatch) -> None:

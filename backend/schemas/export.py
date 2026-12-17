@@ -58,11 +58,17 @@ def api_schema() -> dict:
 
     Die Modelle verweisen per ``#/$defs/<Name>`` aufeinander, gemeinsame Teile wie
     ``ClozeBlank`` oder ``PublicQuestion`` landen einmal im selben ``$defs``.
+    Trägt ein Modell unter demselben Namen eine andere Definition, bricht der Export
+    ab, statt still zu überschreiben.
     """
     defs: dict[str, dict] = {}
     for model in API_MODELS:
         schema = model.model_json_schema()
-        defs.update(schema.pop("$defs", {}))
+        for name, definition in schema.pop("$defs", {}).items():
+            existing = defs.get(name)
+            if existing is not None and existing != definition:
+                raise ValueError(f"$defs-Kollision: {name} hat unterschiedliche Definitionen")
+            defs[name] = definition
         defs[model.__name__] = schema
     return {
         "title": "Class Arcade API v1",
