@@ -119,6 +119,18 @@ export function HotspotQuestion({
             className={styles.svg}
             dangerouslySetInnerHTML={{ __html: question.diagram_svg }}
           />
+          {target ? (
+            <span
+              className={styles.target}
+              style={{
+                left: `${target.x * 100}%`,
+                top: `${target.y * 100}%`,
+                width: `${target.radius * 200}%`,
+                height: `${target.radius * 200}%`,
+              }}
+              aria-hidden="true"
+            />
+          ) : null}
           {shownPoint ? (
             <span
               className={styles.marker}
@@ -128,18 +140,6 @@ export function HotspotQuestion({
               style={{
                 left: `${shownPoint.x * 100}%`,
                 top: `${shownPoint.y * 100}%`,
-              }}
-              aria-hidden="true"
-            />
-          ) : null}
-          {target ? (
-            <span
-              className={styles.target}
-              style={{
-                left: `${target.x * 100}%`,
-                top: `${target.y * 100}%`,
-                width: `${target.radius * 200}%`,
-                height: `${target.radius * 200}%`,
               }}
               aria-hidden="true"
             />

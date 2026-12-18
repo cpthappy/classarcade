@@ -78,7 +78,7 @@
   position: absolute;
   border: 2px solid var(--good);
   border-radius: 50%;
-  background: var(--good-soft);
+  background: transparent;
   box-shadow: 0 0 0 2px var(--good-soft);
   transform: translate(-50%, -50%);
   pointer-events: none;
