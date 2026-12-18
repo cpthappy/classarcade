@@ -6,6 +6,7 @@ import { AnagramQuestion } from "./questions/anagram-question";
 import { ClozeQuestion } from "./questions/cloze-question";
 import { MultiSelectQuestion } from "./questions/multi-select-question";
 import { OrderingQuestion } from "./questions/ordering-question";
+import { ShortAnswerQuestion } from "./questions/short-answer-question";
 import { SingleChoiceQuestion } from "./questions/single-choice-question";
 import { TrueFalseQuestion } from "./questions/true-false-question";
 
@@ -21,6 +22,8 @@ export function QuizRaceRenderer(props: RendererProps) {
       return <OrderingQuestion {...props} />;
     case "anagram":
       return <AnagramQuestion {...props} />;
+    case "short_answer":
+      return <ShortAnswerQuestion {...props} />;
     case "single_choice":
     default:
       return <SingleChoiceQuestion {...props} />;

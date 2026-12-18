@@ -127,3 +127,44 @@ describe("QuizRaceRenderer", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Die Antwort kam nicht an.");
   });
 });
+
+describe("QuizRaceRenderer: short_answer", () => {
+  const SHORT_ANSWER: PublicQuestion = {
+    ...QUESTION,
+    type: "short_answer",
+    prompt: "Welches Wort beschreibt die Lichtreaktion?",
+    options: [],
+    format: "markdown",
+  };
+
+  it("sendet die Kurzantwort als Text", async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderQuiz({ question: SHORT_ANSWER });
+
+    await user.type(screen.getByLabelText("Deine Antwort"), "Photosynthese");
+    await user.click(screen.getByRole("button", { name: "Absenden" }));
+
+    expect(onSubmit).toHaveBeenCalledWith({ text: "Photosynthese" });
+  });
+
+  it("zeigt die akzeptierten Schreibweisen und die Erklärung", () => {
+    renderQuiz({
+      question: SHORT_ANSWER,
+      given: { text: "Fotosynthese" },
+      feedback: {
+        ...FEEDBACK,
+        correct_index: null,
+        accepted_answers: ["Photosynthese", "Fotosynthese"],
+        explanation: "Die **Lichtreaktion** liefert $E = h \\cdot f$.",
+      },
+    });
+
+    expect(screen.getByText("Richtig!")).toBeInTheDocument();
+    expect(screen.getByText("Lösung:")).toBeInTheDocument();
+    expect(screen.getByText("Photosynthese")).toBeInTheDocument();
+    expect(screen.getByText("Fotosynthese")).toBeInTheDocument();
+    expect(document.querySelector("strong")?.textContent).toBe("Lichtreaktion");
+    expect(document.querySelectorAll(".katex").length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Deine Antwort")).toBeDisabled();
+  });
+});
