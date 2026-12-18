@@ -11,6 +11,9 @@ export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
   anagram: "Anagramm",
   true_false: "Richtig oder falsch",
   cloze: "Lückentext",
+  short_answer: "Kurzantwort",
+  numeric: "Zahl",
+  hotspot: "Hotspot",
 };
 
 export function normalizeQuestionType(type: string | null | undefined): QuestionType {
