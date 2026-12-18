@@ -168,3 +168,66 @@ describe("QuizRaceRenderer: short_answer", () => {
     expect(screen.getByLabelText("Deine Antwort")).toBeDisabled();
   });
 });
+
+describe("QuizRaceRenderer: numeric", () => {
+  const NUMERIC: PublicQuestion = {
+    ...QUESTION,
+    type: "numeric",
+    prompt: "Berechne $6 \\cdot 7$.",
+    options: [],
+    format: "markdown",
+  };
+
+  it("sendet eine Zahl mit Komma als number", async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderQuiz({ question: NUMERIC });
+
+    await user.type(screen.getByLabelText("Deine Zahl"), "3,5");
+    await user.click(screen.getByRole("button", { name: "Absenden" }));
+
+    expect(onSubmit).toHaveBeenCalledWith({ value: 3.5 });
+  });
+
+  it("sendet eine Zahl mit Punkt als number", async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderQuiz({ question: NUMERIC });
+
+    await user.type(screen.getByLabelText("Deine Zahl"), "3.5");
+    await user.click(screen.getByRole("button", { name: "Absenden" }));
+
+    expect(onSubmit).toHaveBeenCalledWith({ value: 3.5 });
+  });
+
+  it("weist ungültige Eingaben ab", async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderQuiz({ question: NUMERIC });
+
+    await user.type(screen.getByLabelText("Deine Zahl"), "sechs mal sieben");
+    await user.click(screen.getByRole("button", { name: "Absenden" }));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Bitte gib eine Zahl ein");
+  });
+
+  it("zeigt Wert und Toleranz nach dem Feedback", () => {
+    renderQuiz({
+      question: NUMERIC,
+      given: { value: 41.8 },
+      feedback: {
+        ...FEEDBACK,
+        correct: false,
+        correct_index: null,
+        correct_value: 42,
+        tolerance: 0.5,
+        points: 0,
+        explanation: "Das Produkt ist $42$.",
+      },
+    });
+
+    expect(screen.getByText("Leider falsch.")).toBeInTheDocument();
+    expect(screen.getByText("Lösung:")).toBeInTheDocument();
+    expect(screen.getByText("42 ± 0,5")).toBeInTheDocument();
+    expect(document.querySelectorAll(".katex").length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Deine Zahl")).toBeDisabled();
+  });
+});

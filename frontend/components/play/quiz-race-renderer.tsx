@@ -5,6 +5,7 @@ import type { RendererProps } from "@/lib/renderers";
 import { AnagramQuestion } from "./questions/anagram-question";
 import { ClozeQuestion } from "./questions/cloze-question";
 import { MultiSelectQuestion } from "./questions/multi-select-question";
+import { NumericQuestion } from "./questions/numeric-question";
 import { OrderingQuestion } from "./questions/ordering-question";
 import { ShortAnswerQuestion } from "./questions/short-answer-question";
 import { SingleChoiceQuestion } from "./questions/single-choice-question";
@@ -24,6 +25,8 @@ export function QuizRaceRenderer(props: RendererProps) {
       return <AnagramQuestion {...props} />;
     case "short_answer":
       return <ShortAnswerQuestion {...props} />;
+    case "numeric":
+      return <NumericQuestion {...props} />;
     case "single_choice":
     default:
       return <SingleChoiceQuestion {...props} />;
