@@ -65,6 +65,10 @@
     max(var(--s-4), env(safe-area-inset-left, 0px));
 }
 
+.mainWide {
+  max-width: 1040px;
+}
+
 .card {
   display: grid;
   gap: var(--s-4);
@@ -161,4 +165,27 @@
   border-left: 3px solid var(--bad);
   background: var(--bad-soft);
   color: var(--ink);
+}
+
+.saved {
+  padding: var(--s-3);
+  border-left: 3px solid var(--good);
+  border-radius: var(--r-sm);
+  background: var(--good-soft);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.examFooter {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.navRow {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.navButton {
+  flex: 1 1 0;
 }
