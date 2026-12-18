@@ -44,6 +44,27 @@ type GamePreviewProps = {
   gameId: string;
 };
 
+function withUploadedImage(
+  view: FullGameView,
+  ordinal: number,
+  image: { image_url: string; alt_text: string | null },
+): FullGameView {
+  if (!view.game) {
+    return view;
+  }
+  return {
+    ...view,
+    game: {
+      ...view.game,
+      questions: view.game.questions.map((question) =>
+        question.ordinal === ordinal
+          ? { ...question, image_url: image.image_url, image_alt: image.alt_text }
+          : question,
+      ),
+    },
+  };
+}
+
 function isCorrect(question: PreviewQuestion, index: number): boolean {
   const type = normalizeQuestionType(question.type);
   if (type === "multi_select") {
@@ -673,9 +694,7 @@ export function GamePreview({ gameId }: GamePreviewProps) {
                   <RichText text={question.prompt} format={question.format} inline />
                 </p>
 
-                {question.image_url ? (
-                  <QuestionImage src={question.image_url} alt={question.image_alt} />
-                ) : null}
+                <QuestionImage src={question.image_url} alt={question.image_alt} />
 
                 {question.diagram_svg ? (
                   <div
@@ -702,28 +721,11 @@ export function GamePreview({ gameId }: GamePreviewProps) {
                     currentImageAlt={question.image_alt}
                     isHotspot={normalizeQuestionType(question.type) === "hotspot"}
                     disabled={busy}
-                    onUploaded={(image) => {
-                      setView((current) => {
-                        if (!current?.game) {
-                          return current;
-                        }
-                        return {
-                          ...current,
-                          game: {
-                            ...current.game,
-                            questions: current.game.questions.map((item) =>
-                              item.ordinal === ordinal
-                                ? {
-                                    ...item,
-                                    image_url: image.image_url,
-                                    image_alt: image.alt_text,
-                                  }
-                                : item,
-                            ),
-                          },
-                        };
-                      });
-                    }}
+                    onUploaded={(image) =>
+                      setView((current) =>
+                        current ? withUploadedImage(current, ordinal, image) : current,
+                      )
+                    }
                     onStale={() => void loadView()}
                   />
                 ) : null}

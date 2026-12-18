@@ -49,9 +49,7 @@ export function TrueFalseQuestion({
         <RichText text={question.prompt} format={question.format} inline />
       </h2>
 
-      {question.image_url ? (
-        <QuestionImage src={question.image_url} alt={question.image_alt} />
-      ) : null}
+      <QuestionImage src={question.image_url} alt={question.image_alt} />
 
       <div className={styles.choices} role="group" aria-label="Aussage bewerten">
         {options.map((option) => {

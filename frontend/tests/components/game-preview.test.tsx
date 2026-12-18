@@ -363,7 +363,110 @@ describe("GamePreview", () => {
 
     const image = await screen.findByRole("img", { name: "Neues Bild" });
     expect(image).toHaveAttribute("src", NEW_IMAGE_URL);
+    expect(altInput).toHaveValue("Neues Bild");
   });
+
+  it("deaktiviert den Upload während einer laufenden Regenerierung", async () => {
+    saveResultToken(GAME_ID, TOKEN);
+    const user = userEvent.setup();
+    let finishRegenerate: (() => void) | null = null;
+    vi.mocked(fetch).mockImplementation((input) => {
+      const url = String(input);
+      if (url.endsWith("/regenerate")) {
+        return new Promise<Response>((resolve) => {
+          finishRegenerate = () =>
+            resolve(okResponse({ ordinal: 1, status: "generating" }, 202));
+        });
+      }
+      return Promise.resolve(okResponse(readyView()));
+    });
+
+    render(<GamePreview gameId={GAME_ID} />);
+
+    await user.click(await screen.findByRole("button", { name: "Neu erzeugen" }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Bild auswählen/)).toBeDisabled(),
+    );
+    expect(screen.getByLabelText(/Alternativtext/)).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Bild hochladen" })).toBeDisabled();
+
+    act(() => {
+      finishRegenerate?.();
+    });
+  });
+
+  it.each([404, 410])(
+    "lädt die Vorschau bei Status %s nach dem Upload neu",
+    async (status) => {
+      saveResultToken(GAME_ID, TOKEN);
+      const user = userEvent.setup();
+      const fetchMock = vi.mocked(fetch);
+      fetchMock.mockResolvedValue(okResponse(readyView()));
+
+      render(<GamePreview gameId={GAME_ID} />);
+
+      await user.upload(
+        await screen.findByLabelText(/Bild auswählen/),
+        new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "blatt.png", {
+          type: "image/png",
+        }),
+      );
+      await user.type(screen.getByLabelText(/Alternativtext/), "Skizze");
+      await user.click(screen.getByRole("button", { name: "Bild hochladen" }));
+
+      act(() => {
+        FakeXMLHttpRequest.instances[0].respond(status, {
+          error: {
+            code: status === 404 ? "question_not_found" : "game_expired",
+            message: "Nicht verfügbar.",
+          },
+        });
+      });
+
+      await waitFor(() =>
+        expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(2),
+      );
+    },
+  );
+
+  it.each([
+    [422, "image_invalid", "JPEG, PNG oder WebP"],
+    [409, "game_not_ready", "noch erzeugt"],
+    [404, "question_not_found", "Lade die Vorschau neu"],
+    [410, "game_expired", "Lege ein neues Spiel an"],
+    [410, "game_closed", "beendet"],
+    [429, "rate_limited", "Versuch es noch einmal"],
+    [500, "unexpected", "Versuch es noch einmal"],
+  ])(
+    "zeigt für %s %s eine Meldung ohne Statuscode",
+    async (status, code, expected) => {
+      saveResultToken(GAME_ID, TOKEN);
+      const user = userEvent.setup();
+      vi.mocked(fetch).mockResolvedValue(okResponse(readyView()));
+
+      render(<GamePreview gameId={GAME_ID} />);
+
+      await user.upload(
+        await screen.findByLabelText(/Bild auswählen/),
+        new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "blatt.png", {
+          type: "image/png",
+        }),
+      );
+      await user.type(screen.getByLabelText(/Alternativtext/), "Skizze");
+      await user.click(screen.getByRole("button", { name: "Bild hochladen" }));
+
+      act(() => {
+        FakeXMLHttpRequest.instances[0].respond(status, {
+          error: { code, message: "Servermeldung" },
+        });
+      });
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(expected);
+      expect(alert).not.toHaveTextContent(String(status));
+    },
+  );
 
   it("zeigt Serverfehler ohne Statuscode und mit Handlungsanweisung", async () => {
     saveResultToken(GAME_ID, TOKEN);

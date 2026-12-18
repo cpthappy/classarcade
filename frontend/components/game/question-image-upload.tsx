@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { FileDrop } from "@/components/ui/file-drop";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { formatBytes } from "@/lib/format-bytes";
@@ -14,6 +15,13 @@ const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const ACCEPTED_ATTRIBUTE = ACCEPTED_TYPES.join(",");
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 const MAX_ALT_LENGTH = 300;
+const MESSAGE_TOO_LARGE =
+  "Das Bild ist zu groß. Erlaubt sind höchstens 2 MB. Wähle ein kleineres Bild.";
+const MESSAGE_INVALID_TYPE =
+  "Dieses Dateiformat können wir nicht verwenden. Wähle ein Bild als JPEG, PNG oder WebP.";
+const MESSAGE_GENERIC = "Das Bild konnte nicht hochgeladen werden. Versuch es noch einmal.";
+const MESSAGE_CONNECTION =
+  "Die Verbindung war kurz weg. Das Bild wurde nicht hochgeladen. Versuch es nochmal.";
 
 type UploadedImage = {
   image_url: string;
@@ -41,50 +49,32 @@ type QuestionImageUploadProps = {
 
 function fileError(file: File): string | null {
   if (!ACCEPTED_TYPES.includes(file.type)) {
-    return "Dieses Dateiformat können wir nicht verwenden. Wähle ein Bild als JPEG, PNG oder WebP.";
+    return MESSAGE_INVALID_TYPE;
   }
   if (file.size > MAX_IMAGE_BYTES) {
-    return "Das Bild ist zu groß. Erlaubt sind höchstens 2 MB. Wähle ein kleineres Bild.";
+    return MESSAGE_TOO_LARGE;
   }
   return null;
 }
 
-function errorMessage(code: string | undefined, status: number): string {
-  const knownCode =
-    code ??
-    (status === 413
-      ? "image_too_large"
-      : status === 422
-        ? "image_invalid"
-        : status === 401
-          ? "invalid_token"
-          : status === 409
-            ? "game_not_ready"
-            : status === 404
-              ? "question_not_found"
-              : status === 410
-                ? "game_expired"
-                : undefined);
-
-  switch (knownCode) {
+function errorMessage(code: string | undefined): string {
+  switch (code) {
     case "image_too_large":
-      return "Das Bild ist zu groß. Erlaubt sind höchstens 2 MB. Wähle ein kleineres Bild.";
+      return MESSAGE_TOO_LARGE;
     case "image_invalid":
-      return "Dieses Dateiformat können wir nicht verwenden. Wähle ein Bild als JPEG, PNG oder WebP.";
+      return MESSAGE_INVALID_TYPE;
     case "invalid_token":
-      return "Der Zugang zu diesem Spiel passt nicht. Öffne die Seite auf dem Gerät, auf dem du das Spiel angelegt hast.";
+      return "Der Zugang zu diesem Spiel passt nicht. Öffne die Seite auf dem Gerät, auf dem du das Spiel angelegt hast, oder lade sie neu.";
     case "game_not_ready":
       return "Diese Frage wird noch erzeugt. Versuch es gleich noch einmal.";
     case "question_not_found":
       return "Diese Frage gibt es nicht mehr. Lade die Vorschau neu.";
     case "game_expired":
-      return "Dieses Spiel ist nicht mehr verfügbar.";
+      return "Dieses Spiel ist nicht mehr verfügbar. Lege ein neues Spiel an.";
     case "game_closed":
-      return "Dieses Spiel wurde beendet.";
-    case "rate_limited":
-      return "Gerade sind zu viele Anfragen unterwegs. Warte einen Moment und versuch es nochmal.";
+      return "Dieses Spiel wurde beendet. Die Auswertung bleibt lesbar.";
     default:
-      return "Das Bild konnte nicht hochgeladen werden. Versuch es noch einmal.";
+      return MESSAGE_GENERIC;
   }
 }
 
@@ -118,6 +108,14 @@ export function QuestionImageUpload({
     // Nur beim Wechsel der Frage zurücksetzen, nicht bei jedem Tippen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId, ordinal]);
+
+  useEffect(() => {
+    if (!uploading) {
+      setAlt(currentImageAlt ?? "");
+    }
+    // Nur übernehmen, wenn sich der gespeicherte Alternativtext ändert.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentImageAlt]);
 
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const selected = event.target.files?.[0] ?? null;
@@ -190,7 +188,7 @@ export function QuestionImageUpload({
         try {
           response = JSON.parse(xhr.responseText) as QuestionImageResponse;
         } catch {
-          setError("Das Bild konnte nicht hochgeladen werden. Versuch es noch einmal.");
+          setError(MESSAGE_GENERIC);
           return;
         }
 
@@ -215,7 +213,7 @@ export function QuestionImageUpload({
         code = undefined;
       }
 
-      setError(errorMessage(code, xhr.status));
+      setError(errorMessage(code));
       if (xhr.status === 404 || xhr.status === 410) {
         onStale?.();
       }
@@ -223,9 +221,7 @@ export function QuestionImageUpload({
 
     xhr.onerror = () => {
       setUploading(false);
-      setError(
-        "Die Verbindung war kurz weg. Das Bild wurde nicht hochgeladen. Versuch es nochmal.",
-      );
+      setError(MESSAGE_CONNECTION);
     };
 
     xhr.onabort = () => {
@@ -253,31 +249,21 @@ export function QuestionImageUpload({
         </p>
       ) : null}
 
-      <label className={styles.drop}>
-        <input
-          ref={fileInputRef}
-          className={styles.fileInput}
-          type="file"
-          accept={ACCEPTED_ATTRIBUTE}
-          onChange={handleFileChange}
-          disabled={disabled || uploading}
-        />
-        <span className={styles.dropTitle}>
-          {file
+      <FileDrop
+        inputRef={fileInputRef}
+        accept={ACCEPTED_ATTRIBUTE}
+        title={
+          file
             ? "Andere Datei wählen"
             : currentImageUrl
               ? "Neues Bild auswählen"
-              : "Bild auswählen"}
-        </span>
-        <span className={styles.dropHint}>JPEG, PNG oder WebP, maximal 2 MB.</span>
-      </label>
-
-      {file ? (
-        <div className={styles.selectedFile}>
-          <span className={styles.fileName}>{file.name}</span>
-          <span className={styles.fileSize}>{formatBytes(file.size)}</span>
-        </div>
-      ) : null}
+              : "Bild auswählen"
+        }
+        hint="JPEG, PNG oder WebP, maximal 2 MB."
+        disabled={disabled || uploading}
+        onChange={handleFileChange}
+        file={file ? { name: file.name, sizeLabel: formatBytes(file.size) } : null}
+      />
 
       <Input
         id={altInputId}

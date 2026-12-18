@@ -20,9 +20,7 @@ export function UnsupportedQuestion({
       <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
         <RichText text={question.prompt} format={question.format} inline />
       </h2>
-      {question.image_url ? (
-        <QuestionImage src={question.image_url} alt={question.image_alt} />
-      ) : null}
+      <QuestionImage src={question.image_url} alt={question.image_alt} />
       <p className={styles.notice}>Diese Frage kann hier nicht angezeigt werden.</p>
       <p className={styles.hint}>
         Du kannst sie überspringen und mit der nächsten Frage weitermachen.

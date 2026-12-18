@@ -75,9 +75,7 @@ export function SingleChoiceQuestion({
         <RichText text={question.prompt} format={question.format} inline />
       </h2>
 
-      {question.image_url ? (
-        <QuestionImage src={question.image_url} alt={question.image_alt} />
-      ) : null}
+      <QuestionImage src={question.image_url} alt={question.image_alt} />
 
       <div className={styles.options} role="group" aria-label="Antwortmöglichkeiten">
         {question.options.map((option, index) => {

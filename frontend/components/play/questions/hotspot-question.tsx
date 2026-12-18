@@ -94,9 +94,7 @@ export function HotspotQuestion({
         <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
           <RichText text={question.prompt} format={question.format} inline />
         </h2>
-        {question.image_url ? (
-          <QuestionImage src={question.image_url} alt={question.image_alt} />
-        ) : null}
+        <QuestionImage src={question.image_url} alt={question.image_alt} />
         <p className={styles.fallback}>
           Dieses Diagramm konnte nicht dargestellt werden.
         </p>
@@ -112,9 +110,7 @@ export function HotspotQuestion({
       <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
         <RichText text={question.prompt} format={question.format} inline />
       </h2>
-      {question.image_url ? (
-        <QuestionImage src={question.image_url} alt={question.image_alt} />
-      ) : null}
+      <QuestionImage src={question.image_url} alt={question.image_alt} />
       <p className={styles.instruction}>
         Tippe auf die Stelle im Diagramm. Mit den Reglern geht es auch per Tastatur.
       </p>

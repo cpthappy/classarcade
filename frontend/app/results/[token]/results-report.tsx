@@ -922,12 +922,7 @@ export function ResultsReport({ token }: ResultsReportProps) {
                     <RichText text={question.prompt} format={question.format} inline />
                   </h3>
 
-                  {question.image_url ? (
-                    <QuestionImage
-                      src={question.image_url}
-                      alt={question.image_alt}
-                    />
-                  ) : null}
+                  <QuestionImage src={question.image_url} alt={question.image_alt} />
 
                   <p className={styles.correct}>
                     <span className={styles.correctLabel}>Richtige Antwort</span>

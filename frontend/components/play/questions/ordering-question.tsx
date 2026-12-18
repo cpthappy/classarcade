@@ -94,9 +94,7 @@ export function OrderingQuestion({
         <RichText text={question.prompt} format={question.format} inline />
       </h2>
 
-      {question.image_url ? (
-        <QuestionImage src={question.image_url} alt={question.image_alt} />
-      ) : null}
+      <QuestionImage src={question.image_url} alt={question.image_alt} />
 
       <p className={styles.instruction}>
         Bringe die Elemente mit den Pfeilen in die richtige Reihenfolge.

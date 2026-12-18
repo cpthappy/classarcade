@@ -71,9 +71,7 @@ export function NumericQuestion({
         <RichText text={question.prompt} format={question.format} inline />
       </h2>
 
-      {question.image_url ? (
-        <QuestionImage src={question.image_url} alt={question.image_alt} />
-      ) : null}
+      <QuestionImage src={question.image_url} alt={question.image_alt} />
 
       <form className={styles.form} onSubmit={submit}>
         <Input
