@@ -301,6 +301,20 @@ describe("QuizRaceRenderer: hotspot", () => {
     expect(document.querySelectorAll(".katex").length).toBeGreaterThan(0);
     expect(screen.getByRole("slider", { name: /Waagerecht/ })).toBeDisabled();
   });
+
+  it("bietet bei fehlendem Diagramm einen Ausweg an", async () => {
+    const user = userEvent.setup();
+    const { onSkip } = renderQuiz({
+      question: { ...HOTSPOT, diagram_svg: null },
+    });
+
+    expect(
+      screen.getByText("Dieses Diagramm konnte nicht dargestellt werden."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Weiter" }));
+
+    expect(onSkip).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("QuizRaceRenderer: unbekannter Typ", () => {

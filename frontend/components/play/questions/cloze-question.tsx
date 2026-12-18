@@ -101,7 +101,11 @@ export function ClozeQuestion({
 
   function renderSegment(segment: Segment, index: number): ReactNode {
     if (segment.kind === "text") {
-      return <Fragment key={`text-${index}`}>{segment.value}</Fragment>;
+      return (
+        <Fragment key={`text-${index}`}>
+          <RichText text={segment.value} format={question.format} inline />
+        </Fragment>
+      );
     }
 
     const blankIndex = segment.number - 1;
@@ -123,7 +127,11 @@ export function ClozeQuestion({
         className={styles.blankSlot}
         data-state={result === undefined ? "idle" : result ? "correct" : "wrong"}
       >
-        {value ?? `Lücke ${segment.number}`}
+        {value !== null ? (
+          <RichText text={value} format={question.format} inline />
+        ) : (
+          `Lücke ${segment.number}`
+        )}
       </span>
     );
   }

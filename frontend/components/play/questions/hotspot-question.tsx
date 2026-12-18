@@ -34,6 +34,7 @@ export function HotspotQuestion({
   error,
   onSubmit,
   onContinue,
+  onSkip,
 }: RendererProps) {
   const headingId = useId();
   const sliderId = useId();
@@ -94,6 +95,9 @@ export function HotspotQuestion({
         <p className={styles.fallback}>
           Dieses Diagramm konnte nicht dargestellt werden.
         </p>
+        <Button variant="primary" className={styles.submit} onClick={onSkip}>
+          Weiter
+        </Button>
       </section>
     );
   }

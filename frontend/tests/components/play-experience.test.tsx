@@ -83,7 +83,13 @@ describe("PlayExperience", () => {
       options: ["Blau", "Grün"],
     });
 
-    vi.mocked(fetch).mockResolvedValue(okResponse(snapshot([unknown, next])));
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === `/api/games/${GAME_ID}/play`) {
+        return okResponse(snapshot([unknown, next]));
+      }
+      throw new Error(`Unerwartete Anfrage: ${url}`);
+    });
 
     render(<PlayExperience gameId={GAME_ID} />);
 
@@ -96,6 +102,9 @@ describe("PlayExperience", () => {
       await screen.findByRole("heading", { name: "Welche Farbe hat der Himmel?" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Blau" })).toBeInTheDocument();
+    expect(
+      vi.mocked(fetch).mock.calls.some(([input]) => String(input) === "/api/answers"),
+    ).toBe(false);
   });
 
   it("sendet eine Zahl und zeigt das Feedback", async () => {
