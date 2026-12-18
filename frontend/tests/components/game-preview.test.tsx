@@ -1,9 +1,9 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GamePreview } from "@/components/game/game-preview";
-import type { FullGameView } from "@/lib/game-preview-types";
+import type { FullGameView, PreviewQuestion } from "@/lib/game-preview-types";
 import { readMyGames } from "@/lib/my-games";
 import { saveResultToken } from "@/lib/share";
 
@@ -13,8 +13,50 @@ vi.mock("@/lib/use-game-stream", () => ({
 
 const GAME_ID = "123e4567-e89b-12d3-a456-426614174000";
 const TOKEN = "geheim-token";
+const IMAGE_URL = `/api/media/questions/${GAME_ID}/1?v=alt12345`;
+const NEW_IMAGE_URL = `/api/media/questions/${GAME_ID}/1?v=neu12345`;
 
-function readyView(): FullGameView {
+type ProgressHandler = ((event: ProgressEvent) => void) | null;
+
+class FakeXMLHttpRequest {
+  static instances: FakeXMLHttpRequest[] = [];
+  method = "";
+  url = "";
+  headers: Record<string, string> = {};
+  body: Document | XMLHttpRequestBodyInit | null = null;
+  status = 0;
+  responseText = "";
+  upload: { onprogress: ProgressHandler } = { onprogress: null };
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  onabort: (() => void) | null = null;
+
+  open(method: string, url: string) {
+    this.method = method;
+    this.url = url;
+  }
+
+  setRequestHeader(name: string, value: string) {
+    this.headers[name.toLowerCase()] = value;
+  }
+
+  send(body: Document | XMLHttpRequestBodyInit | null) {
+    this.body = body;
+    FakeXMLHttpRequest.instances.push(this);
+  }
+
+  respond(status: number, body: unknown) {
+    this.status = status;
+    this.responseText = JSON.stringify(body);
+    this.onload?.();
+  }
+
+  fail() {
+    this.onerror?.();
+  }
+}
+
+function readyView(questionOverrides: Partial<PreviewQuestion> = {}): FullGameView {
   return {
     status: "ready",
     expected_question_count: 1,
@@ -38,6 +80,7 @@ function readyView(): FullGameView {
           correct_index: 2,
           explanation: "Das Blatt enthält Chloroplasten.",
           time_limit_seconds: 20,
+          ...questionOverrides,
         },
       ],
     },
@@ -62,7 +105,9 @@ function errorResponse(status: number, message: string): Response {
 
 describe("GamePreview", () => {
   beforeEach(() => {
+    FakeXMLHttpRequest.instances = [];
     vi.stubGlobal("fetch", vi.fn());
+    vi.stubGlobal("XMLHttpRequest", FakeXMLHttpRequest);
   });
 
   afterEach(() => {
@@ -172,5 +217,195 @@ describe("GamePreview", () => {
         }),
       ),
     );
+  });
+
+  it("zeigt ein hochgeladenes Bild in der Vorschau", async () => {
+    saveResultToken(GAME_ID, TOKEN);
+    vi.mocked(fetch).mockResolvedValue(
+      okResponse(
+        readyView({ image_url: IMAGE_URL, image_alt: "Skizze eines Blattes" }),
+      ),
+    );
+
+    render(<GamePreview gameId={GAME_ID} />);
+
+    const image = await screen.findByRole("img", { name: "Skizze eines Blattes" });
+    expect(image).toHaveAttribute("src", IMAGE_URL);
+  });
+
+  it("lädt ein Bild mit Alternativtext und Fortschritt hoch", async () => {
+    saveResultToken(GAME_ID, TOKEN);
+    const user = userEvent.setup();
+    vi.mocked(fetch).mockResolvedValue(okResponse(readyView()));
+
+    render(<GamePreview gameId={GAME_ID} />);
+
+    const fileInput = await screen.findByLabelText(/Bild auswählen/);
+    await user.upload(
+      fileInput,
+      new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "blatt.png", {
+        type: "image/png",
+      }),
+    );
+    await user.type(screen.getByLabelText(/Alternativtext/), "Skizze eines Blattes");
+    await user.click(screen.getByRole("button", { name: "Bild hochladen" }));
+
+    const xhr = FakeXMLHttpRequest.instances[0];
+    expect(xhr.method).toBe("POST");
+    expect(xhr.url).toBe(`/api/games/${GAME_ID}/questions/1/image`);
+    expect(xhr.url).not.toContain(TOKEN);
+    expect(xhr.headers.authorization).toBe(`Bearer ${TOKEN}`);
+    const form = xhr.body as FormData;
+    expect(form.get("alt_text")).toBe("Skizze eines Blattes");
+    expect((form.get("file") as File).name).toBe("blatt.png");
+
+    act(() => {
+      xhr.upload.onprogress?.({
+        lengthComputable: true,
+        loaded: 50,
+        total: 100,
+      } as ProgressEvent);
+    });
+    expect(
+      screen.getByRole("progressbar", { name: "Bild wird hochgeladen …" }),
+    ).toHaveAttribute("aria-valuenow", "50");
+
+    act(() => {
+      xhr.respond(200, {
+        game_id: GAME_ID,
+        ordinal: 1,
+        image_url: NEW_IMAGE_URL,
+        content_type: "image/png",
+        size_bytes: 4,
+        alt_text: "Skizze eines Blattes",
+      });
+    });
+
+    const image = await screen.findByRole("img", { name: "Skizze eines Blattes" });
+    expect(image).toHaveAttribute("src", NEW_IMAGE_URL);
+  });
+
+  it("lehnt zu große Dateien und falsche Formate im Browser ab", async () => {
+    saveResultToken(GAME_ID, TOKEN);
+    const user = userEvent.setup({ applyAccept: false });
+    vi.mocked(fetch).mockResolvedValue(okResponse(readyView()));
+
+    render(<GamePreview gameId={GAME_ID} />);
+
+    const fileInput = await screen.findByLabelText(/Bild auswählen/);
+    const tooBig = new File(["x"], "gross.png", { type: "image/png" });
+    Object.defineProperty(tooBig, "size", { value: 2 * 1024 * 1024 + 1 });
+    await user.upload(fileInput, tooBig);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("2 MB");
+    expect(FakeXMLHttpRequest.instances).toHaveLength(0);
+
+    const svg = new File(["<svg/>"], "bild.svg", { type: "image/svg+xml" });
+    await user.upload(fileInput, svg);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("JPEG, PNG oder WebP");
+    expect(FakeXMLHttpRequest.instances).toHaveLength(0);
+  });
+
+  it("verlangt einen Alternativtext", async () => {
+    saveResultToken(GAME_ID, TOKEN);
+    const user = userEvent.setup();
+    vi.mocked(fetch).mockResolvedValue(okResponse(readyView()));
+
+    render(<GamePreview gameId={GAME_ID} />);
+
+    const fileInput = await screen.findByLabelText(/Bild auswählen/);
+    await user.upload(
+      fileInput,
+      new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "blatt.png", {
+        type: "image/png",
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "Bild hochladen" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Alternativtext");
+    expect(FakeXMLHttpRequest.instances).toHaveLength(0);
+  });
+
+  it("ersetzt ein vorhandenes Bild und belegt den Alternativtext vor", async () => {
+    saveResultToken(GAME_ID, TOKEN);
+    const user = userEvent.setup();
+    vi.mocked(fetch).mockResolvedValue(
+      okResponse(readyView({ image_url: IMAGE_URL, image_alt: "Altes Bild" })),
+    );
+
+    render(<GamePreview gameId={GAME_ID} />);
+
+    const altInput = await screen.findByLabelText(/Alternativtext/);
+    expect(altInput).toHaveValue("Altes Bild");
+
+    await user.upload(
+      screen.getByLabelText(/Bild auswählen/),
+      new File([new Uint8Array([0xff, 0xd8, 0xff])], "neu.jpg", {
+        type: "image/jpeg",
+      }),
+    );
+    await user.clear(altInput);
+    await user.type(altInput, "Neues Bild");
+    await user.click(screen.getByRole("button", { name: "Bild ersetzen" }));
+
+    const xhr = FakeXMLHttpRequest.instances[0];
+    act(() => {
+      xhr.respond(200, {
+        game_id: GAME_ID,
+        ordinal: 1,
+        image_url: NEW_IMAGE_URL,
+        content_type: "image/jpeg",
+        size_bytes: 3,
+        alt_text: "Neues Bild",
+      });
+    });
+
+    const image = await screen.findByRole("img", { name: "Neues Bild" });
+    expect(image).toHaveAttribute("src", NEW_IMAGE_URL);
+  });
+
+  it("zeigt Serverfehler ohne Statuscode und mit Handlungsanweisung", async () => {
+    saveResultToken(GAME_ID, TOKEN);
+    const user = userEvent.setup();
+    vi.mocked(fetch).mockResolvedValue(okResponse(readyView()));
+
+    render(<GamePreview gameId={GAME_ID} />);
+
+    await user.upload(
+      await screen.findByLabelText(/Bild auswählen/),
+      new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "blatt.png", {
+        type: "image/png",
+      }),
+    );
+    await user.type(screen.getByLabelText(/Alternativtext/), "Skizze");
+    await user.click(screen.getByRole("button", { name: "Bild hochladen" }));
+
+    act(() => {
+      FakeXMLHttpRequest.instances[0].respond(413, {
+        error: {
+          code: "image_too_large",
+          message: "Das Bild ist zu groß (maximal 2 MB).",
+        },
+      });
+    });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("2 MB");
+    expect(alert).not.toHaveTextContent("413");
+
+    await user.click(screen.getByRole("button", { name: "Bild hochladen" }));
+    act(() => {
+      FakeXMLHttpRequest.instances[1].respond(401, {
+        error: { code: "invalid_token", message: "Token ungültig." },
+      });
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Zugang");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("401");
+
+    await user.click(screen.getByRole("button", { name: "Bild hochladen" }));
+    act(() => {
+      FakeXMLHttpRequest.instances[2].fail();
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Verbindung");
   });
 });

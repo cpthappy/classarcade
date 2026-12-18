@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,6 +22,7 @@ import { readResultToken } from "@/lib/share";
 import { useGameStream, type GameStreamEvent } from "@/lib/use-game-stream";
 
 import styles from "./game-preview.module.css";
+import { QuestionImageUpload } from "./question-image-upload";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 const POLL_MS = 4000;
@@ -671,6 +673,10 @@ export function GamePreview({ gameId }: GamePreviewProps) {
                   <RichText text={question.prompt} format={question.format} inline />
                 </p>
 
+                {question.image_url ? (
+                  <QuestionImage src={question.image_url} alt={question.image_alt} />
+                ) : null}
+
                 {question.diagram_svg ? (
                   <div
                     className={styles.diagram}
@@ -680,12 +686,47 @@ export function GamePreview({ gameId }: GamePreviewProps) {
                   />
                 ) : null}
 
-<QuestionAnswers question={question} />
+                <QuestionAnswers question={question} />
 
                 <div className={styles.explanation}>
                   <span className={styles.explanationLabel}>Erklärung</span>
                   <RichText text={question.explanation} format={question.format} />
                 </div>
+
+                {typeof token === "string" && view.game?.type === "quiz_race" ? (
+                  <QuestionImageUpload
+                    gameId={gameId}
+                    ordinal={ordinal}
+                    token={token}
+                    currentImageUrl={question.image_url}
+                    currentImageAlt={question.image_alt}
+                    isHotspot={normalizeQuestionType(question.type) === "hotspot"}
+                    disabled={busy}
+                    onUploaded={(image) => {
+                      setView((current) => {
+                        if (!current?.game) {
+                          return current;
+                        }
+                        return {
+                          ...current,
+                          game: {
+                            ...current.game,
+                            questions: current.game.questions.map((item) =>
+                              item.ordinal === ordinal
+                                ? {
+                                    ...item,
+                                    image_url: image.image_url,
+                                    image_alt: image.alt_text,
+                                  }
+                                : item,
+                            ),
+                          },
+                        };
+                      });
+                    }}
+                    onStale={() => void loadView()}
+                  />
+                ) : null}
               </Card>
             </li>
           );

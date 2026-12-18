@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { CountPicker } from "@/components/ui/count-picker";
 import { Input } from "@/components/ui/input";
+import { formatBytes } from "@/lib/format-bytes";
 import type { Mode } from "@/lib/modes";
 import { saveResultToken } from "@/lib/share";
 import { MAX_UPLOAD_BYTES, parseSourceLink } from "@/lib/source-input";
@@ -77,16 +78,6 @@ function errorMessage(response: Response, body: ApiErrorBody | null): string {
     return "Zu viele Spiele in kurzer Zeit. Bitte später erneut versuchen.";
   }
   return FALLBACK_ERROR;
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
-  if (bytes < 1024 * 1024) {
-    return `${Math.round(bytes / 1024)} KB`;
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
 }
 
 export function CreateForm({ mode }: CreateFormProps) {
