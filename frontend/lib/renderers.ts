@@ -8,6 +8,7 @@ import { QuizRaceRenderer } from "@/components/play/quiz-race-renderer";
 import type {
   AnswerFeedback,
   AnswerGiven,
+  FeedbackMode,
   PublicGame,
   PublicQuestion,
 } from "./play-types";
@@ -17,10 +18,12 @@ export type RendererProps = {
   question: PublicQuestion;
   given: AnswerGiven | null;
   feedback: AnswerFeedback | null;
+  feedbackMode?: FeedbackMode;
   pending: boolean;
   error: string | null;
   onSubmit: (given: AnswerGiven) => void;
   onContinue: () => void;
+  onDraftChange?: () => void;
 };
 
 export type GameRenderer = ComponentType<RendererProps>;

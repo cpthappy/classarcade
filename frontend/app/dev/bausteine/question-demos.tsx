@@ -50,8 +50,12 @@ function feedback(
     correct_order: null,
     solution: null,
     correct_value: null,
+    accepted_answers: null,
+    tolerance: null,
     correct_blanks: null,
     blank_results: null,
+    correct_right_id: null,
+    correct_hotspot: null,
     explanation,
     points: correct ? 1 : 0,
     total_score: correct ? 1 : 0,
@@ -196,6 +200,7 @@ function Demo({ sample }: { sample: Sample }) {
     content_language: "de",
     ui_language: "de",
     grade_level: "Klasse 7",
+    feedback: "immediate",
     questions: [sample.question],
   };
 

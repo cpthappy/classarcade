@@ -13,6 +13,7 @@ const GAME: PublicGame = {
   content_language: "de",
   ui_language: "de",
   grade_level: "Klasse 7",
+  feedback: "immediate",
   questions: [],
 };
 
@@ -38,8 +39,12 @@ const FEEDBACK: AnswerFeedback = {
   correct_order: null,
   solution: null,
   correct_value: null,
+  accepted_answers: null,
+  tolerance: null,
   correct_blanks: null,
   blank_results: null,
+  correct_right_id: null,
+  correct_hotspot: null,
   explanation: "Das Blatt enthält Chloroplasten.",
   points: 1,
   total_score: 3,
