@@ -8,7 +8,7 @@ import secrets
 from typing import Literal, get_args
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
@@ -16,6 +16,17 @@ from sqlalchemy.orm import joinedload
 from app.db import get_session
 from app.deps import is_expired
 from app.errors import ApiError
+from app.i18n import (
+    CSV_FALSE,
+    CSV_FILENAME,
+    CSV_HEADER,
+    CSV_NO,
+    CSV_RADIUS,
+    CSV_TRUE,
+    CSV_YES,
+    DEFAULT_LOCALE,
+    locale_from_request,
+)
 from app.models import Answer, Game, GamePlayer
 from app.views import game_passages, match_pairs_of, questions_from_rows, utc
 from schemas.api import (
@@ -72,16 +83,9 @@ def _given_value_blanks(answer: Answer) -> tuple[bool | None, list[int] | None]:
 
 ResultsFormat = Literal["json", "csv"]
 
-CSV_HEADER = [
-    "Spieler",
-    "Frage",
-    "Kompetenz",
-    "Aufgabe",
-    "Antwort",
-    "Lösung",
-    "Richtig",
-    "Punkte",
-]
+
+def _label(table: dict[str, str], locale: str) -> str:
+    return table.get(locale) or table[DEFAULT_LOCALE]
 
 
 CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
@@ -114,7 +118,7 @@ def _point_text(x: float, y: float) -> str:
     return f"x {_number_text(x)}, y {_number_text(y)}"
 
 
-def _solution_text(question: ResultQuestion) -> str:
+def _solution_text(question: ResultQuestion, locale: str) -> str:
     if question.type == "multi_select":
         return _option_texts(question, question.correct_indices)
     if question.type == "ordering":
@@ -135,11 +139,14 @@ def _solution_text(question: ResultQuestion) -> str:
         area = question.hotspot
         if area is None:
             return ""
-        return f"{_point_text(area.x, area.y)}, Radius {_number_text(area.radius)}"
+        return (
+            f"{_point_text(area.x, area.y)}, {_label(CSV_RADIUS, locale)} "
+            f"{_number_text(area.radius)}"
+        )
     if question.type == "true_false":
         if question.correct_value is None:
             return ""
-        return "Richtig" if question.correct_value else "Falsch"
+        return _label(CSV_TRUE if question.correct_value else CSV_FALSE, locale)
     if question.type == "cloze":
         blanks = question.blanks or []
         correct = question.correct_blanks or []
@@ -153,7 +160,7 @@ def _solution_text(question: ResultQuestion) -> str:
     return _option_texts(question, [question.correct_index])
 
 
-def _given_text(question: ResultQuestion, answer: PlayerAnswer | None) -> str:
+def _given_text(question: ResultQuestion, answer: PlayerAnswer | None, locale: str) -> str:
     if answer is None:
         return ""
     if question.type == "multi_select":
@@ -179,7 +186,7 @@ def _given_text(question: ResultQuestion, answer: PlayerAnswer | None) -> str:
     if question.type == "true_false":
         if answer.given_value is None:
             return ""
-        return "Richtig" if answer.given_value else "Falsch"
+        return _label(CSV_TRUE if answer.given_value else CSV_FALSE, locale)
     if question.type == "cloze":
         blanks = question.blanks or []
         chosen = answer.given_blanks or []
@@ -193,11 +200,11 @@ def _given_text(question: ResultQuestion, answer: PlayerAnswer | None) -> str:
     return _option_texts(question, [answer.given_index])
 
 
-def results_csv(view: ResultsView) -> bytes:
+def results_csv(view: ResultsView, locale: str = DEFAULT_LOCALE) -> bytes:
     """CSV pro Person und Frage, Semikolon, UTF-8 mit BOM für Excel."""
     buffer = io.StringIO()
     writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
-    writer.writerow(CSV_HEADER)
+    writer.writerow(CSV_HEADER.get(locale) or CSV_HEADER[DEFAULT_LOCALE])
     questions = sorted(view.questions, key=lambda q: q.ordinal)
     for player in view.players:
         by_ordinal = {answer.ordinal: answer for answer in player.answers}
@@ -209,30 +216,38 @@ def results_csv(view: ResultsView) -> bytes:
                     question.ordinal,
                     question.skill,
                     _csv_text(question.prompt),
-                    _csv_text(_given_text(question, answer)),
-                    _csv_text(_solution_text(question)),
-                    "" if answer is None else ("ja" if answer.correct else "nein"),
+                    _csv_text(_given_text(question, answer, locale)),
+                    _csv_text(_solution_text(question, locale)),
+                    ""
+                    if answer is None
+                    else (_label(CSV_YES, locale) if answer.correct
+                          else _label(CSV_NO, locale)),
                     "" if answer is None else answer.points,
                 ]
             )
     return ("﻿" + buffer.getvalue()).encode("utf-8")
 
 
-def _csv_response(view: ResultsView) -> Response:
+def _csv_response(view: ResultsView, locale: str) -> Response:
+    filename = _label(CSV_FILENAME, locale)
     return Response(
-        content=results_csv(view),
+        content=results_csv(view, locale),
         media_type="text/csv; charset=utf-8",
         headers={
-            "Content-Disposition": f'attachment; filename="ergebnisse-{view.game.game_id}.csv"'
+            "Content-Disposition": (
+                f'attachment; filename="{filename}-{view.game.game_id}.csv"'
+            )
         },
     )
 
 
 @router.get("/results/{token}.csv")
 async def results_csv_download(
-    token: str, session: AsyncSession = Depends(get_session)
+    token: str, request: Request, session: AsyncSession = Depends(get_session)
 ) -> Response:
-    return _render(await _load_view(token, session), "csv")
+    return _render(
+        await _load_view(token, session), "csv", locale_from_request(request)
+    )
 
 
 def _given_number(answer: Answer) -> float | None:
@@ -257,15 +272,18 @@ def _given_point(answer: Answer) -> tuple[float | None, float | None]:
 @router.get("/results/{token}", response_model=ResultsView)
 async def results(
     token: str,
+    request: Request,
     format: ResultsFormat = "json",
     session: AsyncSession = Depends(get_session),
 ) -> Response:
-    return _render(await _load_view(token, session), format)
+    return _render(
+        await _load_view(token, session), format, locale_from_request(request)
+    )
 
 
-def _render(view: ResultsView, format: ResultsFormat) -> Response:
+def _render(view: ResultsView, format: ResultsFormat, locale: str) -> Response:
     if format == "csv":
-        return _csv_response(view)
+        return _csv_response(view, locale)
     return Response(content=view.model_dump_json(), media_type="application/json")
 
 
@@ -281,9 +299,9 @@ async def _load_view(token: str, session: AsyncSession) -> ResultsView:
     if game is None or not secrets.compare_digest(
         game.result_token.encode("utf-8"), token.encode("utf-8")
     ):
-        raise ApiError(404, "game_not_found", "Diese Auswertung gibt es nicht.")
+        raise ApiError(404, "game_not_found", "results_not_found")
     if is_expired(game):
-        raise ApiError(410, "game_expired", "Dieses Spiel ist nicht mehr verfügbar.")
+        raise ApiError(410, "game_expired")
 
     answers = (
         await session.execute(

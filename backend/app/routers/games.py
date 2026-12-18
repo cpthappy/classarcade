@@ -34,6 +34,7 @@ from app.deps import (
     require_result_token_with_questions,
 )
 from app.errors import ApiError
+from app.i18n import locale_from_request, t
 from app.models import Answer, Game, GamePlayer, GameQuestion, QuestionImage
 from app.ratelimit import DailyBudget, RateLimiter, StreamLimiter
 from app.services.events import EventBus
@@ -84,7 +85,7 @@ async def create_game(
             else:
                 source = await extract_url(payload.source.url)
         except SourceError as exc:
-            raise ApiError(exc.status_code, exc.code, str(exc)) from exc
+            raise _source_api_error(exc) from exc
 
     return await _create_game_record(
         payload, source, response, session, generator
@@ -132,7 +133,7 @@ async def create_game_from_upload(
             ],
         )
     except ValidationError as exc:
-        raise ApiError(422, "validation_error", "Die Anfrage ist ungültig.") from exc
+        raise ApiError(422, "validation_error", "invalid_request_body") from exc
 
     _check_limits(request, settings, limiter, budget)
 
@@ -140,11 +141,16 @@ async def create_game_from_upload(
     try:
         source = extract_upload(file.filename or "", file.content_type or "", data)
     except SourceError as exc:
-        raise ApiError(exc.status_code, exc.code, str(exc)) from exc
+        raise _source_api_error(exc) from exc
 
     return await _create_game_record(
         payload, source, response, session, generator
     )
+
+
+def _source_api_error(exc: SourceError) -> ApiError:
+    """Quellenfehler in den Fehlerumschlag überführen, Sprache bleibt erhalten."""
+    return ApiError(exc.status_code, exc.code, exc.key or exc.code, **exc.kwargs)
 
 
 def _check_limits(
@@ -154,11 +160,7 @@ def _check_limits(
     budget: DailyBudget,
 ) -> None:
     if not settings.fireworks_api_key:
-        raise ApiError(
-            503,
-            "upstream_unavailable",
-            "Die Generierung ist noch nicht konfiguriert.",
-        )
+        raise ApiError(503, "upstream_unavailable", "generation_unconfigured")
 
     allowed, retry_after = limiter.allow(
         f"games:{client_ip(request)}", settings.rate_limit_games_per_hour
@@ -167,7 +169,7 @@ def _check_limits(
         raise ApiError(
             429,
             "rate_limited",
-            "Zu viele Spiele in kurzer Zeit. Bitte später erneut versuchen.",
+            "rate_limited_games",
             headers={"Retry-After": str(retry_after)},
         )
 
@@ -176,7 +178,7 @@ def _check_limits(
         raise ApiError(
             429,
             "rate_limited",
-            "Das Tagesbudget für neue Spiele ist erreicht.",
+            "budget_games_exhausted",
             headers={"Retry-After": str(retry_after)},
         )
 
@@ -304,7 +306,9 @@ async def close_game(
                 "type": "error",
                 "error": {
                     "code": "game_closed",
-                    "message": "Dieses Spiel wurde beendet.",
+                    # Schlüssel statt Text: jeder SSE-Stream übersetzt selbst,
+                    # weil Spieler und Lehrkraft verschiedene Sprachen haben können.
+                    "key": "game_closed",
                 },
             },
         )
@@ -328,28 +332,20 @@ async def upload_question_image(
     session: AsyncSession = Depends(get_session),
 ) -> QuestionImageResponse:
     if game.type != "quiz_race":
-        raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
+        raise ApiError(404, "question_not_found")
     if ordinal < 1 or ordinal > game.question_count:
-        raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
+        raise ApiError(404, "question_not_found")
     row = await session.get(GameQuestion, (game.id, ordinal))
     if row is None:
         if game.status in FINAL_STATUSES:
-            raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
-        raise ApiError(
-            409, "game_not_ready", "Diese Frage wird noch erzeugt."
-        )
+            raise ApiError(404, "question_not_found")
+        raise ApiError(409, "game_not_ready", "game_not_ready_question")
     data = await file.read(MAX_IMAGE_BYTES + 1)
     if len(data) > MAX_IMAGE_BYTES:
-        raise ApiError(
-            413, "image_too_large", "Das Bild ist zu groß (maximal 2 MB)."
-        )
+        raise ApiError(413, "image_too_large")
     content_type = detect_image_type(data)
     if content_type is None:
-        raise ApiError(
-            422,
-            "image_invalid",
-            "Nur JPEG, PNG oder WebP werden unterstützt.",
-        )
+        raise ApiError(422, "image_invalid")
     image_url = f"/api/media/questions/{game.id}/{ordinal}?v={uuid4().hex[:8]}"
 
     def apply_payload() -> None:
@@ -384,7 +380,7 @@ async def upload_question_image(
         await session.rollback()
         row = await session.get(GameQuestion, (game.id, ordinal))
         if row is None:
-            raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.") from None
+            raise ApiError(404, "question_not_found") from None
         apply_payload()
         apply_image(await session.get(QuestionImage, (game.id, ordinal)))
         await session.commit()
@@ -407,7 +403,7 @@ async def question_image(
     await load_game(session, game_id)
     image = await session.get(QuestionImage, (game_id, ordinal))
     if image is None:
-        raise ApiError(404, "image_not_found", "Dieses Bild gibt es nicht.")
+        raise ApiError(404, "image_not_found")
     return Response(
         content=image.data,
         media_type=image.content_type,
@@ -461,6 +457,7 @@ async def _event_stream(
     game_id: UUID,
     bus: EventBus | None = None,
     max_seconds: float = 300.0,
+    locale: str = "de",
 ) -> AsyncIterator[str]:
     queue = bus.subscribe(game_id) if bus is not None else None
     deadline = time.monotonic() + max_seconds
@@ -470,17 +467,7 @@ async def _event_stream(
             try:
                 game = await load_game_with_questions(session, game_id)
             except ApiError as exc:
-                yield _sse(
-                    "error",
-                    json.dumps(
-                        {
-                            "error": {
-                                "code": exc.code,
-                                "message": exc.message,
-                            }
-                        }
-                    ),
-                )
+                yield _sse_error(exc.code, exc.localized(locale))
                 return
             questions = questions_from_rows(list(game.questions))
         yield _sse("snapshot", json.dumps(snapshot(game, questions)))
@@ -558,7 +545,7 @@ async def _event_stream(
                     yield _sse("done", json.dumps({"status": status}))
                     return
                 elif kind == "error":
-                    yield _sse("error", json.dumps({"error": message["error"]}))
+                    yield _sse("error", json.dumps(_localized_error(message["error"], locale)))
                     return
                 continue
 
@@ -573,17 +560,7 @@ async def _event_stream(
                     try:
                         game = await load_game_with_questions(session, game_id)
                     except ApiError as exc:
-                        yield _sse(
-                            "error",
-                            json.dumps(
-                                {
-                                    "error": {
-                                        "code": exc.code,
-                                        "message": exc.message,
-                                    }
-                                }
-                            ),
-                        )
+                        yield _sse_error(exc.code, exc.localized(locale))
                         return
                     questions = questions_from_rows(list(game.questions))
                 for question in questions:
@@ -616,6 +593,17 @@ def _sse_question(data: dict, ordinal: int) -> str:
     return _sse("question", json.dumps(data, ensure_ascii=False), event_id=ordinal)
 
 
+def _localized_error(error: dict, locale: str) -> dict:
+    """Fehler-Event in der Stream-Sprache; Events ohne Schlüssel bleiben unverändert."""
+    if "key" not in error:
+        return error
+    return {**error, "message": t(error["key"], locale)}
+
+
+def _sse_error(code: str, message: str) -> str:
+    return _sse("error", json.dumps({"error": {"code": code, "message": message}}))
+
+
 @router.get("/games/{game_id}/events")
 async def events(
     game_id: UUID,
@@ -629,6 +617,7 @@ async def events(
     async with session_factory() as session:
         await load_game(session, game_id)
 
+    locale = locale_from_request(request)
     ip = client_ip(request)
     if not streams.acquire(
         ip,
@@ -638,14 +627,14 @@ async def events(
         raise ApiError(
             429,
             "rate_limited",
-            "Zu viele offene Streams. Bitte kurz warten.",
+            "rate_limited_streams",
             headers={"Retry-After": "5"},
         )
 
     async def guarded() -> AsyncIterator[str]:
         try:
             async for chunk in _event_stream(
-                session_factory, game_id, bus, settings.sse_max_stream_seconds
+                session_factory, game_id, bus, settings.sse_max_stream_seconds, locale
             ):
                 yield chunk
         finally:
@@ -683,9 +672,9 @@ async def regenerate(
     bus: EventBus = Depends(get_event_bus),
 ) -> RegenerateResponse:
     if game.type != "quiz_race":
-        raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
+        raise ApiError(404, "question_not_found")
     if ordinal < 1 or ordinal > game.question_count:
-        raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
+        raise ApiError(404, "question_not_found")
 
     allowed, retry_after = limiter.allow(
         f"regen:{game.result_token}", settings.rate_limit_regenerate_per_hour
@@ -694,7 +683,7 @@ async def regenerate(
         raise ApiError(
             429,
             "rate_limited",
-            "Zu viele Neuversuche in kurzer Zeit. Bitte später erneut versuchen.",
+            "rate_limited_regenerate",
             headers={"Retry-After": str(retry_after)},
         )
 
@@ -711,6 +700,6 @@ async def regenerate(
     )
 
     if not generator.regenerate(game.id, ordinal):
-        raise ApiError(409, "game_not_ready", "Die Frage wird bereits neu erzeugt.")
+        raise ApiError(409, "game_not_ready", "regenerate_in_progress")
 
     return RegenerateResponse(ordinal=ordinal, status="generating")
