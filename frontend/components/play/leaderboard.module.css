@@ -88,3 +88,17 @@
   line-height: 1.5;
   white-space: nowrap;
 }
+
+.notice {
+  padding: 11px 13px;
+  border-left: 3px solid var(--primary);
+  border-radius: var(--r-sm);
+  background: var(--primary-soft);
+  color: var(--ink);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.refresh {
+  width: 100%;
+}

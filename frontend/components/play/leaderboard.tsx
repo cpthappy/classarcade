@@ -2,8 +2,10 @@
 
 import { useEffect, useId, useState } from "react";
 
+import { IconRefresh } from "@/components/icons";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import type { LeaderboardView } from "@/lib/play-types";
+import type { ApiErrorBody, LeaderboardView } from "@/lib/play-types";
 
 import styles from "./leaderboard.module.css";
 
@@ -14,11 +16,13 @@ type LeaderboardProps = {
 
 type LeaderboardState =
   | { kind: "loading" }
-  | { kind: "ready"; leaderboard: LeaderboardView };
+  | { kind: "ready"; leaderboard: LeaderboardView }
+  | { kind: "unavailable" };
 
 export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
   const headingId = useId();
   const [state, setState] = useState<LeaderboardState>({ kind: "loading" });
+  const [reloadCount, setReloadCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -28,12 +32,25 @@ export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
         `/api/games/${gameId}/leaderboard?player_id=${encodeURIComponent(playerId)}`,
         { cache: "no-store" },
       );
+      const body = (await response.json().catch(() => null)) as
+        | LeaderboardView
+        | ApiErrorBody
+        | null;
+
+      if (response.status === 409 && body && "error" in body) {
+        if (body.error?.code === "leaderboard_not_available") {
+          if (!cancelled) {
+            setState({ kind: "unavailable" });
+          }
+          return;
+        }
+      }
+
       if (!response.ok) {
         return;
       }
-      const leaderboard = (await response.json()) as LeaderboardView;
       if (!cancelled) {
-        setState({ kind: "ready", leaderboard });
+        setState({ kind: "ready", leaderboard: body as LeaderboardView });
       }
     }
 
@@ -41,7 +58,12 @@ export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
     return () => {
       cancelled = true;
     };
-  }, [gameId, playerId]);
+  }, [gameId, playerId, reloadCount]);
+
+  function reload() {
+    setState({ kind: "loading" });
+    setReloadCount((value) => value + 1);
+  }
 
   return (
     <Card className={styles.card}>
@@ -52,6 +74,10 @@ export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
       {state.kind === "loading" ? (
         <p className={styles.status} role="status">
           Rangliste wird geladen …
+        </p>
+      ) : state.kind === "unavailable" ? (
+        <p className={styles.notice} role="status">
+          Die Rangliste erscheint, sobald deine Lehrkraft das Spiel beendet.
         </p>
       ) : (
         <table className={styles.table} aria-labelledby={headingId}>
@@ -94,6 +120,16 @@ export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
           </tbody>
         </table>
       )}
+
+      <Button
+        variant="ghost"
+        className={styles.refresh}
+        disabled={state.kind === "loading"}
+        onClick={reload}
+      >
+        <IconRefresh />
+        Aktualisieren
+      </Button>
     </Card>
   );
 }

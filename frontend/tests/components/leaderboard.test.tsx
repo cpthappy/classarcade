@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Leaderboard } from "@/components/play/leaderboard";
@@ -92,5 +93,39 @@ describe("Leaderboard", () => {
     expect(within(rows[2]).getByRole("rowheader", { name: /Cara/ })).toBeInTheDocument();
     expect(within(rows[2]).getByText("3")).toBeInTheDocument();
     expect(within(rows[2]).getByText("2")).toBeInTheDocument();
+  });
+
+  it("erklärt bei 409 leaderboard_not_available den Hinweis und lädt per Aktualisieren nach", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            error: {
+              code: "leaderboard_not_available",
+              message: "Die Rangliste ist erst nach dem Spielende verfügbar.",
+            },
+          },
+          409,
+        ),
+      )
+      .mockResolvedValueOnce(jsonResponse(LEADERBOARD));
+
+    render(<Leaderboard gameId={GAME_ID} playerId={PLAYER_ID} />);
+
+    expect(
+      await screen.findByText(
+        "Die Rangliste erscheint, sobald deine Lehrkraft das Spiel beendet.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Aktualisieren" }));
+
+    expect(
+      await screen.findByRole("table", { name: "Rangliste" }),
+    ).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
