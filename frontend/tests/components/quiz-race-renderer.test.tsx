@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -229,5 +229,74 @@ describe("QuizRaceRenderer: numeric", () => {
     expect(screen.getByText("42 ± 0,5")).toBeInTheDocument();
     expect(document.querySelectorAll(".katex").length).toBeGreaterThan(0);
     expect(screen.getByLabelText("Deine Zahl")).toBeDisabled();
+  });
+});
+
+describe("QuizRaceRenderer: hotspot", () => {
+  const HOTSPOT: PublicQuestion = {
+    ...QUESTION,
+    type: "hotspot",
+    prompt: "Tippe auf **das Blatt** im Diagramm.",
+    options: [],
+    format: "markdown",
+    diagram_svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="80" fill="#9be7a0"/></svg>',
+    alt_text: "Diagramm einer Pflanze",
+  };
+
+  it("setzt per Klick einen Punkt und sendet normalisierte Koordinaten", async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderQuiz({ question: HOTSPOT });
+
+    const diagram = screen.getByRole("img", { name: "Diagramm einer Pflanze" });
+    vi.spyOn(diagram, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 200,
+      height: 100,
+      right: 200,
+      bottom: 100,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect);
+
+    fireEvent.click(diagram, { clientX: 100, clientY: 25 });
+    await user.click(screen.getByRole("button", { name: "Absenden" }));
+
+    expect(onSubmit).toHaveBeenCalledWith({ x: 0.5, y: 0.25 });
+  });
+
+  it("bietet Regler als Tastatur-Alternative an", async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderQuiz({ question: HOTSPOT });
+
+    const horizontal = screen.getByRole("slider", { name: /Waagerecht/ });
+    const vertical = screen.getByRole("slider", { name: /Senkrecht/ });
+
+    fireEvent.change(horizontal, { target: { value: "25" } });
+    fireEvent.change(vertical, { target: { value: "75" } });
+    await user.click(screen.getByRole("button", { name: "Absenden" }));
+
+    expect(onSubmit).toHaveBeenCalledWith({ x: 0.25, y: 0.75 });
+  });
+
+  it("zeigt Zielbereich und Erklärung nach dem Feedback", () => {
+    renderQuiz({
+      question: HOTSPOT,
+      given: { x: 0.5, y: 0.5 },
+      feedback: {
+        ...FEEDBACK,
+        correct_index: null,
+        correct_hotspot: { x: 0.5, y: 0.5, radius: 0.1 },
+        explanation: "Der **Zielpunkt** liegt bei $x = 0{,}5$.",
+      },
+    });
+
+    expect(screen.getByText("Richtig!")).toBeInTheDocument();
+    expect(screen.getByText(/Zielbereich/)).toBeInTheDocument();
+    expect(screen.getByText("Zielpunkt").tagName).toBe("STRONG");
+    expect(document.querySelectorAll(".katex").length).toBeGreaterThan(0);
+    expect(screen.getByRole("slider", { name: /Waagerecht/ })).toBeDisabled();
   });
 });
