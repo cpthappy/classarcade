@@ -12,6 +12,8 @@ import { addMyGame } from "@/lib/my-games";
 import type { ApiErrorBody, GameStatus } from "@/lib/play-types";
 import {
   clozeSegments,
+  formatDecimal,
+  formatPercent,
   normalizeQuestionType,
   questionTypeLabel,
 } from "@/lib/question-display";
@@ -140,6 +142,71 @@ function QuestionAnswers({ question }: { question: PreviewQuestion }) {
             );
           })}
         </ul>
+      </div>
+    );
+  }
+
+  if (type === "short_answer") {
+    const accepted = question.accepted_answers ?? [];
+    return (
+      <div className={styles.answerBlock}>
+        <span className={styles.answerLabel}>Akzeptierte Antworten</span>
+        <p className={`${styles.option} ${styles.correct}`}>
+          <RichText
+            text={accepted.length > 0 ? accepted.join(" oder ") : "Keine Lösung"}
+            format={question.format}
+            inline
+            className={styles.optionText}
+          />
+          <span className={styles.correctBadge}>Richtig</span>
+        </p>
+      </div>
+    );
+  }
+
+  if (type === "numeric") {
+    const value =
+      typeof question.correct_value === "number" ? question.correct_value : null;
+    const tolerance = question.tolerance ?? null;
+    const solution =
+      value === null
+        ? "Keine Lösung"
+        : `${formatDecimal(value)}${
+            tolerance !== null && tolerance > 0 ? ` ± ${formatDecimal(tolerance)}` : ""
+          }`;
+    return (
+      <div className={styles.answerBlock}>
+        <span className={styles.answerLabel}>Lösung</span>
+        <p className={`${styles.option} ${styles.correct}`}>
+          <RichText
+            text={solution}
+            format={question.format}
+            inline
+            className={styles.optionText}
+          />
+          <span className={styles.correctBadge}>Richtig</span>
+        </p>
+      </div>
+    );
+  }
+
+  if (type === "hotspot") {
+    const target = question.hotspot ?? null;
+    const solution = target
+      ? `x ${formatPercent(target.x)}, y ${formatPercent(target.y)}, Radius ${formatPercent(target.radius)}`
+      : "Keine Lösung";
+    return (
+      <div className={styles.answerBlock}>
+        <span className={styles.answerLabel}>Zielbereich</span>
+        <p className={`${styles.option} ${styles.correct}`}>
+          <RichText
+            text={solution}
+            format={question.format}
+            inline
+            className={styles.optionText}
+          />
+          <span className={styles.correctBadge}>Richtig</span>
+        </p>
       </div>
     );
   }

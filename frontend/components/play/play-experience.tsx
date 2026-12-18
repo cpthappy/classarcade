@@ -125,6 +125,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
   const [playerName, setPlayerName] = useState("");
   const [nameDraft, setNameDraft] = useState("");
   const [answers, setAnswers] = useState<Record<number, StoredAnswer>>({});
+  const [skipped, setSkipped] = useState<number[]>([]);
   const [viewOrdinal, setViewOrdinal] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
   const [answerError, setAnswerError] = useState<string | null>(null);
@@ -150,6 +151,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
     setPlayerName(storedName);
     setNameDraft(storedName);
     setAnswers(readStoredAnswers(gameId, id));
+    setSkipped([]);
   }, [gameId]);
 
   const loadSnapshot = useCallback(async () => {
@@ -330,7 +332,11 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       ? (questions.find((question) => question.ordinal === viewOrdinal) ?? null)
       : null;
   const nextQuestion =
-    questions.find((question) => answers[question.ordinal] === undefined) ?? null;
+    questions.find(
+      (question) =>
+        answers[question.ordinal] === undefined &&
+        !skipped.includes(question.ordinal),
+    ) ?? null;
   const currentQuestion = viewingQuestion ?? nextQuestion;
 
   const Renderer = snapshot?.game ? getRenderer(snapshot.game.type) : null;
@@ -428,6 +434,19 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
     setViewOrdinal(null);
     setAnswerError(null);
   }
+
+  const skipQuestion = useCallback(() => {
+    if (!currentQuestion) {
+      return;
+    }
+    setSkipped((current) =>
+      current.includes(currentQuestion.ordinal)
+        ? current
+        : [...current, currentQuestion.ordinal],
+    );
+    setViewOrdinal(null);
+    setAnswerError(null);
+  }, [currentQuestion]);
 
   const joined = playerName.trim().length > 0;
 
@@ -565,6 +584,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
                 error={answerError}
                 onSubmit={submitAnswer}
                 onContinue={continuePlaying}
+                onSkip={skipQuestion}
               />
             </div>
           </Card>

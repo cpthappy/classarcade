@@ -15,9 +15,10 @@
 |---|---|---|---|---|
 | **Quiz-Rennen** (`quiz_race`) | **implementiert** (Schema v1) | — | — | hoch |
 | **Zuordnungsspiel** (`match_pairs`) | Backend umgesetzt (#82); Renderer offen | — | **groß** (Drag & Drop, Touch) | hoch |
-| **Lückentext** (`cloze`) | **implementiert als Fragetyp** im Quiz-Rennen (#48); Renderer offen | — | klein | mittel |
-| **Kurzantwort** (`short_answer`) | **implementiert als Fragetyp** im Quiz-Rennen (#70); Renderer offen | — | klein | hoch (Vokabeln) |
-| **Zahl** (`numeric`) | **implementiert als Fragetyp** im Quiz-Rennen (#70); Renderer offen | — | klein | hoch (Rechnen) |
+| **Lückentext** (`cloze`) | **implementiert als Fragetyp** im Quiz-Rennen (#48); Renderer umgesetzt (#95) | — | klein | mittel |
+| **Kurzantwort** (`short_answer`) | **implementiert als Fragetyp** im Quiz-Rennen (#70); Renderer umgesetzt (#102) | — | klein | hoch (Vokabeln) |
+| **Zahl** (`numeric`) | **implementiert als Fragetyp** im Quiz-Rennen (#70); Renderer umgesetzt (#102) | — | klein | hoch (Rechnen) |
+| **Hotspot** (`hotspot`) | **implementiert als Fragetyp** im Quiz-Rennen (#70); Renderer umgesetzt (#102) | — | mittel | hoch (Diagramme) |
 | **Escape Room** | Stretch, bewusst nicht MVP | groß | groß | Teaser |
 
 Empfehlung am Ende: Quiz fertigstellen, dann `match_pairs` als zweiter Spieltyp;
@@ -119,7 +120,7 @@ Entwurf mit `id`/`explanation` je Lücke und `{{b1}}`-Platzhaltern wurde verworf
 ### Kurzantwort (`short_answer`) und Zahl (`numeric`)
 
 Beide sind als Fragetypen im Quiz-Rennen umgesetzt (#70, Vertrag in `docs/api.md`
-§4.2/§4.6/§4.7); offen ist jeweils der Renderer im Frontend.
+§4.2/§4.6/§4.7); die Renderer sind in der Spieleransicht umgesetzt (#102).
 
 ```jsonc
 {
@@ -150,8 +151,13 @@ Beide sind als Fragetypen im Quiz-Rennen umgesetzt (#70, Vertrag in `docs/api.md
   und `tolerance`.
 - In der Spieler-Sicht sind beide `options = []`; `accepted_answers`,
   `correct_value` und `tolerance` bleiben im Backend, bis geantwortet wurde.
-- Der Renderer braucht ein Texteingabefeld (Kurzantwort) bzw. ein Zahlenfeld
-  (Zahl), jeweils mit Senden und demselben Feedback wie die übrigen Typen.
+- Der Renderer nutzt ein Texteingabefeld (Kurzantwort) bzw. ein Zahlenfeld
+  (Zahl, Komma oder Punkt), jeweils mit Senden und demselben Feedback wie die
+  übrigen Typen. Nach der Antwort zeigt er die akzeptierten Schreibweisen bzw.
+  Wert und Toleranz.
+- `hotspot` zeigt das bereinigte `diagram_svg`; Tippen setzt einen Punkt, zwei
+  Regler sind die Tastatur-Alternative. Nach der Antwort erscheint der Zielbereich
+  aus `correct_hotspot`.
 
 ---
 

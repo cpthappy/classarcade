@@ -10,7 +10,10 @@ export type QuestionType =
   | "ordering"
   | "anagram"
   | "true_false"
-  | "cloze";
+  | "cloze"
+  | "short_answer"
+  | "numeric"
+  | "hotspot";
 
 export type Skill = "recall" | "understand" | "apply" | "analyze";
 
@@ -61,8 +64,16 @@ export type AnswerGiven =
   | { indices: number[] }
   | { order: number[] }
   | { value: boolean }
+  | { value: number }
   | { blanks: number[] }
-  | { text: string };
+  | { text: string }
+  | { x: number; y: number };
+
+export type HotspotArea = {
+  x: number;
+  y: number;
+  radius: number;
+};
 
 export type AnswerFeedback = {
   correct: boolean;
@@ -70,9 +81,13 @@ export type AnswerFeedback = {
   correct_indices: number[] | null;
   correct_order: number[] | null;
   solution: string | null;
-  correct_value: boolean | null;
+  correct_value: boolean | number | null;
+  accepted_answers: string[] | null;
+  tolerance: number | null;
   correct_blanks: number[] | null;
   blank_results: boolean[] | null;
+  correct_right_id: string | null;
+  correct_hotspot: HotspotArea | null;
   explanation: string;
   points: number;
   total_score: number;
