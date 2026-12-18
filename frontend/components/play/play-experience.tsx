@@ -31,7 +31,9 @@ import { useGameStream, type GameStreamEvent } from "@/lib/use-game-stream";
 
 import { ExamOverview } from "./exam-overview";
 import { FinishConfirmation } from "./finish-confirmation";
+import { Leaderboard } from "./leaderboard";
 import styles from "./play-experience.module.css";
+import { ResultLayout } from "./result-layout";
 import { ResultView } from "./result-view";
 
 const PLAYER_ID_KEY = "classarcade.player.id";
@@ -292,6 +294,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       ? "end"
       : "immediate";
   const isEnd = feedbackMode === "end";
+  const joined = playerName.trim().length > 0;
 
   const loadResult = useCallback(async (): Promise<
     "finished" | "not_finished" | "error"
@@ -426,6 +429,14 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       : null;
 
   const Renderer = snapshot?.game ? getRenderer(snapshot.game.type) : null;
+  const finishedImmediate =
+    !isEnd &&
+    joined &&
+    !loadError &&
+    snapshot?.status !== "failed" &&
+    Renderer !== null &&
+    currentQuestion === null &&
+    (snapshot?.status === "ready" || snapshot?.status === "partial");
 
   const questionFocusRef = useRef<HTMLDivElement>(null);
   const previousOrdinal = useRef<number | null>(null);
@@ -641,8 +652,6 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
     setSavedNotice(null);
   }
 
-  const joined = playerName.trim().length > 0;
-
   return (
     <div className={styles.shell}>
       <header className={styles.bar}>
@@ -663,7 +672,9 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
 
       <main
         className={
-          result ? `${styles.main} ${styles.mainWide}` : styles.main
+          result || finishedImmediate
+            ? `${styles.main} ${styles.mainWide}`
+            : styles.main
         }
       >
         {loadError ? (
@@ -904,17 +915,26 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
             ) : null}
           </Card>
         ) : snapshot.status === "ready" || snapshot.status === "partial" ? (
-          <Card className={styles.card}>
-            <span className={styles.kicker}>{snapshot.game?.title ?? "Class Arcade"}</span>
-            <h1 className={styles.title}>Geschafft!</h1>
-            <p className={styles.bigScore}>{formatPoints(score)}</p>
-            <p className={styles.lead}>
-              Du hast {answeredCount} von {expected} Fragen beantwortet.
-              {snapshot.status === "partial"
-                ? " Ein paar Fragen konnten nicht erzeugt werden."
-                : ""}
-            </p>
-          </Card>
+          <ResultLayout
+            summary={
+              <Card className={styles.card}>
+                <span className={styles.kicker}>
+                  {snapshot.game?.title ?? "Class Arcade"}
+                </span>
+                <h1 className={styles.title}>Geschafft!</h1>
+                <p className={styles.bigScore}>{formatPoints(score)}</p>
+                <p className={styles.lead}>
+                  Du hast {answeredCount} von {expected} Fragen beantwortet.
+                  {snapshot.status === "partial"
+                    ? " Ein paar Fragen konnten nicht erzeugt werden."
+                    : ""}
+                </p>
+              </Card>
+            }
+            leaderboard={
+              <Leaderboard gameId={gameId} playerId={playerId} />
+            }
+          />
         ) : (
           <Card className={styles.card}>
             <span className={styles.kicker}>{snapshot.game?.title ?? "Class Arcade"}</span>
