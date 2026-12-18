@@ -17,7 +17,9 @@ type LeaderboardProps = {
 type LeaderboardState =
   | { kind: "loading" }
   | { kind: "ready"; leaderboard: LeaderboardView }
-  | { kind: "unavailable" };
+  | { kind: "unavailable" }
+  | { kind: "gone" }
+  | { kind: "error" };
 
 export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
   const headingId = useId();
@@ -28,29 +30,45 @@ export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
     let cancelled = false;
 
     async function load() {
-      const response = await fetch(
-        `/api/games/${gameId}/leaderboard?player_id=${encodeURIComponent(playerId)}`,
-        { cache: "no-store" },
-      );
-      const body = (await response.json().catch(() => null)) as
-        | LeaderboardView
-        | ApiErrorBody
-        | null;
+      try {
+        const response = await fetch(
+          `/api/games/${gameId}/leaderboard?player_id=${encodeURIComponent(playerId)}`,
+          { cache: "no-store" },
+        );
+        const body = (await response.json().catch(() => null)) as
+          | LeaderboardView
+          | ApiErrorBody
+          | null;
 
-      if (response.status === 409 && body && "error" in body) {
-        if (body.error?.code === "leaderboard_not_available") {
+        if (response.status === 409 && body && "error" in body) {
+          if (body.error?.code === "leaderboard_not_available") {
+            if (!cancelled) {
+              setState({ kind: "unavailable" });
+            }
+            return;
+          }
+        }
+
+        if (response.status === 404 || response.status === 410) {
           if (!cancelled) {
-            setState({ kind: "unavailable" });
+            setState({ kind: "gone" });
           }
           return;
         }
-      }
 
-      if (!response.ok) {
-        return;
-      }
-      if (!cancelled) {
-        setState({ kind: "ready", leaderboard: body as LeaderboardView });
+        if (!response.ok) {
+          if (!cancelled) {
+            setState({ kind: "error" });
+          }
+          return;
+        }
+        if (!cancelled) {
+          setState({ kind: "ready", leaderboard: body as LeaderboardView });
+        }
+      } catch {
+        if (!cancelled) {
+          setState({ kind: "error" });
+        }
       }
     }
 
@@ -78,6 +96,18 @@ export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
       ) : state.kind === "unavailable" ? (
         <p className={styles.notice} role="status">
           Die Rangliste erscheint, sobald deine Lehrkraft das Spiel beendet.
+        </p>
+      ) : state.kind === "gone" ? (
+        <p className={styles.notice} role="status">
+          Die Rangliste ist nicht mehr verfügbar.
+        </p>
+      ) : state.kind === "error" ? (
+        <p className={styles.error} role="alert">
+          Die Rangliste konnte nicht geladen werden.
+        </p>
+      ) : state.leaderboard.players.length === 0 ? (
+        <p className={styles.status} role="status">
+          Noch keine Einträge.
         </p>
       ) : (
         <table className={styles.table} aria-labelledby={headingId}>
@@ -121,15 +151,17 @@ export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
         </table>
       )}
 
-      <Button
-        variant="ghost"
-        className={styles.refresh}
-        disabled={state.kind === "loading"}
-        onClick={reload}
-      >
-        <IconRefresh />
-        Aktualisieren
-      </Button>
+      {state.kind === "gone" ? null : (
+        <Button
+          variant="ghost"
+          className={styles.refresh}
+          disabled={state.kind === "loading"}
+          onClick={reload}
+        >
+          <IconRefresh />
+          Aktualisieren
+        </Button>
+      )}
     </Card>
   );
 }

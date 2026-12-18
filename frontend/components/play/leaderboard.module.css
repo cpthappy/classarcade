@@ -99,6 +99,16 @@
   overflow-wrap: anywhere;
 }
 
+.error {
+  padding: 11px 13px;
+  border-left: 3px solid var(--bad);
+  border-radius: var(--r-sm);
+  background: var(--bad-soft);
+  color: var(--ink);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
 .refresh {
   width: 100%;
 }

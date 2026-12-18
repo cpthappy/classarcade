@@ -128,4 +128,96 @@ describe("Leaderboard", () => {
     ).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  it.each([404, 410])(
+    "zeigt bei Status %i einen Hinweis ohne Aktualisieren",
+    async (status) => {
+      const fetchMock = vi.mocked(fetch);
+      fetchMock.mockResolvedValue(
+        jsonResponse(
+          {
+            error: {
+              code: status === 404 ? "game_not_found" : "game_expired",
+              message: "Dieses Spiel ist nicht mehr verfügbar.",
+            },
+          },
+          status,
+        ),
+      );
+
+      render(<Leaderboard gameId={GAME_ID} playerId={PLAYER_ID} />);
+
+      expect(
+        await screen.findByText("Die Rangliste ist nicht mehr verfügbar."),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Aktualisieren" }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it("zeigt bei einem Serverfehler einen Hinweis und lädt per Aktualisieren erneut", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            error: {
+              code: "upstream_unavailable",
+              message: "Kurz weg.",
+            },
+          },
+          503,
+        ),
+      )
+      .mockResolvedValueOnce(jsonResponse(LEADERBOARD));
+
+    render(<Leaderboard gameId={GAME_ID} playerId={PLAYER_ID} />);
+
+    expect(
+      await screen.findByText("Die Rangliste konnte nicht geladen werden."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Aktualisieren" }));
+
+    expect(
+      await screen.findByRole("table", { name: "Rangliste" }),
+    ).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("zeigt bei einem Verbindungsfehler einen Hinweis und lädt per Aktualisieren erneut", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(jsonResponse(LEADERBOARD));
+
+    render(<Leaderboard gameId={GAME_ID} playerId={PLAYER_ID} />);
+
+    expect(
+      await screen.findByText("Die Rangliste konnte nicht geladen werden."),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Aktualisieren" }));
+
+    expect(
+      await screen.findByRole("table", { name: "Rangliste" }),
+    ).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("zeigt bei leerer Rangliste einen Hinweis", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValue(
+      jsonResponse({ ...LEADERBOARD, players: [] }),
+    );
+
+    render(<Leaderboard gameId={GAME_ID} playerId={PLAYER_ID} />);
+
+    expect(await screen.findByText("Noch keine Einträge.")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
 });
