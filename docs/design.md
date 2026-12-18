@@ -132,7 +132,8 @@ beide Ansichten.
 - **Eingabe:** `--surface`, 1 px `--line-strong`, Radius `--r-sm`. Label sichtbar darüber.
 - **Antwort:** `--surface`, 1 px `--line`, Radius `--r-sm`, links Buchstabe in eigener Farbe. Gewählt: Ring in `--primary`. Richtig: `--good-soft` und `--good`. Falsch: `--bad-soft` und `--bad`.
 - **Rückmeldung:** Fläche `--good-soft` oder `--bad-soft`, linker Rand 3 px, immer mit Wort.
-- **Reicher Text:** Fragen, Optionen und Erklärungen werden als Markdown mit Formeln (`$...$`, `$$...$$`, KaTeX) gerendert, `format: plain` bleibt reiner Text mit Zeilenumbrüchen. Code auf `--surface-2` mit `--line`, Formeln laufen auf dem Handy waagerecht scrollbar, nie über den Rand. Kein rohes HTML aus Modell Ausgaben, Bilder werden nicht geladen, nur der Alternativtext erscheint.
+- **Reicher Text:** Fragen, Optionen und Erklärungen werden als Markdown mit Formeln (`$...$`, `$$...$$`, KaTeX) gerendert, `format: plain` bleibt reiner Text mit Zeilenumbrüchen. Code auf `--surface-2` mit `--line`, Formeln laufen auf dem Handy waagerecht scrollbar, nie über den Rand. Kein rohes HTML aus Modell Ausgaben, Bilder aus Markdown werden nicht geladen, nur der Alternativtext erscheint.
+- **Fragebild:** 4:3-Rahmen in `--surface-2` mit 1 px `--line` und Radius `--r-sm`, Bild mit `object-fit: contain`, volle Breite bis 360 px, kein Layoutsprung beim Laden. Steht unter dem Prompt und vor einem Diagramm, auch bei Hotspot-Fragen (getippt wird weiter im Diagramm). Alternativtext aus `image_alt`, Rückfall „Bild zur Frage“. Upload in der Vorschau pro Frage: Dateiauswahl (JPEG, PNG, WebP, maximal 2 MB), Dateiname und Größe, Alternativtext als Pflichtfeld (maximal 300 Zeichen), Fortschritt und Fehlermeldung nach Abschnitt 5. Ersetzen erzeugt eine neue Versions-URL; kein Entfernen.
 - **Kachel:** `--surface`, Label oben, große Zahl, eine Zeile darunter.
 - **Tabelle:** Kopfzeile `--muted`, dünne Linien, Zahlen rechtsbündig.
 - **Fortschritt:** 6 px, Fläche `--line`, Füllung `--primary`.
@@ -220,7 +221,7 @@ zeigen immer auf `joinclassarcade.com`.
 4. Nichts unter `0.68rem`, keine kursive Schrift, zwei Familien.
 5. Fokus immer sichtbar.
 6. Bewegung in der Oberfläche höchstens 200 ms. Der Hintergrund darf langsam und leise wandern, bei reduzierter Bewegung ist beides aus.
-7. Keine Bilder. Verläufe nur für Marke und leisen Hintergrund. Symbole nur als eigener kleiner Satz Linienzeichnungen.
+7. Keine dekorativen Bilder. Hochgeladene Fragebilder sind erlaubt und stehen im Fragebild-Rahmen mit Alternativtext und ohne Layoutsprung. Verläufe nur für Marke und leisen Hintergrund. Symbole nur als eigener kleiner Satz Linienzeichnungen.
 8. Neue Bausteine: Eintrag hier und Beispiel in `design.html`.
 9. Token ändern: `design.md`, `design.html` und `globals.css` im selben PR.
 10. Abnahme durch beide Frontendbereiche.

@@ -221,6 +221,11 @@ section.block { padding-top: 42px; scroll-margin-top: 90px; }
   background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-sm);
 }
 .input::placeholder { color: var(--muted); font-weight: 400; }
+.question-image {
+  display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface-2); color: var(--muted); font-size: 0.84rem;
+}
 
 .pill { display: inline-block; font-size: 0.74rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); }
 .pill.plain { background: var(--surface-2); color: var(--muted); border: 1px solid var(--line); }
@@ -475,6 +480,22 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
           <h3>Eingabe</h3>
           <label class="label" for="demo-topic">Thema</label>
           <input class="input" id="demo-topic" type="text" value="Photosynthese" placeholder="z. B. Photosynthese, Klasse 7">
+        </div>
+
+        <div class="demo">
+          <h3>Fragebild</h3>
+          <div class="question-image" role="img" aria-label="Beispielbild zur Frage">Eigenes Bild, 4:3, contain</div>
+          <div class="stack" style="margin-top:12px">
+            <div>
+              <span class="label">Alternativtext</span>
+              <input class="input" type="text" value="Skizze eines Blattes" placeholder="z. B. Skizze eines Blattes">
+            </div>
+            <div>
+              <div class="bar-label"><span>Bild wird hochgeladen …</span><b>50 %</b></div>
+              <div class="bar"><span style="width:50%"></span></div>
+            </div>
+            <button class="btn soft" type="button" style="justify-self:start">Bild hochladen</button>
+          </div>
         </div>
 
         <div class="demo">
