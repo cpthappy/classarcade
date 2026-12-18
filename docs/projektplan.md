@@ -83,7 +83,7 @@ Erweiterungen seit dem ersten M2-Stand (alle auf `main`, Stand 16.12.2026):
 - [x] Vorschau der Fragen auf der Teilen-Seite mit Status und Neu erzeugen (PR #74)
 
 **Zwischenstand:** Die Generierung ist im Backend vorhanden und um Quellen,
-Schwierigkeitsstufen, Kurzmodus, sieben Fragetypen und Härtung erweitert. Ohne
+Schwierigkeitsstufen, Kurzmodus, neun Fragetypen und Härtung erweitert. Ohne
 `FIREWORKS_API_KEY` antwortet sie mit `upstream_unavailable`, und `/create` zeigt die
 Meldung des Backends ohne Statuscode. Vorschau, Teilen und Join Domain stehen; die
 Spieleransicht rendert alle Fragetypen inklusive Kurzantwort, Zahl und Hotspot
