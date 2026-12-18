@@ -423,7 +423,7 @@ export function CreateForm({ mode }: CreateFormProps) {
           </div>
           <div className={styles.summaryRow}>
             <dt>Quelle</dt>
-            <dd>{previewSource ?? "nur Thema"}</dd>
+            <dd>{previewSource ?? "Nur Thema"}</dd>
           </div>
         </dl>
 

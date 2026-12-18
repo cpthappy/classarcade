@@ -56,8 +56,8 @@
 
 .fieldWrap input:focus {
   border-color: var(--primary);
-  outline: 2px solid var(--primary-soft);
-  outline-offset: 1px;
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .grades label span {
@@ -95,12 +95,12 @@
 }
 
 .count button {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border: 1px solid var(--line);
   border-radius: var(--pill);
   background: var(--surface);
-  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.08);
+  box-shadow: var(--shadow);
 }
 
 .count span {
@@ -135,7 +135,7 @@
   border-color: var(--line);
   background: var(--surface);
   color: var(--primary);
-  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.08);
+  box-shadow: var(--shadow);
 }
 
 .types {
@@ -190,20 +190,29 @@
   margin-top: 0;
 }
 
+/* Trefferfläche 44 px, die sichtbare Spur bleibt 52 x 30 px (design.md §7.3). */
 .switch {
   position: relative;
   flex: 0 0 auto;
-  width: 52px;
-  height: 30px;
+  width: 60px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: var(--pill);
-  background: var(--line-strong);
+  background: transparent;
   cursor: pointer;
+}
+
+.switch::before {
+  content: "";
+  position: absolute;
+  inset: 7px 4px;
+  border-radius: var(--pill);
+  background: var(--line-strong);
   transition: background-color 160ms ease;
 }
 
-.switch[aria-checked="true"] {
+.switch[aria-checked="true"]::before {
   background: var(--primary);
 }
 
@@ -214,13 +223,13 @@
 
 .knob {
   position: absolute;
-  top: 3px;
-  left: 3px;
+  top: 10px;
+  left: 7px;
   width: 24px;
   height: 24px;
   border-radius: 50%;
   background: var(--surface);
-  box-shadow: 0 1px 3px rgba(32, 33, 36, 0.25);
+  box-shadow: var(--shadow);
   transition: transform 160ms ease;
 }
 
