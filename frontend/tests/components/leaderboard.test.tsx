@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -54,6 +54,30 @@ describe("Leaderboard", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("zeigt beim Laden einen Hinweis und einen bedienbaren Aktualisieren-Knopf", async () => {
+    let resolveFetch!: (value: Response) => void;
+    vi.mocked(fetch).mockReturnValue(
+      new Promise<Response>((resolve) => {
+        resolveFetch = resolve;
+      }),
+    );
+
+    render(<Leaderboard gameId={GAME_ID} playerId={PLAYER_ID} />);
+
+    expect(screen.getByText("Rangliste wird geladen …")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Aktualisieren" }),
+    ).toBeEnabled();
+
+    await act(async () => {
+      resolveFetch(jsonResponse(LEADERBOARD));
+    });
+
+    expect(
+      await screen.findByRole("table", { name: "Rangliste" }),
+    ).toBeInTheDocument();
   });
 
   it("zeigt Rang, Name und Punkte mit Gleichstand und markiert den eigenen Eintrag", async () => {
@@ -121,11 +145,14 @@ describe("Leaderboard", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Aktualisieren" }));
+    const refresh = screen.getByRole("button", { name: "Aktualisieren" });
+    await user.click(refresh);
+    expect(refresh).toHaveFocus();
 
     expect(
       await screen.findByRole("table", { name: "Rangliste" }),
     ).toBeInTheDocument();
+    expect(refresh).toHaveFocus();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -148,7 +175,9 @@ describe("Leaderboard", () => {
       render(<Leaderboard gameId={GAME_ID} playerId={PLAYER_ID} />);
 
       expect(
-        await screen.findByText("Die Rangliste ist nicht mehr verfügbar."),
+        await screen.findByText(
+          "Die Rangliste ist nicht mehr verfügbar, weil das Spiel abgelaufen oder nicht mehr vorhanden ist.",
+        ),
       ).toBeInTheDocument();
       expect(
         screen.queryByRole("button", { name: "Aktualisieren" }),
@@ -176,7 +205,9 @@ describe("Leaderboard", () => {
     render(<Leaderboard gameId={GAME_ID} playerId={PLAYER_ID} />);
 
     expect(
-      await screen.findByText("Die Rangliste konnte nicht geladen werden."),
+      await screen.findByText(
+        "Die Rangliste konnte nicht geladen werden. Prüfe deine Verbindung und tippe auf Aktualisieren.",
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
 
@@ -198,7 +229,9 @@ describe("Leaderboard", () => {
     render(<Leaderboard gameId={GAME_ID} playerId={PLAYER_ID} />);
 
     expect(
-      await screen.findByText("Die Rangliste konnte nicht geladen werden."),
+      await screen.findByText(
+        "Die Rangliste konnte nicht geladen werden. Prüfe deine Verbindung und tippe auf Aktualisieren.",
+      ),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Aktualisieren" }));

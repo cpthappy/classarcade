@@ -62,10 +62,6 @@
   overflow-wrap: anywhere;
 }
 
-.playerName {
-  font-weight: inherit;
-}
-
 .table tr[data-own="true"] th,
 .table tr[data-own="true"] td {
   background: var(--primary-soft);
@@ -89,8 +85,9 @@
   white-space: nowrap;
 }
 
-.notice {
-  padding: 11px 13px;
+.notice,
+.error {
+  padding: var(--s-3);
   border-left: 3px solid var(--primary);
   border-radius: var(--r-sm);
   background: var(--primary-soft);
@@ -100,13 +97,8 @@
 }
 
 .error {
-  padding: 11px 13px;
-  border-left: 3px solid var(--bad);
-  border-radius: var(--r-sm);
+  border-left-color: var(--bad);
   background: var(--bad-soft);
-  color: var(--ink);
-  font-size: 0.86rem;
-  overflow-wrap: anywhere;
 }
 
 .refresh {

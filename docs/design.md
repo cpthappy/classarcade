@@ -135,7 +135,7 @@ beide Ansichten.
 - **Fragenübersicht:** Nummernknöpfe ab 44 px mit sichtbarem Statuswort („beantwortet“/„offen“), aktuelle Frage hervorgehoben; im Prüfungsmodus immer sichtbar.
 - **Bestätigung:** Panel mit Frage, Hinweis auf offene Fragen, Nebenaktion „Weiter bearbeiten“ und Hauptaktion „Ja, abgeben“; Escape bricht ab.
 - **Ergebnisliste:** Karte je Frage mit Richtig/Falsch als Wort, eigener Antwort, richtiger Antwort, Erklärung in RichText und Punkten; auf breiten Ansichten mit Platz für die Rangliste.
-- **Rangliste:** Karte mit Tabelle aus Rang, Name und Punkten, Zahlen rechtsbündig. Eigener Eintrag mit Fläche `--primary-soft`, Rand `--primary`, Fettschrift und Kennzeichen „Du“. Auf dem Handy nach der Zusammenfassung, ab 860 px in der Seitenspalte. Solange die Lehrkraft das Spiel nicht beendet hat, Hinweis und Nebenaktion „Aktualisieren“, kein Polling.
+- **Rangliste:** Karte mit Tabelle aus Rang, Name und Punkten, Zahlen rechtsbündig. Eigener Eintrag mit Fläche `--primary-soft`, linker Kante `--primary`, Fettschrift und Kennzeichen „Du“. Auf dem Handy nach der Zusammenfassung, ab 860 px in der Seitenspalte. Solange die Lehrkraft das Spiel nicht beendet hat, Hinweis und Nebenaktion „Aktualisieren“, kein Polling.
 - **Reicher Text:** Fragen, Optionen und Erklärungen werden als Markdown mit Formeln (`$...$`, `$$...$$`, KaTeX) gerendert, `format: plain` bleibt reiner Text mit Zeilenumbrüchen. Code auf `--surface-2` mit `--line`, Formeln laufen auf dem Handy waagerecht scrollbar, nie über den Rand. Kein rohes HTML aus Modell Ausgaben, Bilder werden nicht geladen, nur der Alternativtext erscheint.
 - **Kachel:** `--surface`, Label oben, große Zahl, eine Zeile darunter.
 - **Tabelle:** Kopfzeile `--muted`, dünne Linien, Zahlen rechtsbündig.

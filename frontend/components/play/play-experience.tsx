@@ -429,14 +429,15 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       : null;
 
   const Renderer = snapshot?.game ? getRenderer(snapshot.game.type) : null;
+  const isReadyOrPartial =
+    snapshot?.status === "ready" || snapshot?.status === "partial";
   const finishedImmediate =
     !isEnd &&
     joined &&
     !loadError &&
-    snapshot?.status !== "failed" &&
     Renderer !== null &&
     currentQuestion === null &&
-    (snapshot?.status === "ready" || snapshot?.status === "partial");
+    isReadyOrPartial;
 
   const questionFocusRef = useRef<HTMLDivElement>(null);
   const previousOrdinal = useRef<number | null>(null);
@@ -914,7 +915,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
               </div>
             ) : null}
           </Card>
-        ) : snapshot.status === "ready" || snapshot.status === "partial" ? (
+        ) : isReadyOrPartial ? (
           <ResultLayout
             summary={
               <Card className={styles.card}>

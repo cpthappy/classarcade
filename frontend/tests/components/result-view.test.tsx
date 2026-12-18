@@ -122,7 +122,7 @@ describe("ResultView", () => {
     vi.unstubAllGlobals();
   });
 
-  it("zeigt falsche Antworten mit Wort, Lösung und RichText-Erklärung", () => {
+  it("zeigt falsche Antworten mit Wort, Lösung und RichText-Erklärung", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse(LEADERBOARD));
 
     render(<ResultView game={GAME} result={RESULT} />);
@@ -134,6 +134,9 @@ describe("ResultView", () => {
     expect(screen.getByText("B").closest("dd")).toBeInTheDocument();
     expect(screen.getByText("wichtig").tagName).toBe("STRONG");
     expect(screen.getByText("Nicht beantwortet.")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("table", { name: "Rangliste" }),
+    ).toBeInTheDocument();
   });
 
   it("zeigt die Rangliste mit der eigenen Person", async () => {

@@ -24,7 +24,7 @@ type LeaderboardState =
 export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
   const headingId = useId();
   const [state, setState] = useState<LeaderboardState>({ kind: "loading" });
-  const [reloadCount, setReloadCount] = useState(0);
+  const [reloadRequest, setReloadRequest] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,32 +39,32 @@ export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
           | LeaderboardView
           | ApiErrorBody
           | null;
-
-        if (response.status === 409 && body && "error" in body) {
-          if (body.error?.code === "leaderboard_not_available") {
-            if (!cancelled) {
-              setState({ kind: "unavailable" });
-            }
-            return;
-          }
+        if (cancelled) {
+          return;
         }
 
+        const unavailable =
+          response.status === 409 &&
+          body &&
+          "error" in body &&
+          body.error?.code === "leaderboard_not_available";
+        if (unavailable) {
+          setState({ kind: "unavailable" });
+          return;
+        }
         if (response.status === 404 || response.status === 410) {
-          if (!cancelled) {
-            setState({ kind: "gone" });
-          }
+          setState({ kind: "gone" });
           return;
         }
-
         if (!response.ok) {
-          if (!cancelled) {
-            setState({ kind: "error" });
-          }
+          setState({ kind: "error" });
           return;
         }
-        if (!cancelled) {
-          setState({ kind: "ready", leaderboard: body as LeaderboardView });
+        if (!body || !("players" in body) || !Array.isArray(body.players)) {
+          setState({ kind: "error" });
+          return;
         }
+        setState({ kind: "ready", leaderboard: body });
       } catch {
         if (!cancelled) {
           setState({ kind: "error" });
@@ -76,11 +76,14 @@ export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
     return () => {
       cancelled = true;
     };
-  }, [gameId, playerId, reloadCount]);
+  }, [gameId, playerId, reloadRequest]);
 
   function reload() {
+    if (state.kind === "loading") {
+      return;
+    }
     setState({ kind: "loading" });
-    setReloadCount((value) => value + 1);
+    setReloadRequest((value) => value + 1);
   }
 
   return (
@@ -99,11 +102,13 @@ export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
         </p>
       ) : state.kind === "gone" ? (
         <p className={styles.notice} role="status">
-          Die Rangliste ist nicht mehr verfügbar.
+          Die Rangliste ist nicht mehr verfügbar, weil das Spiel abgelaufen oder
+          nicht mehr vorhanden ist.
         </p>
       ) : state.kind === "error" ? (
         <p className={styles.error} role="alert">
-          Die Rangliste konnte nicht geladen werden.
+          Die Rangliste konnte nicht geladen werden. Prüfe deine Verbindung und
+          tippe auf Aktualisieren.
         </p>
       ) : state.leaderboard.players.length === 0 ? (
         <p className={styles.status} role="status">
@@ -136,9 +141,7 @@ export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
                     {player.rank}
                   </td>
                   <th scope="row" className={styles.name}>
-                    <span className={styles.playerName}>
-                      {player.player_name}
-                    </span>
+                    {player.player_name}
                     {own ? <span className={styles.you}>Du</span> : null}
                   </th>
                   <td className={`${styles.score} ${styles.number}`}>
@@ -155,7 +158,6 @@ export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
         <Button
           variant="ghost"
           className={styles.refresh}
-          disabled={state.kind === "loading"}
           onClick={reload}
         >
           <IconRefresh />
