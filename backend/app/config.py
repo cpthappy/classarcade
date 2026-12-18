@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     model_reasoning_effort: str = "none"
     model_timeout_first_seconds: float = 20.0
     model_timeout_seconds: float = 60.0
-    # Transport-Retries pro Modellaufruf (Timeouts, 429, 5xx).
+    # Versuche pro Modellaufruf inklusive erstem (Timeouts, 429, 5xx); 3 heißt 2 Wiederholungen.
     model_retry_attempts: int = 3
     model_retry_backoff_seconds: float = 0.5
 

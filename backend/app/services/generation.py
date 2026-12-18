@@ -410,9 +410,14 @@ async def generate_match_pairs(
     raise GenerationError("Paare konnten nicht erzeugt werden", attempts=2)
 
 
-TRANSIENT_STATUS = {408, 429, 500, 502, 503, 504}
+TRANSIENT_STATUS = {408, 429}
 MAX_RETRY_AFTER_SECONDS = 10.0
 MAX_RETRY_TOKENS = 8192
+
+
+def is_transient_status(status_code: int) -> bool:
+    """Vorübergehende Upstream-Fehler: Timeout, Rate Limit und alle 5xx."""
+    return status_code in TRANSIENT_STATUS or 500 <= status_code < 600
 
 
 def retry_delay(settings: Settings, attempt: int, response=None) -> float:
@@ -448,8 +453,10 @@ async def call_model(
     """Ein Modellaufruf. Wirft ``GenerationError`` bei Transport- oder Formatfehlern.
 
     Vorübergehende Fehler (Timeout, Verbindungsabbruch, 408/429/5xx) werden bis
-    ``model_retry_attempts`` mal mit Backoff wiederholt. Sonst geht eine einzelne
-    Störung als fehlende Frage durch.
+    zu ``model_retry_attempts`` mal versucht, also bei 3 insgesamt 2 Wiederholungen,
+    mit Backoff. Lehnt ein Modell ``reasoning_effort`` mit 400 ab, wird einmal
+    ohne den Parameter wiederholt. Sonst geht eine einzelne Störung als fehlende
+    Frage durch.
     """
     model = settings.model_first if ordinal == 1 else settings.model_questions
     timeout = (
@@ -475,7 +482,8 @@ async def call_model(
     headers = {"Authorization": f"Bearer {settings.fireworks_api_key}"}
     attempts = max(1, settings.model_retry_attempts)
     max_tokens = settings.model_max_tokens
-    for attempt in range(1, attempts + 1):
+    attempt = 1
+    while True:
         payload["max_tokens"] = max_tokens
         try:
             async with httpx.AsyncClient(
@@ -486,18 +494,37 @@ async def call_model(
                     "/chat/completions", json=payload, headers=headers
                 )
         except httpx.HTTPError as exc:
-            if attempt < attempts:
-                logger.warning(
-                    "Fireworks nicht erreichbar (Versuch %s/%s): %s",
-                    attempt,
-                    attempts,
-                    exc,
-                )
-                await asyncio.sleep(retry_delay(settings, attempt))
-                continue
-            raise GenerationError("Fireworks nicht erreichbar") from exc
+            if attempt >= attempts:
+                raise GenerationError("Fireworks nicht erreichbar") from exc
+            logger.warning(
+                "Fireworks nicht erreichbar (Versuch %s/%s): %s",
+                attempt,
+                attempts,
+                exc,
+            )
+            await asyncio.sleep(retry_delay(settings, attempt))
+            attempt += 1
+            continue
 
-        if response.status_code in TRANSIENT_STATUS and attempt < attempts:
+        # Nicht jedes Modell kennt reasoning_effort; Fireworks antwortet sonst mit
+        # 400. Dann einmal ohne den Parameter versuchen, statt die Frage zu verlieren.
+        if response.status_code == 400 and "reasoning_effort" in payload:
+            logger.warning(
+                "Fireworks lehnt reasoning_effort ab (Versuch %s/%s), versuche es ohne",
+                attempt,
+                attempts,
+            )
+            return await call_model(
+                settings.model_copy(update={"model_reasoning_effort": ""}),
+                messages,
+                ordinal,
+                schema_name=schema_name,
+                schema=schema,
+            )
+
+        if is_transient_status(response.status_code):
+            if attempt >= attempts:
+                raise GenerationError(f"Fireworks antwortet mit {response.status_code}")
             logger.warning(
                 "Fireworks antwortet mit %s (Versuch %s/%s), versuche es erneut",
                 response.status_code,
@@ -505,6 +532,7 @@ async def call_model(
                 attempts,
             )
             await asyncio.sleep(retry_delay(settings, attempt, response))
+            attempt += 1
             continue
         if response.status_code >= 400:
             raise GenerationError(f"Fireworks antwortet mit {response.status_code}")
@@ -512,33 +540,34 @@ async def call_model(
         try:
             data = response.json()
         except ValueError as exc:
-            # HTML-Fehlerseiten von Proxies sind kein JSON — sonst hängt der Status.
+            # HTML-Fehlerseiten von Proxies sind kein JSON, sonst hängt der Status.
             raise GenerationError("Antwort ist kein JSON") from exc
         try:
             choice = data["choices"][0]
-            content = str(choice["message"]["content"])
+            raw_content = choice["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
             raise GenerationError("Antwort ohne Inhalt") from exc
+        # content kann null sein; str(None) wäre "None" und käme an der Leerprüfung vorbei.
+        content = raw_content if isinstance(raw_content, str) else ""
 
         # Leere oder abgeschnittene Antworten sind meist vorübergehend; ein neuer
         # Versuch liefert oft vollständiges JSON. Bei Abschnitt steigt das Budget.
         truncated = choice.get("finish_reason") == "length"
         if not content.strip() or truncated:
-            if attempt < attempts:
-                logger.warning(
-                    "Fireworks liefert leere oder abgeschnittene Antwort (Versuch %s/%s), "
-                    "versuche es erneut",
-                    attempt,
-                    attempts,
-                )
-                if truncated:
-                    max_tokens = min(max_tokens * 2, MAX_RETRY_TOKENS)
-                await asyncio.sleep(retry_delay(settings, attempt))
-                continue
-            raise GenerationError("Antwort abgeschnitten oder leer")
+            if attempt >= attempts:
+                raise GenerationError("Antwort abgeschnitten oder leer")
+            logger.warning(
+                "Fireworks liefert leere oder abgeschnittene Antwort (Versuch %s/%s), "
+                "versuche es erneut",
+                attempt,
+                attempts,
+            )
+            if truncated:
+                max_tokens = min(max_tokens * 2, MAX_RETRY_TOKENS)
+            await asyncio.sleep(retry_delay(settings, attempt))
+            attempt += 1
+            continue
         return content
-
-    raise GenerationError("Antwort ohne Inhalt")
 
 
 async def generate_question(

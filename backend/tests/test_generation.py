@@ -485,6 +485,102 @@ def test_call_model_wiederholt_leere_antwort(monkeypatch: pytest.MonkeyPatch) ->
     assert asyncio.run(call_model(Settings(fireworks_api_key="test"), [], 1)) == "{}"
 
 
+def test_call_model_wiederholt_alle_5xx(monkeypatch: pytest.MonkeyPatch) -> None:
+    responses = iter(
+        [
+            _FakeResponse(501),
+            _FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+        ]
+    )
+
+    class RetryClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, *args, **kwargs):
+            return next(responses)
+
+    async def no_sleep(seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(generation.asyncio, "sleep", no_sleep)
+    monkeypatch.setattr(
+        generation.httpx, "AsyncClient", lambda **kwargs: RetryClient()
+    )
+
+    assert asyncio.run(call_model(Settings(fireworks_api_key="test"), [], 1)) == "{}"
+
+
+def test_call_model_wiederholt_ohne_reasoning_effort_bei_400(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    payloads: list[dict] = []
+    responses = iter(
+        [
+            _FakeResponse(400),
+            _FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+        ]
+    )
+
+    class RejectingClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, json=None, headers=None):
+            payloads.append(json)
+            return next(responses)
+
+    monkeypatch.setattr(
+        generation.httpx, "AsyncClient", lambda **kwargs: RejectingClient()
+    )
+    settings = Settings(fireworks_api_key="test", model_reasoning_effort="none")
+
+    result = asyncio.run(call_model(settings, [], 1))
+
+    assert result == "{}"
+    assert payloads[0]["reasoning_effort"] == "none"
+    assert "reasoning_effort" not in payloads[1]
+
+
+def test_call_model_behandelt_null_inhalt_als_leer(monkeypatch: pytest.MonkeyPatch) -> None:
+    responses = iter(
+        [
+            _FakeResponse(
+                200,
+                {"choices": [{"message": {"content": None}, "finish_reason": "stop"}]},
+            ),
+            _FakeResponse(
+                200,
+                {"choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}]},
+            ),
+        ]
+    )
+
+    class NullClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, *args, **kwargs):
+            return next(responses)
+
+    async def no_sleep(seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(generation.asyncio, "sleep", no_sleep)
+    monkeypatch.setattr(generation.httpx, "AsyncClient", lambda **kwargs: NullClient())
+
+    assert asyncio.run(call_model(Settings(fireworks_api_key="test"), [], 1)) == "{}"
+
+
 def test_prompt_fordert_skill_und_tiefe_erklaerung() -> None:
     prompt = build_prompt(CONTEXT, 1)
 
