@@ -1,0 +1,96 @@
+import { render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { Leaderboard } from "@/components/play/leaderboard";
+import type { LeaderboardView } from "@/lib/play-types";
+
+const GAME_ID = "123e4567-e89b-12d3-a456-426614174000";
+const PLAYER_ID = "223e4567-e89b-12d3-a456-426614174000";
+
+const LEADERBOARD: LeaderboardView = {
+  game_id: GAME_ID,
+  type: "quiz_race",
+  title: "Photosynthese",
+  status: "ready",
+  closed_at: null,
+  players: [
+    {
+      rank: 1,
+      player_id: PLAYER_ID,
+      player_name: "Anna",
+      score: 4,
+      answered: 5,
+    },
+    {
+      rank: 1,
+      player_id: "323e4567-e89b-12d3-a456-426614174000",
+      player_name: "Ben",
+      score: 4,
+      answered: 5,
+    },
+    {
+      rank: 3,
+      player_id: "423e4567-e89b-12d3-a456-426614174000",
+      player_name: "Cara",
+      score: 2,
+      answered: 5,
+    },
+  ],
+};
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => body,
+  } as unknown as Response;
+}
+
+describe("Leaderboard", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("zeigt Rang, Name und Punkte mit Gleichstand und markiert den eigenen Eintrag", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValue(jsonResponse(LEADERBOARD));
+
+    render(<Leaderboard gameId={GAME_ID} playerId={PLAYER_ID} />);
+
+    const table = await screen.findByRole("table", { name: "Rangliste" });
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/games/${GAME_ID}/leaderboard?player_id=${PLAYER_ID}`,
+      { cache: "no-store" },
+    );
+    expect(
+      screen.getByRole("columnheader", { name: "Rang" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("columnheader", { name: "Name" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("columnheader", { name: "Punkte" }),
+    ).toBeInTheDocument();
+
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(3);
+
+    expect(within(rows[0]).getByRole("rowheader", { name: /Anna/ })).toBeInTheDocument();
+    expect(within(rows[0]).getByText("Du")).toBeInTheDocument();
+    expect(within(rows[0]).getByText("1")).toBeInTheDocument();
+    expect(within(rows[0]).getByText("4")).toBeInTheDocument();
+
+    expect(within(rows[1]).getByRole("rowheader", { name: /Ben/ })).toBeInTheDocument();
+    expect(within(rows[1]).queryByText("Du")).not.toBeInTheDocument();
+    expect(within(rows[1]).getByText("1")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("4")).toBeInTheDocument();
+
+    expect(within(rows[2]).getByRole("rowheader", { name: /Cara/ })).toBeInTheDocument();
+    expect(within(rows[2]).getByText("3")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("2")).toBeInTheDocument();
+  });
+});

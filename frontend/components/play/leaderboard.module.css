@@ -1,0 +1,90 @@
+.card {
+  display: grid;
+  gap: var(--s-3);
+  align-content: start;
+  min-width: 0;
+}
+
+.title {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.status {
+  color: var(--muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.table th,
+.table td {
+  padding: var(--s-2) var(--s-1);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table thead th {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.table tbody tr:last-child th,
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.table .number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rank {
+  width: 1%;
+}
+
+.score {
+  width: 1%;
+}
+
+.name {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.playerName {
+  font-weight: inherit;
+}
+
+.table tr[data-own="true"] th,
+.table tr[data-own="true"] td {
+  background: var(--primary-soft);
+  font-weight: 700;
+}
+
+.table tr[data-own="true"] td:first-child {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.you {
+  display: inline-block;
+  margin-left: var(--s-2);
+  padding: 1px var(--s-2);
+  border: 1px solid var(--primary);
+  border-radius: var(--pill);
+  color: var(--primary);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
