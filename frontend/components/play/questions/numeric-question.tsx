@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { formatDecimal } from "@/lib/question-display";
 import type { RendererProps } from "@/lib/renderers";
 
 import { QuestionFeedback } from "./question-feedback";
@@ -20,10 +21,6 @@ function parseNumber(raw: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-function formatNumber(value: number): string {
-  return new Intl.NumberFormat("de-DE", { maximumFractionDigits: 10 }).format(value);
-}
-
 export function NumericQuestion({
   question,
   given,
@@ -34,6 +31,7 @@ export function NumericQuestion({
   onContinue,
 }: RendererProps) {
   const headingId = useId();
+  const inputId = useId();
   const [text, setText] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
 
@@ -74,7 +72,7 @@ export function NumericQuestion({
 
       <form className={styles.form} onSubmit={submit}>
         <Input
-          id={`numeric-${question.ordinal}`}
+          id={inputId}
           label="Deine Zahl"
           value={shownText}
           onChange={(event) => {
@@ -109,9 +107,9 @@ export function NumericQuestion({
         <p className={styles.solution}>
           <span className={styles.solutionLabel}>Lösung:</span>{" "}
           <b>
-            {formatNumber(correctValue)}
+            {formatDecimal(correctValue)}
             {tolerance !== null && tolerance > 0
-              ? ` ± ${formatNumber(tolerance)}`
+              ? ` ± ${formatDecimal(tolerance)}`
               : ""}
           </b>
         </p>

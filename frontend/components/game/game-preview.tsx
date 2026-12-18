@@ -12,6 +12,8 @@ import { addMyGame } from "@/lib/my-games";
 import type { ApiErrorBody, GameStatus } from "@/lib/play-types";
 import {
   clozeSegments,
+  formatDecimal,
+  formatPercent,
   normalizeQuestionType,
   questionTypeLabel,
 } from "@/lib/question-display";
@@ -23,10 +25,6 @@ import styles from "./game-preview.module.css";
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 const POLL_MS = 4000;
 const STALL_SECONDS = 60;
-
-function formatNumber(value: number): string {
-  return new Intl.NumberFormat("de-DE", { maximumFractionDigits: 10 }).format(value);
-}
 
 const STATUS_LABEL: Record<GameStatus, string> = {
   generating: "Entsteht gerade",
@@ -173,8 +171,8 @@ function QuestionAnswers({ question }: { question: PreviewQuestion }) {
     const solution =
       value === null
         ? "Keine Lösung"
-        : `${formatNumber(value)}${
-            tolerance !== null && tolerance > 0 ? ` ± ${formatNumber(tolerance)}` : ""
+        : `${formatDecimal(value)}${
+            tolerance !== null && tolerance > 0 ? ` ± ${formatDecimal(tolerance)}` : ""
           }`;
     return (
       <div className={styles.answerBlock}>
@@ -195,7 +193,7 @@ function QuestionAnswers({ question }: { question: PreviewQuestion }) {
   if (type === "hotspot") {
     const target = question.hotspot ?? null;
     const solution = target
-      ? `x ${formatNumber(target.x * 100)} %, y ${formatNumber(target.y * 100)} %, Radius ${formatNumber(target.radius * 100)} %`
+      ? `x ${formatPercent(target.x)}, y ${formatPercent(target.y)}, Radius ${formatPercent(target.radius)}`
       : "Keine Lösung";
     return (
       <div className={styles.answerBlock}>

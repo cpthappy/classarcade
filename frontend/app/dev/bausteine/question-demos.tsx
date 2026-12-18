@@ -238,7 +238,7 @@ const SAMPLES: Sample[] = [
       type: "hotspot",
       prompt: "Tippe auf das **linke Blatt** im Diagramm.",
       diagram_svg:
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="4" y="4" width="92" height="92" rx="8" fill="#f1f4f9" stroke="#d5dbe5"/><path d="M50 78 C48 58 48 42 50 28" stroke="#188038" stroke-width="4" fill="none"/><ellipse cx="36" cy="48" rx="16" ry="9" transform="rotate(-25 36 48)" fill="#e6f4ea" stroke="#188038" stroke-width="2"/><ellipse cx="64" cy="48" rx="16" ry="9" transform="rotate(25 64 48)" fill="#e6f4ea" stroke="#188038" stroke-width="2"/></svg>',
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="4" y="4" width="92" height="92" rx="8" fill="none" stroke="currentColor" stroke-opacity="0.25"/><path d="M50 78 C48 58 48 42 50 28" stroke="currentColor" stroke-width="4" fill="none"/><ellipse cx="36" cy="48" rx="16" ry="9" transform="rotate(-25 36 48)" fill="currentColor" fill-opacity="0.15" stroke="currentColor" stroke-width="2"/><ellipse cx="64" cy="48" rx="16" ry="9" transform="rotate(25 64 48)" fill="currentColor" fill-opacity="0.15" stroke="currentColor" stroke-width="2"/></svg>',
       alt_text: "Diagramm einer Pflanze mit zwei Blättern",
     }),
     evaluate: (given) => {

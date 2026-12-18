@@ -26,6 +26,20 @@ export function questionTypeLabel(type: string | null | undefined): string {
   return QUESTION_TYPE_LABELS[normalizeQuestionType(type)];
 }
 
+export function formatDecimal(
+  value: number,
+  maximumFractionDigits = 10,
+): string {
+  return new Intl.NumberFormat("de-DE", { maximumFractionDigits }).format(value);
+}
+
+export function formatPercent(
+  value: number,
+  maximumFractionDigits = 2,
+): string {
+  return `${formatDecimal(value * 100, maximumFractionDigits)} %`;
+}
+
 export type ClozeSegment =
   | { kind: "text"; text: string }
   | { kind: "blank"; number: number };

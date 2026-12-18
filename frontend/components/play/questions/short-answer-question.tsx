@@ -20,6 +20,7 @@ export function ShortAnswerQuestion({
   onContinue,
 }: RendererProps) {
   const headingId = useId();
+  const inputId = useId();
   const [text, setText] = useState("");
 
   useEffect(() => {
@@ -47,7 +48,7 @@ export function ShortAnswerQuestion({
 
       <form className={styles.form} onSubmit={submit}>
         <Input
-          id={`short-answer-${question.ordinal}`}
+          id={inputId}
           label="Deine Antwort"
           value={shownText}
           onChange={(event) => setText(event.target.value)}

@@ -10,6 +10,8 @@ import { Tile } from "@/components/ui/tile";
 import type { QuestionType, Skill } from "@/lib/play-types";
 import {
   fillCloze,
+  formatDecimal,
+  formatPercent,
   normalizeQuestionType,
   questionTypeLabel,
 } from "@/lib/question-display";
@@ -149,13 +151,6 @@ async function loadResults(token: string): Promise<ResultsView> {
   return (await response.json()) as ResultsView;
 }
 
-function formatNumber(value: number, digits = 0): string {
-  return new Intl.NumberFormat("de-DE", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: digits,
-  }).format(value);
-}
-
 function formatDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
@@ -236,9 +231,9 @@ function correctAnswerText(question: ResultQuestion): string {
       return "Keine Lösung";
     }
     const tolerance = question.tolerance ?? null;
-    return `${formatNumber(question.correct_value, 10)}${
+    return `${formatDecimal(question.correct_value)}${
       tolerance !== null && tolerance > 0
-        ? ` ± ${formatNumber(tolerance, 10)}`
+        ? ` ± ${formatDecimal(tolerance)}`
         : ""
     }`;
   }
@@ -248,7 +243,7 @@ function correctAnswerText(question: ResultQuestion): string {
     if (!target) {
       return "Keine Lösung";
     }
-    return `x ${formatNumber(target.x * 100, 2)} %, y ${formatNumber(target.y * 100, 2)} %, Radius ${formatNumber(target.radius * 100, 2)} %`;
+    return `x ${formatPercent(target.x)}, y ${formatPercent(target.y)}, Radius ${formatPercent(target.radius)}`;
   }
 
   // cloze: den Lückentext mit den richtigen Optionen füllen.
@@ -316,13 +311,13 @@ function givenAnswerText(question: ResultQuestion, answer: PlayerAnswer): string
 
   if (type === "numeric") {
     return typeof answer.given_number === "number"
-      ? formatNumber(answer.given_number, 10)
+      ? formatDecimal(answer.given_number)
       : "Keine Antwort";
   }
 
   if (type === "hotspot") {
     return typeof answer.given_x === "number" && typeof answer.given_y === "number"
-      ? `x ${formatNumber(answer.given_x * 100, 2)} %, y ${formatNumber(answer.given_y * 100, 2)} %`
+      ? `x ${formatPercent(answer.given_x)}, y ${formatPercent(answer.given_y)}`
       : "Keine Antwort";
   }
 
@@ -372,7 +367,7 @@ function OptionRow({
           <RichText text={label} format={format} inline />
           {showCorrectTag ? <span className={styles.correctTag}>richtig</span> : null}
         </span>
-        <span className={styles.optionCount}>{formatNumber(count)}×</span>
+        <span className={styles.optionCount}>{formatDecimal(count)}×</span>
       </div>
       <div className={styles.optionBar} aria-hidden="true">
         <span
@@ -691,18 +686,18 @@ export function ResultsReport({ token }: ResultsReportProps) {
       <section className={styles.tiles} aria-label="Überblick">
         <Tile
           label="Teilgenommen"
-          value={formatNumber(players.length)}
-          note={`${formatNumber(totalAnswered)} Antworten`}
+          value={formatDecimal(players.length)}
+          note={`${formatDecimal(totalAnswered)} Antworten`}
         />
         <Tile
           label="Ø Punkte"
-          value={averageScore === null ? "—" : formatNumber(averageScore, 1)}
+          value={averageScore === null ? "—" : formatDecimal(averageScore, 1)}
           unit={`von ${questions.length}`}
           note={averageScore === null ? "noch keine Antworten" : "im Schnitt"}
         />
         <Tile
           label="Richtig gesamt"
-          value={formatNumber(totalCorrect)}
+          value={formatDecimal(totalCorrect)}
           unit={`von ${totalAnswered}`}
           note={
             totalAnswered > 0
@@ -768,15 +763,15 @@ export function ResultsReport({ token }: ResultsReportProps) {
                       <td className={styles.rank}>{index + 1}</td>
                       <td className={styles.name}>{player.player_name}</td>
                       <td data-label="Punkte">
-                        <b>{formatNumber(player.score)}</b>
+                        <b>{formatDecimal(player.score)}</b>
                       </td>
                       <td data-label="Richtig" className={styles.good}>
-                        {formatNumber(player.correct)}
+                        {formatDecimal(player.correct)}
                       </td>
                       <td data-label="Falsch" className={wrong > 0 ? styles.bad : undefined}>
-                        {formatNumber(wrong)}
+                        {formatDecimal(wrong)}
                       </td>
-                      <td data-label="Ohne Antwort">{formatNumber(open)}</td>
+                      <td data-label="Ohne Antwort">{formatDecimal(open)}</td>
                       <td data-label="Quote">{percent(rate)}</td>
                     </tr>
                   );
@@ -804,7 +799,7 @@ export function ResultsReport({ token }: ResultsReportProps) {
                   <div className={styles.perPlayerName}>
                     <span>{player.player_name}</span>
                     <span className={styles.perPlayerScore}>
-                      {formatNumber(player.score)} Punkte
+                      {formatDecimal(player.score)} Punkte
                     </span>
                   </div>
                   <div className={styles.perPlayerBody}>

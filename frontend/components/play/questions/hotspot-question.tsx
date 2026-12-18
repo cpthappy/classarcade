@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
+import { formatPercent } from "@/lib/question-display";
 import type { RendererProps } from "@/lib/renderers";
 
 import { QuestionFeedback } from "./question-feedback";
@@ -19,7 +20,7 @@ function clamp01(value: number): number {
 }
 
 function roundPoint(value: number): number {
-  return Math.round(value * 1000) / 1000;
+  return Math.round(value * 100) / 100;
 }
 
 function percent(value: number): number {
@@ -155,7 +156,9 @@ export function HotspotQuestion({
         <div className={styles.sliderField}>
           <label className={styles.sliderLabel} htmlFor={`${sliderId}-x`}>
             <span>Waagerecht</span>
-            <span className={styles.sliderValue}>{percent(horizontal)} %</span>
+            <span className={styles.sliderValue}>
+              {shownPoint ? `${percent(horizontal)} %` : "—"}
+            </span>
           </label>
           <input
             id={`${sliderId}-x`}
@@ -172,7 +175,9 @@ export function HotspotQuestion({
         <div className={styles.sliderField}>
           <label className={styles.sliderLabel} htmlFor={`${sliderId}-y`}>
             <span>Senkrecht</span>
-            <span className={styles.sliderValue}>{percent(vertical)} %</span>
+            <span className={styles.sliderValue}>
+              {shownPoint ? `${percent(vertical)} %` : "—"}
+            </span>
           </label>
           <input
             id={`${sliderId}-y`}
@@ -202,8 +207,8 @@ export function HotspotQuestion({
       {target ? (
         <p className={styles.solution}>
           <span className={styles.solutionLabel}>Lösung:</span> Zielbereich bei{" "}
-          {percent(target.x)} % waagerecht und {percent(target.y)} % senkrecht, Radius{" "}
-          {percent(target.radius)} %.
+          {formatPercent(target.x)} waagerecht und {formatPercent(target.y)} senkrecht,
+          Radius {formatPercent(target.radius)}.
         </p>
       ) : null}
 
