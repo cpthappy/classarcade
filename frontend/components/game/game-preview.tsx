@@ -24,6 +24,10 @@ const LETTERS = ["A", "B", "C", "D", "E", "F"];
 const POLL_MS = 4000;
 const STALL_SECONDS = 60;
 
+function formatNumber(value: number): string {
+  return new Intl.NumberFormat("de-DE", { maximumFractionDigits: 10 }).format(value);
+}
+
 const STATUS_LABEL: Record<GameStatus, string> = {
   generating: "Entsteht gerade",
   ready: "Fertig",
@@ -140,6 +144,71 @@ function QuestionAnswers({ question }: { question: PreviewQuestion }) {
             );
           })}
         </ul>
+      </div>
+    );
+  }
+
+  if (type === "short_answer") {
+    const accepted = question.accepted_answers ?? [];
+    return (
+      <div className={styles.answerBlock}>
+        <span className={styles.answerLabel}>Akzeptierte Antworten</span>
+        <p className={`${styles.option} ${styles.correct}`}>
+          <RichText
+            text={accepted.length > 0 ? accepted.join(" oder ") : "Keine Lösung"}
+            format={question.format}
+            inline
+            className={styles.optionText}
+          />
+          <span className={styles.correctBadge}>Richtig</span>
+        </p>
+      </div>
+    );
+  }
+
+  if (type === "numeric") {
+    const value =
+      typeof question.correct_value === "number" ? question.correct_value : null;
+    const tolerance = question.tolerance ?? null;
+    const solution =
+      value === null
+        ? "Keine Lösung"
+        : `${formatNumber(value)}${
+            tolerance !== null && tolerance > 0 ? ` ± ${formatNumber(tolerance)}` : ""
+          }`;
+    return (
+      <div className={styles.answerBlock}>
+        <span className={styles.answerLabel}>Lösung</span>
+        <p className={`${styles.option} ${styles.correct}`}>
+          <RichText
+            text={solution}
+            format={question.format}
+            inline
+            className={styles.optionText}
+          />
+          <span className={styles.correctBadge}>Richtig</span>
+        </p>
+      </div>
+    );
+  }
+
+  if (type === "hotspot") {
+    const target = question.hotspot ?? null;
+    const solution = target
+      ? `x ${formatNumber(target.x * 100)} %, y ${formatNumber(target.y * 100)} %, Radius ${formatNumber(target.radius * 100)} %`
+      : "Keine Lösung";
+    return (
+      <div className={styles.answerBlock}>
+        <span className={styles.answerLabel}>Zielbereich</span>
+        <p className={`${styles.option} ${styles.correct}`}>
+          <RichText
+            text={solution}
+            format={question.format}
+            inline
+            className={styles.optionText}
+          />
+          <span className={styles.correctBadge}>Richtig</span>
+        </p>
       </div>
     );
   }

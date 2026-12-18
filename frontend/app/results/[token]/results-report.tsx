@@ -35,7 +35,10 @@ type PlayerAnswer = {
   given_order: number[] | null;
   given_text: string | null;
   given_value: boolean | null;
+  given_number?: number | null;
   given_blanks: number[] | null;
+  given_x?: number | null;
+  given_y?: number | null;
   correct: boolean;
   points: number;
 };
@@ -61,7 +64,10 @@ type ResultQuestion = {
   solution: string | null;
   text: string | null;
   blanks: string[][] | null;
-  correct_value: boolean | null;
+  correct_value: boolean | number | null;
+  accepted_answers?: string[] | null;
+  tolerance?: number | null;
+  hotspot?: { x: number; y: number; radius: number } | null;
   correct_blanks: number[] | null;
   blank_counts: number[][] | null;
   explanation: string;
@@ -220,6 +226,31 @@ function correctAnswerText(question: ResultQuestion): string {
     return "Keine Lösung";
   }
 
+  if (type === "short_answer") {
+    const accepted = question.accepted_answers ?? [];
+    return accepted.length > 0 ? accepted.join(" oder ") : "Keine Lösung";
+  }
+
+  if (type === "numeric") {
+    if (typeof question.correct_value !== "number") {
+      return "Keine Lösung";
+    }
+    const tolerance = question.tolerance ?? null;
+    return `${formatNumber(question.correct_value, 10)}${
+      tolerance !== null && tolerance > 0
+        ? ` ± ${formatNumber(tolerance, 10)}`
+        : ""
+    }`;
+  }
+
+  if (type === "hotspot") {
+    const target = question.hotspot;
+    if (!target) {
+      return "Keine Lösung";
+    }
+    return `x ${formatNumber(target.x * 100, 2)} %, y ${formatNumber(target.y * 100, 2)} %, Radius ${formatNumber(target.radius * 100, 2)} %`;
+  }
+
   // cloze: den Lückentext mit den richtigen Optionen füllen.
   const blanks = question.blanks ?? [];
   const choices = (question.correct_blanks ?? []).map(
@@ -277,6 +308,22 @@ function givenAnswerText(question: ResultQuestion, answer: PlayerAnswer): string
       return "Falsch";
     }
     return "Keine Antwort";
+  }
+
+  if (type === "short_answer") {
+    return answer.given_text ?? "Keine Antwort";
+  }
+
+  if (type === "numeric") {
+    return typeof answer.given_number === "number"
+      ? formatNumber(answer.given_number, 10)
+      : "Keine Antwort";
+  }
+
+  if (type === "hotspot") {
+    return typeof answer.given_x === "number" && typeof answer.given_y === "number"
+      ? `x ${formatNumber(answer.given_x * 100, 2)} %, y ${formatNumber(answer.given_y * 100, 2)} %`
+      : "Keine Antwort";
   }
 
   // cloze: den Lückentext mit den gewählten Optionen füllen.
@@ -475,7 +522,7 @@ function QuestionDistribution({
       </div>
     );
   } else {
-    // anagram und Rückfall: nur richtig und falsch.
+    // anagram, short_answer, numeric, hotspot und Rückfall: nur richtig und falsch.
     body = (
       <div
         className={styles.bar}
