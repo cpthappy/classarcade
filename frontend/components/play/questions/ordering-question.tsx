@@ -5,25 +5,42 @@ import { useEffect, useRef, useId, useState } from "react";
 import { RichText } from "@/components/content/rich-text";
 import { IconArrowDown, IconArrowUp } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { sameNumberOrder, saveAnswerLabel } from "@/lib/answer-utils";
+import type { AnswerGiven } from "@/lib/play-types";
 import type { RendererProps } from "@/lib/renderers";
 
 import { QuestionFeedback } from "./question-feedback";
 import shared from "./question-feedback.module.css";
 import styles from "./ordering-question.module.css";
 
+function initialOrder(options: string[], given: AnswerGiven | null): number[] {
+  if (
+    given &&
+    "order" in given &&
+    given.order.length === options.length &&
+    [...given.order].sort((a, b) => a - b).every((value, index) => value === index)
+  ) {
+    return [...given.order];
+  }
+  return options.map((_, index) => index);
+}
+
 export function OrderingQuestion({
   question,
   given,
   feedback,
+  feedbackMode = "immediate",
   pending,
   error,
   onSubmit,
   onContinue,
+  onDraftChange,
 }: RendererProps) {
   const headingId = useId();
   const options = question.options;
+  const isEnd = feedbackMode === "end";
   const [order, setOrder] = useState<number[]>(() =>
-    options.map((_, index) => index),
+    isEnd ? initialOrder(options, given) : options.map((_, index) => index),
   );
   const listRef = useRef<HTMLOListElement>(null);
   const focusAfterMove = useRef<{
@@ -32,8 +49,16 @@ export function OrderingQuestion({
   } | null>(null);
 
   useEffect(() => {
-    setOrder(options.map((_, index) => index));
-  }, [question.ordinal, options.length]);
+    if (!isEnd) {
+      setOrder(options.map((_, index) => index));
+    }
+  }, [isEnd, options.length, question.ordinal]);
+
+  useEffect(() => {
+    if (isEnd) {
+      setOrder(initialOrder(options, given));
+    }
+  }, [given, isEnd, options.length, question.ordinal]);
 
   // Nach dem Verschieben bleibt der Fokus am verschobenen Element, auch wenn
   // die DOM-Knoten ihre Position tauschen.
@@ -60,11 +85,15 @@ export function OrderingQuestion({
   const shownOrder =
     feedback && given && "order" in given ? given.order : order;
   const correctOrder = feedback?.correct_order ?? null;
+  const savedOrder =
+    isEnd && given && "order" in given ? given.order : null;
+  const isSaved = isEnd && sameNumberOrder(order, savedOrder);
 
   function move(position: number, delta: number) {
-    if (pending || feedback) {
+    if (pending || (!isEnd && feedback)) {
       return;
     }
+    onDraftChange?.();
     const target = position + delta;
     if (target < 0 || target >= order.length) {
       return;
@@ -81,7 +110,7 @@ export function OrderingQuestion({
   }
 
   function submit() {
-    if (pending || feedback) {
+    if (pending || (!isEnd && feedback)) {
       return;
     }
     onSubmit({ order });
@@ -164,12 +193,14 @@ export function OrderingQuestion({
 
       {feedback ? null : (
         <Button
-          variant="primary"
+          variant={isEnd ? "ghost" : "primary"}
           className={styles.submit}
-          disabled={pending}
+          disabled={pending || isSaved}
           onClick={submit}
         >
-          Reihenfolge absenden
+          {isEnd
+            ? saveAnswerLabel(isSaved, savedOrder !== null)
+            : "Reihenfolge absenden"}
         </Button>
       )}
 
@@ -192,6 +223,7 @@ export function OrderingQuestion({
         error={error}
         hint="Sortiere die Elemente von oben nach unten."
         format={question.format}
+        feedbackMode={feedbackMode}
         onContinue={onContinue}
       />
     </section>
