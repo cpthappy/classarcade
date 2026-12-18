@@ -367,4 +367,30 @@ describe("ResultsReport mit allen Fragetypen", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("x 52 %, y 50 %")).toBeInTheDocument();
   });
+
+  it("zeigt ein Bild an der Frage, wenn der Vertrag die Felder liefert", async () => {
+    const view = resultsView();
+    Object.assign(view.questions[0], {
+      image_url: "/api/media/questions/123/1?v=abcd1234",
+      image_alt: "Foto der Pflanze",
+    });
+    vi.mocked(fetch).mockResolvedValue(okResponse(view));
+
+    render(<ResultsReport token={TOKEN} />);
+
+    const image = await screen.findByRole("img", { name: "Foto der Pflanze" });
+    expect(image).toHaveAttribute(
+      "src",
+      "/api/media/questions/123/1?v=abcd1234",
+    );
+  });
+
+  it("rendert ohne Bildfelder kein Bild", async () => {
+    vi.mocked(fetch).mockResolvedValue(okResponse(resultsView()));
+
+    render(<ResultsReport token={TOKEN} />);
+
+    await screen.findAllByText("Photosynthese Quiz");
+    expect(document.querySelector("img")).toBeNull();
+  });
 });

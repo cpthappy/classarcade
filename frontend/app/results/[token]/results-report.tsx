@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
+import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { PageHead } from "@/components/page-head";
 import { Button } from "@/components/ui/button";
@@ -70,6 +71,8 @@ type ResultQuestion = {
   accepted_answers?: string[] | null;
   tolerance?: number | null;
   hotspot?: { x: number; y: number; radius: number } | null;
+  image_url?: string | null;
+  image_alt?: string | null;
   correct_blanks: number[] | null;
   blank_counts: number[][] | null;
   explanation: string;
@@ -918,6 +921,13 @@ export function ResultsReport({ token }: ResultsReportProps) {
                   <h3 className={styles.prompt}>
                     <RichText text={question.prompt} format={question.format} inline />
                   </h3>
+
+                  {question.image_url ? (
+                    <QuestionImage
+                      src={question.image_url}
+                      alt={question.image_alt}
+                    />
+                  ) : null}
 
                   <p className={styles.correct}>
                     <span className={styles.correctLabel}>Richtige Antwort</span>
