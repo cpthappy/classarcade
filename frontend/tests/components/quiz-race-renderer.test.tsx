@@ -29,6 +29,8 @@ const QUESTION: PublicQuestion = {
   format: "plain",
   diagram_svg: null,
   alt_text: null,
+  image_url: null,
+  image_alt: null,
 };
 
 const FEEDBACK: AnswerFeedback = {
@@ -127,6 +129,40 @@ describe("QuizRaceRenderer", () => {
     renderQuiz({ error: "Die Antwort kam nicht an." });
 
     expect(screen.getByRole("alert")).toHaveTextContent("Die Antwort kam nicht an.");
+  });
+
+  it("zeigt ein hochgeladenes Bild mit Alternativtext", () => {
+    renderQuiz({
+      question: {
+        ...QUESTION,
+        image_url: "/api/media/questions/123/1?v=abcd1234",
+        image_alt: "Skizze eines Blattes",
+      },
+    });
+
+    const image = screen.getByRole("img", { name: "Skizze eines Blattes" });
+    expect(image).toHaveAttribute(
+      "src",
+      "/api/media/questions/123/1?v=abcd1234",
+    );
+  });
+
+  it("nutzt einen Ersatztext, wenn der Alternativtext fehlt", () => {
+    renderQuiz({
+      question: {
+        ...QUESTION,
+        image_url: "/api/media/questions/123/1?v=abcd1234",
+        image_alt: null,
+      },
+    });
+
+    expect(screen.getByRole("img", { name: "Bild zur Frage" })).toBeInTheDocument();
+  });
+
+  it("rendert ohne Bild kein Bild", () => {
+    renderQuiz();
+
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 });
 
@@ -300,6 +336,21 @@ describe("QuizRaceRenderer: hotspot", () => {
     expect(screen.getByText("Zielpunkt").tagName).toBe("STRONG");
     expect(document.querySelectorAll(".katex").length).toBeGreaterThan(0);
     expect(screen.getByRole("slider", { name: /Waagerecht/ })).toBeDisabled();
+  });
+
+  it("zeigt ein hochgeladenes Bild zusätzlich zum Diagramm", () => {
+    renderQuiz({
+      question: {
+        ...HOTSPOT,
+        image_url: "/api/media/questions/123/1?v=abcd1234",
+        image_alt: "Foto der Pflanze",
+      },
+    });
+
+    expect(screen.getByRole("img", { name: "Foto der Pflanze" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "Diagramm einer Pflanze" }),
+    ).toBeInTheDocument();
   });
 
   it("bietet bei fehlendem Diagramm einen Ausweg an", async () => {

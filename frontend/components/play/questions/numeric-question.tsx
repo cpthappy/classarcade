@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 
+import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,6 +70,10 @@ export function NumericQuestion({
       <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
         <RichText text={question.prompt} format={question.format} inline />
       </h2>
+
+      {question.image_url ? (
+        <QuestionImage src={question.image_url} alt={question.image_alt} />
+      ) : null}
 
       <form className={styles.form} onSubmit={submit}>
         <Input

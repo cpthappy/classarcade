@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
 
+import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -90,6 +91,9 @@ export function ClozeQuestion({
         <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
           <RichText text={question.prompt} format={question.format} inline />
         </h2>
+        {question.image_url ? (
+          <QuestionImage src={question.image_url} alt={question.image_alt} />
+        ) : null}
         <p className={styles.fallback}>
           Diese Lückentext-Frage konnte nicht dargestellt werden.
         </p>
@@ -141,6 +145,10 @@ export function ClozeQuestion({
       <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
         <RichText text={question.prompt} format={question.format} inline />
       </h2>
+
+      {question.image_url ? (
+        <QuestionImage src={question.image_url} alt={question.image_alt} />
+      ) : null}
 
       <p className={styles.text}>{segments.map(renderSegment)}</p>
 

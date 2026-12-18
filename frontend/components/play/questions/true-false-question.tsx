@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 
+import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import type { RendererProps } from "@/lib/renderers";
@@ -47,6 +48,10 @@ export function TrueFalseQuestion({
       <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
         <RichText text={question.prompt} format={question.format} inline />
       </h2>
+
+      {question.image_url ? (
+        <QuestionImage src={question.image_url} alt={question.image_alt} />
+      ) : null}
 
       <div className={styles.choices} role="group" aria-label="Aussage bewerten">
         {options.map((option) => {

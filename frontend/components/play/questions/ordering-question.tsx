@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useId, useState } from "react";
 
+import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { IconArrowDown, IconArrowUp } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -92,6 +93,11 @@ export function OrderingQuestion({
       <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
         <RichText text={question.prompt} format={question.format} inline />
       </h2>
+
+      {question.image_url ? (
+        <QuestionImage src={question.image_url} alt={question.image_alt} />
+      ) : null}
+
       <p className={styles.instruction}>
         Bringe die Elemente mit den Pfeilen in die richtige Reihenfolge.
       </p>
