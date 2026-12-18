@@ -36,12 +36,6 @@ export function FinishConfirmation({
       role="group"
       aria-labelledby={headingId}
       aria-describedby={descriptionId}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && !pending) {
-          event.preventDefault();
-          onCancel();
-        }
-      }}
     >
       <h2 id={headingId} className={styles.title}>
         Abgeben?

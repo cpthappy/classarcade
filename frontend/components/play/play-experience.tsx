@@ -106,6 +106,8 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
   const snapshotRef = useRef<PlaySnapshot | null>(null);
   const lastActivity = useRef(0);
   const signature = useRef("");
+  const finishActionRef = useRef<HTMLDivElement>(null);
+  const returnFocusToFinish = useRef(false);
 
   snapshotRef.current = snapshot;
 
@@ -349,7 +351,8 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       errorBody: ApiErrorBody | null,
       setError: (message: string) => void,
       fallbackMessage: string,
-      retryHint: string,
+      genericHint: string,
+      lockedHint: string,
     ) => {
       const code = errorBody?.error?.code;
       if (
@@ -359,7 +362,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
         const status = await loadResult();
         if (status !== "finished") {
           const message = errorBody?.error?.message ?? fallbackMessage;
-          setError(`${message} ${retryHint}`);
+          setError(`${message} ${lockedHint}`);
         }
         return;
       }
@@ -372,7 +375,8 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
         });
         return;
       }
-      setError(errorBody?.error?.message ?? fallbackMessage);
+      const message = errorBody?.error?.message;
+      setError(message ? `${message} ${genericHint}` : fallbackMessage);
     },
     [loadResult],
   );
@@ -485,6 +489,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
               body as ApiErrorBody | null,
               setAnswerError,
               "Die Antwort kam nicht an. Bitte tippe nochmal.",
+              "Bitte tippe nochmal.",
               "Bitte lade die Seite neu, um dein Ergebnis zu sehen.",
             );
             return;
@@ -549,6 +554,27 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
     ],
   );
 
+  useEffect(() => {
+    if (!confirmingFinish) {
+      if (returnFocusToFinish.current) {
+        returnFocusToFinish.current = false;
+        finishActionRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+      }
+      return;
+    }
+
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape" && !finishing && !pending) {
+        event.preventDefault();
+        setConfirmingFinish(false);
+        setFinishError(null);
+      }
+    }
+
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirmingFinish, finishing, pending]);
+
   const finishExam = useCallback(async () => {
     if (!playerId || !playerName || finishing) {
       return;
@@ -576,6 +602,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
           body as ApiErrorBody | null,
           setFinishError,
           "Die Abgabe hat nicht geklappt. Bitte versuche es nochmal.",
+          "Bitte versuche es nochmal.",
           "Bitte versuche es nochmal.",
         );
         return;
@@ -845,31 +872,34 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
                   </Button>
                 </div>
 
-                {confirmingFinish ? (
-                  <FinishConfirmation
-                    openCount={openCount}
-                    pending={finishing || pending}
-                    error={finishError}
-                    onConfirm={() => void finishExam()}
-                    onCancel={() => {
-                      setConfirmingFinish(false);
-                      setFinishError(null);
-                    }}
-                  />
-                ) : (
-                  <Button
-                    variant="primary"
-                    className={styles.wide}
-                    disabled={pending}
-                    onClick={() => {
-                      setConfirmingFinish(true);
-                      setFinishError(null);
-                      setAnswerError(null);
-                    }}
-                  >
-                    Abgeben
-                  </Button>
-                )}
+                <div ref={finishActionRef}>
+                  {confirmingFinish ? (
+                    <FinishConfirmation
+                      openCount={openCount}
+                      pending={finishing || pending}
+                      error={finishError}
+                      onConfirm={() => void finishExam()}
+                      onCancel={() => {
+                        setConfirmingFinish(false);
+                        setFinishError(null);
+                      }}
+                    />
+                  ) : (
+                    <Button
+                      variant="primary"
+                      className={styles.wide}
+                      disabled={pending}
+                      onClick={() => {
+                        returnFocusToFinish.current = true;
+                        setConfirmingFinish(true);
+                        setFinishError(null);
+                        setAnswerError(null);
+                      }}
+                    >
+                      Abgeben
+                    </Button>
+                  )}
+                </div>
               </div>
             ) : null}
           </Card>
