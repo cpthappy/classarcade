@@ -11,6 +11,7 @@ import { OrderingQuestion } from "./questions/ordering-question";
 import { ShortAnswerQuestion } from "./questions/short-answer-question";
 import { SingleChoiceQuestion } from "./questions/single-choice-question";
 import { TrueFalseQuestion } from "./questions/true-false-question";
+import { UnsupportedQuestion } from "./questions/unsupported-question";
 
 export function QuizRaceRenderer(props: RendererProps) {
   switch (props.question.type) {
@@ -31,7 +32,8 @@ export function QuizRaceRenderer(props: RendererProps) {
     case "hotspot":
       return <HotspotQuestion {...props} />;
     case "single_choice":
-    default:
       return <SingleChoiceQuestion {...props} />;
+    default:
+      return <UnsupportedQuestion {...props} />;
   }
 }

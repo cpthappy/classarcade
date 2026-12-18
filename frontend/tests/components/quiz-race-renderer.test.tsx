@@ -52,6 +52,7 @@ const FEEDBACK: AnswerFeedback = {
 function renderQuiz(overrides: Partial<Parameters<typeof QuizRaceRenderer>[0]> = {}) {
   const onSubmit = vi.fn();
   const onContinue = vi.fn();
+  const onSkip = vi.fn();
 
   render(
     <QuizRaceRenderer
@@ -63,11 +64,12 @@ function renderQuiz(overrides: Partial<Parameters<typeof QuizRaceRenderer>[0]> =
       error={null}
       onSubmit={onSubmit}
       onContinue={onContinue}
+      onSkip={onSkip}
       {...overrides}
     />,
   );
 
-  return { onSubmit, onContinue };
+  return { onSubmit, onContinue, onSkip };
 }
 
 describe("QuizRaceRenderer", () => {
@@ -298,5 +300,31 @@ describe("QuizRaceRenderer: hotspot", () => {
     expect(screen.getByText("Zielpunkt").tagName).toBe("STRONG");
     expect(document.querySelectorAll(".katex").length).toBeGreaterThan(0);
     expect(screen.getByRole("slider", { name: /Waagerecht/ })).toBeDisabled();
+  });
+});
+
+describe("QuizRaceRenderer: unbekannter Typ", () => {
+  const UNKNOWN: PublicQuestion = {
+    ...QUESTION,
+    type: "unbekannt" as unknown as PublicQuestion["type"],
+  };
+
+  it("zeigt eine neutrale Meldung und lässt das Spiel weiterlaufen", async () => {
+    const user = userEvent.setup();
+    const { onSkip } = renderQuiz({ question: UNKNOWN });
+
+    expect(
+      screen.getByRole("heading", { name: QUESTION.prompt }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Diese Frage kann hier nicht angezeigt werden."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("group", { name: "Antwortmöglichkeiten" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Weiter" }));
+
+    expect(onSkip).toHaveBeenCalledTimes(1);
   });
 });

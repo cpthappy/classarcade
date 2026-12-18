@@ -115,6 +115,7 @@ describe("RichText", () => {
         error={null}
         onSubmit={vi.fn()}
         onContinue={vi.fn()}
+        onSkip={vi.fn()}
       />,
     );
 

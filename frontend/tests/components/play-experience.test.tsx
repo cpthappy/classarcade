@@ -1,0 +1,154 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { PlayExperience } from "@/components/play/play-experience";
+import type { PlaySnapshot, PublicQuestion } from "@/lib/play-types";
+
+const GAME_ID = "123e4567-e89b-12d3-a456-426614174000";
+const PLAYER_ID = "223e4567-e89b-12d3-a456-426614174000";
+
+function question(fields: Partial<PublicQuestion> & Pick<PublicQuestion, "ordinal" | "type" | "prompt">): PublicQuestion {
+  return {
+    options: [],
+    scrambled: null,
+    text: null,
+    blanks: null,
+    time_limit_seconds: 20,
+    skill: "understand",
+    format: "markdown",
+    diagram_svg: null,
+    alt_text: null,
+    ...fields,
+  };
+}
+
+function snapshot(questions: PublicQuestion[]): PlaySnapshot {
+  return {
+    status: "ready",
+    expected_question_count: questions.length,
+    created_at: "2026-12-18T10:00:00Z",
+    expires_at: "2026-12-25T10:00:00Z",
+    game: {
+      schema_version: 1,
+      game_id: GAME_ID,
+      type: "quiz_race",
+      title: "Testspiel",
+      content_language: "de",
+      ui_language: "de",
+      grade_level: "Klasse 7",
+      questions,
+    },
+  };
+}
+
+function okResponse(body: unknown): Response {
+  return {
+    ok: true,
+    status: 200,
+    json: async () => body,
+  } as unknown as Response;
+}
+
+describe("PlayExperience", () => {
+  beforeEach(() => {
+    localStorage.setItem("classarcade.player.id", PLAYER_ID);
+    localStorage.setItem("classarcade.player.name", "Mia");
+    vi.stubGlobal("fetch", vi.fn());
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockReturnValue({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("überspringt eine unbekannte Frage und zeigt die nächste", async () => {
+    const user = userEvent.setup();
+    const unknown = question({
+      ordinal: 1,
+      type: "unbekannt" as unknown as PublicQuestion["type"],
+      prompt: "Diese Frage kommt aus einer neueren Version.",
+    });
+    const next = question({
+      ordinal: 2,
+      type: "single_choice",
+      prompt: "Welche Farbe hat der Himmel?",
+      options: ["Blau", "Grün"],
+    });
+
+    vi.mocked(fetch).mockResolvedValue(okResponse(snapshot([unknown, next])));
+
+    render(<PlayExperience gameId={GAME_ID} />);
+
+    expect(
+      await screen.findByText("Diese Frage kommt aus einer neueren Version."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Weiter" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Welche Farbe hat der Himmel?" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Blau" })).toBeInTheDocument();
+  });
+
+  it("sendet eine Zahl und zeigt das Feedback", async () => {
+    const user = userEvent.setup();
+    const numeric = question({
+      ordinal: 1,
+      type: "numeric",
+      prompt: "Berechne $6 \\cdot 7$.",
+    });
+    const answerBodies: unknown[] = [];
+
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url === `/api/games/${GAME_ID}/play`) {
+        return okResponse(snapshot([numeric]));
+      }
+      if (url === "/api/answers") {
+        answerBodies.push(JSON.parse(String(init?.body)));
+        return okResponse({
+          correct: true,
+          correct_index: null,
+          correct_indices: null,
+          correct_order: null,
+          solution: null,
+          correct_value: 42,
+          accepted_answers: null,
+          tolerance: 0.5,
+          correct_blanks: null,
+          blank_results: null,
+          correct_right_id: null,
+          correct_hotspot: null,
+          explanation: "Das Produkt ist $42$.",
+          points: 1,
+          total_score: 1,
+        });
+      }
+      throw new Error(`Unerwartete Anfrage: ${url}`);
+    });
+
+    render(<PlayExperience gameId={GAME_ID} />);
+
+    const input = await screen.findByLabelText("Deine Zahl");
+    await user.type(input, "42");
+    await user.click(screen.getByRole("button", { name: "Absenden" }));
+
+    expect(await screen.findByText("Richtig!")).toBeInTheDocument();
+    expect(screen.getByText("42 ± 0,5")).toBeInTheDocument();
+    await waitFor(() => expect(answerBodies).toHaveLength(1));
+    expect(answerBodies[0]).toMatchObject({
+      game_id: GAME_ID,
+      player_id: PLAYER_ID,
+      item_ref: "q1",
+      given: { value: 42 },
+    });
+  });
+});

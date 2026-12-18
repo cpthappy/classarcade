@@ -227,6 +227,7 @@ function Demo({ sample }: { sample: Sample }) {
         error={null}
         onSubmit={submit}
         onContinue={reset}
+        onSkip={reset}
       />
     </Card>
   );
