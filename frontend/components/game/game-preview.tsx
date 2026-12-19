@@ -532,7 +532,7 @@ export function GamePreview({ gameId }: GamePreviewProps) {
 
   return (
     <section className={styles.preview} aria-labelledby="preview-title">
-      <Card className={styles.summary}>
+      <div className={styles.summary}>
         <div className={styles.summaryHead}>
           <div>
             <span className={styles.eyebrow}>Vorschau</span>
@@ -604,7 +604,7 @@ export function GamePreview({ gameId }: GamePreviewProps) {
             {actionError}
           </p>
         ) : null}
-      </Card>
+      </div>
 
       <ol className={styles.questions}>
         {Array.from({ length: expected }, (_, index) => index + 1).map((ordinal) => {
@@ -613,8 +613,8 @@ export function GamePreview({ gameId }: GamePreviewProps) {
 
           if (!question) {
             return (
-              <li key={ordinal}>
-                <Card className={`${styles.question} ${styles.missing}`}>
+              <li key={ordinal} className={styles.questionItem}>
+                <div className={`${styles.question} ${styles.missing}`}>
                   <div className={styles.questionHead}>
                     <span className={styles.number}>Frage {ordinal}</span>
                     {busy || status === "generating" ? (
@@ -636,14 +636,14 @@ export function GamePreview({ gameId }: GamePreviewProps) {
                       ? "Diese Frage wird gerade erzeugt."
                       : "Diese Frage fehlt noch."}
                   </p>
-                </Card>
+                </div>
               </li>
             );
           }
 
           return (
-            <li key={ordinal}>
-              <Card className={styles.question}>
+            <li key={ordinal} className={styles.questionItem}>
+              <div className={styles.question}>
                 <div className={styles.questionHead}>
                   <div className={styles.questionMeta}>
                     <span className={styles.number}>Frage {ordinal}</span>
@@ -686,7 +686,7 @@ export function GamePreview({ gameId }: GamePreviewProps) {
                   <span className={styles.explanationLabel}>Erklärung</span>
                   <RichText text={question.explanation} format={question.format} />
                 </div>
-              </Card>
+              </div>
             </li>
           );
         })}
