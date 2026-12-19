@@ -36,6 +36,8 @@ function makeQuestion(overrides: Partial<PublicQuestion>): PublicQuestion {
     diagram_svg: null,
     alt_text: null,
     ...overrides,
+    image_url: overrides.image_url ?? null,
+    image_alt: overrides.image_alt ?? null,
   };
 }
 
