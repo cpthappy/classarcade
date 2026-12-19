@@ -3,7 +3,11 @@
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Feedback } from "@/components/ui/feedback";
-import type { AnswerFeedback, ContentFormat } from "@/lib/play-types";
+import type {
+  AnswerFeedback,
+  ContentFormat,
+  FeedbackMode,
+} from "@/lib/play-types";
 
 import styles from "./question-feedback.module.css";
 
@@ -13,6 +17,7 @@ type QuestionFeedbackProps = {
   error: string | null;
   hint: string;
   format?: ContentFormat;
+  feedbackMode?: FeedbackMode;
   onContinue: () => void;
 };
 
@@ -22,6 +27,7 @@ export function QuestionFeedback({
   error,
   hint,
   format,
+  feedbackMode = "immediate",
   onContinue,
 }: QuestionFeedbackProps) {
   return (
@@ -58,7 +64,11 @@ export function QuestionFeedback({
           </>
         ) : (
           <p className={styles.hint}>
-            {pending ? "Antwort wird geprüft …" : hint}
+            {pending
+              ? feedbackMode === "end"
+                ? "Antwort wird gespeichert …"
+                : "Antwort wird geprüft …"
+              : hint}
           </p>
         )}
       </div>

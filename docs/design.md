@@ -133,6 +133,9 @@ beide Ansichten.
 - **Eingabe:** `--surface`, 1 px `--line-strong`, Radius `--r-sm`. Label sichtbar darüber.
 - **Antwort:** `--surface`, 1 px `--line`, Radius `--r-sm`, links Buchstabe in eigener Farbe. Gewählt: Ring in `--primary`. Richtig: `--good-soft` und `--good`. Falsch: `--bad-soft` und `--bad`.
 - **Rückmeldung:** Fläche `--good-soft` oder `--bad-soft`, linker Rand 3 px, immer mit Wort.
+- **Fragenübersicht:** Nummernknöpfe ab 44 px mit sichtbarem Statuswort („beantwortet“/„offen“), aktuelle Frage hervorgehoben; im Prüfungsmodus immer sichtbar.
+- **Bestätigung:** Panel mit Frage, Hinweis auf offene Fragen, Nebenaktion „Weiter bearbeiten“ und Hauptaktion „Ja, abgeben“; Escape bricht ab.
+- **Ergebnisliste:** Karte je Frage mit Richtig/Falsch als Wort, eigener Antwort, richtiger Antwort, Erklärung in RichText und Punkten; auf breiten Ansichten mit Platz für die Rangliste.
 - **Reicher Text:** Fragen, Optionen und Erklärungen werden als Markdown mit Formeln (`$...$`, `$$...$$`, KaTeX) gerendert, `format: plain` bleibt reiner Text mit Zeilenumbrüchen. Code auf `--surface-2` mit `--line`, Formeln laufen auf dem Handy waagerecht scrollbar, nie über den Rand. Kein rohes HTML aus Modell Ausgaben, Bilder werden nicht geladen, nur der Alternativtext erscheint.
 - **Kachel:** `--surface`, Label oben, große Zahl, eine Zeile darunter.
 - **Tabelle:** Kopfzeile `--muted`, dünne Linien, Zahlen rechtsbündig.
@@ -197,7 +200,7 @@ Ist die Generierung nicht konfiguriert, zeigt `/create` die Meldung des Backends
 | `/game/{id}` | Vorschau, Link, QR Code, geheimer Auswertungslink | C |
 | `/game/demo` | Demo der Teilen Seite: Link und QR Platzhalter, Teil des Erstell Ablaufs | C |
 | `/results/{token}` | Teilnahme, Punkte, schwere Fragen | C |
-| `/play/{id}` | Name, Fragen, Rückmeldung, Punkte | B |
+| `/play/{id}` | Name, Fragen, Rückmeldung, Punkte; im Modus `end` Übersicht, Abgeben und Ergebnis | B |
 
 Gemeinsame Bausteine gehören beiden Streams. Änderungen daran gehen durch beide.
 

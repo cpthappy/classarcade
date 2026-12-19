@@ -13,6 +13,7 @@ const GAME: PublicGame = {
   content_language: "de",
   ui_language: "de",
   grade_level: "Klasse 7",
+  feedback: "immediate",
   questions: [],
 };
 

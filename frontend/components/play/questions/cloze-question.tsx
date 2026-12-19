@@ -5,6 +5,8 @@ import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
+import { sameNumberOrder, saveAnswerLabel } from "@/lib/answer-utils";
+import type { AnswerGiven } from "@/lib/play-types";
 import type { RendererProps } from "@/lib/renderers";
 
 import { QuestionFeedback } from "./question-feedback";
@@ -36,36 +38,60 @@ function parseCloze(text: string): Segment[] {
   return segments;
 }
 
+function initialBlanks(
+  blanks: { options: string[] }[],
+  given: AnswerGiven | null,
+): (number | null)[] {
+  if (
+    given &&
+    "blanks" in given &&
+    given.blanks.length === blanks.length
+  ) {
+    return [...given.blanks];
+  }
+  return blanks.map(() => null);
+}
+
 export function ClozeQuestion({
   question,
   given,
   feedback,
+  feedbackMode = "immediate",
   pending,
   error,
   onSubmit,
   onContinue,
+  onDraftChange,
 }: RendererProps) {
   const headingId = useId();
   const blanks = question.blanks ?? [];
+  const isEnd = feedbackMode === "end";
   const [selected, setSelected] = useState<(number | null)[]>(() =>
-    blanks.map(() => null),
+    isEnd ? initialBlanks(blanks, given) : blanks.map(() => null),
   );
 
   useEffect(() => {
-    setSelected(blanks.map(() => null));
-  }, [question.ordinal, blanks.length]);
+    setSelected(
+      isEnd ? initialBlanks(blanks, given) : blanks.map(() => null),
+    );
+  }, [given, isEnd, question.ordinal, blanks.length]);
 
-  const chosen: (number | null)[] =
-    feedback && given && "blanks" in given
+  const chosen: (number | null)[] = isEnd
+    ? selected
+    : feedback && given && "blanks" in given
       ? given.blanks
       : selected;
 
   const complete = selected.every((value) => value !== null);
+  const savedBlanks =
+    isEnd && given && "blanks" in given ? given.blanks : null;
+  const isSaved = isEnd && sameNumberOrder(selected, savedBlanks);
 
   function choose(blankIndex: number, optionIndex: number) {
-    if (pending || feedback) {
+    if (pending || (!isEnd && feedback)) {
       return;
     }
+    onDraftChange?.();
     setSelected((current) =>
       current.map((value, index) =>
         index === blankIndex ? optionIndex : value,
@@ -74,7 +100,7 @@ export function ClozeQuestion({
   }
 
   function submit() {
-    if (pending || feedback || !complete) {
+    if (pending || (!isEnd && feedback) || !complete) {
       return;
     }
     const answers = selected.filter((value): value is number => value !== null);
@@ -177,7 +203,7 @@ export function ClozeQuestion({
                       className={styles.option}
                       data-state={state}
                       selected={optionIndex === chosenIndex}
-                      disabled={pending || feedback !== null}
+                      disabled={pending || (!isEnd && feedback !== null)}
                       onClick={() => choose(blankIndex, optionIndex)}
                     >
                       <RichText text={option} format={question.format} inline />
@@ -202,12 +228,14 @@ export function ClozeQuestion({
 
       {feedback ? null : (
         <Button
-          variant="primary"
+          variant={isEnd ? "ghost" : "primary"}
           className={styles.submit}
-          disabled={pending || !complete}
+          disabled={pending || !complete || isSaved}
           onClick={submit}
         >
-          Absenden
+          {isEnd
+            ? saveAnswerLabel(isSaved, savedBlanks !== null)
+            : "Absenden"}
         </Button>
       )}
 
@@ -215,8 +243,15 @@ export function ClozeQuestion({
         feedback={feedback}
         pending={pending}
         error={error}
-        hint="Fülle alle Lücken aus und tippe dann auf Absenden."
+        hint={
+          isEnd
+            ? isSaved
+              ? "Deine Antwort ist gespeichert."
+              : "Fülle alle Lücken aus und tippe dann auf Antwort speichern."
+            : "Fülle alle Lücken aus und tippe dann auf Absenden."
+        }
         format={question.format}
+        feedbackMode={feedbackMode}
         onContinue={onContinue}
       />
     </section>
