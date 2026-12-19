@@ -21,6 +21,7 @@ export type RendererProps = {
   error: string | null;
   onSubmit: (given: AnswerGiven) => void;
   onContinue: () => void;
+  onSkip: () => void;
 };
 
 export type GameRenderer = ComponentType<RendererProps>;

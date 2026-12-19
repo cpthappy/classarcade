@@ -11,6 +11,9 @@ export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
   anagram: "Anagramm",
   true_false: "Richtig oder falsch",
   cloze: "Lückentext",
+  short_answer: "Kurzantwort",
+  numeric: "Zahl",
+  hotspot: "Hotspot",
 };
 
 export function normalizeQuestionType(type: string | null | undefined): QuestionType {
@@ -21,6 +24,20 @@ export function normalizeQuestionType(type: string | null | undefined): Question
 
 export function questionTypeLabel(type: string | null | undefined): string {
   return QUESTION_TYPE_LABELS[normalizeQuestionType(type)];
+}
+
+export function formatDecimal(
+  value: number,
+  maximumFractionDigits = 10,
+): string {
+  return new Intl.NumberFormat("de-DE", { maximumFractionDigits }).format(value);
+}
+
+export function formatPercent(
+  value: number,
+  maximumFractionDigits = 2,
+): string {
+  return `${formatDecimal(value * 100, maximumFractionDigits)} %`;
 }
 
 export type ClozeSegment =

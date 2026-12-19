@@ -34,9 +34,14 @@ class Settings(BaseSettings):
     model_first: str = "nexus"
     model_questions: str = "nexus"
     model_temperature: float = 0.7
-    model_max_tokens: int = 800
+    model_max_tokens: int = 2048
+    # Router wählt sonst Reasoning Modelle, deren Denktokens das Budget fressen.
+    model_reasoning_effort: str = "none"
     model_timeout_first_seconds: float = 20.0
     model_timeout_seconds: float = 60.0
+    # Versuche pro Modellaufruf inklusive erstem (Timeouts, 429, 5xx); 3 heißt 2 Wiederholungen.
+    model_retry_attempts: int = 3
+    model_retry_backoff_seconds: float = 0.5
 
     # In-Memory-Rate-Limit pro Stunde (docs/api.md §9, entschieden 15.12.2026).
     rate_limit_games_per_hour: int = 5
