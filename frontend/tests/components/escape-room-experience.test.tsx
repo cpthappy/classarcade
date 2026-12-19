@@ -371,6 +371,40 @@ describe("EscapeRoomExperience", () => {
     );
   });
 
+  it("klappt den Einladen Bereich mit dem Button auf und zu", async () => {
+    const user = userEvent.setup();
+    const freeSeat = teamState({
+      members: [
+        { seat: "A", player_name: "Mia", occupied: true, solved_count: 0, current_room: "r1" },
+        { seat: "B", player_name: null, occupied: false, solved_count: 0, current_room: null },
+      ],
+    });
+    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+    fetchMock.mockImplementation(async (input: RequestInfo) => {
+      const url = String(input);
+      if (url.includes("/state")) {
+        return jsonResponse(freeSeat);
+      }
+      throw new Error(`Unerwarteter Aufruf: ${url}`);
+    });
+
+    renderExperience();
+
+    expect(
+      await screen.findByRole("link", { name: /\?team=K7M2QX/ }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Einladen schließen" }));
+    expect(
+      screen.queryByRole("link", { name: /\?team=K7M2QX/ }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Team einladen" }));
+    expect(
+      screen.getByRole("link", { name: /\?team=K7M2QX/ }),
+    ).toBeInTheDocument();
+  });
+
   it("spielt im Einzelspielermodus die Fragen wie bisher", async () => {
     const user = userEvent.setup();
     const soloState = teamState({

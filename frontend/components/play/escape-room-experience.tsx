@@ -98,7 +98,7 @@ export function EscapeRoomExperience({
   const [pending, setPending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteOverride, setInviteOverride] = useState<boolean | null>(null);
   const [showRelease, setShowRelease] = useState(false);
   const [feedback, setFeedback] = useState<OpenFeedback | null>(null);
   const [answerError, setAnswerError] = useState<string | null>(null);
@@ -458,6 +458,9 @@ export function EscapeRoomExperience({
       : null;
   const hasFreeSeat =
     state.mode === "team" && state.members.some((member) => !member.occupied);
+  // Solange ein Sitz frei ist, ist der Einladen Bereich offen; der Button
+  // kann ihn zuklappen und im vollen Team wieder aufklappen.
+  const showInvite = inviteOverride ?? hasFreeSeat;
 
   return (
     <div className={styles.stack}>
@@ -486,9 +489,9 @@ export function EscapeRoomExperience({
                 <Button
                   variant="ghost"
                   className={styles.small}
-                  onClick={() => setInviteOpen((value) => !value)}
+                  onClick={() => setInviteOverride(!showInvite)}
                 >
-                  {inviteOpen ? "Einladen schließen" : "Team einladen"}
+                  {showInvite ? "Einladen schließen" : "Team einladen"}
                 </Button>
                 <Button
                   variant="ghost"
@@ -521,7 +524,7 @@ export function EscapeRoomExperience({
                 </li>
               ))}
             </ul>
-            {joinUrl && (inviteOpen || hasFreeSeat) ? (
+            {joinUrl && showInvite ? (
               <div className={styles.invite}>
                 <p className={styles.hint}>
                   Mitspielen: QR-Code scannen oder Link öffnen. Der Beitritt
