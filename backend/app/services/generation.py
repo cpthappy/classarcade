@@ -435,36 +435,55 @@ def build_escape_room_prompt(context: GameContext) -> str:
         "Die exit-Texte label (3–60) und finish_text (10–200) schließen das Spiel ab.",
         f"Schwierigkeit: {DIFFICULTY_HINTS.get(context.difficulty, DIFFICULTY_HINTS['medium'])}",
     ]
-    allowed_types = ", ".join(context.question_types or ("single_choice",))
-    lines.append(
-        f"Erlaubte Fragetypen: {allowed_types}. Jede Frage erfüllt die Regeln ihres "
-        "Fragetyps (z. B. single_choice: options mit genau einem correct_index; "
-        "short_answer: accepted_answers). explanation hat 2–3 Sätze."
-    )
     if team:
         seats = ", ".join(["A", "B", "C"][:team_size])
         lines.extend(
             [
-                f"Gruppenmodus mit {team_size} Personen. Jeder Raum hat genau "
-                f"{team_size} seats in Reihenfolge: {seats}. Genau eine Frage pro Sitz.",
-                "Jeder Sitz trägt ein clue: value ist ein Schlüsselfragment aus "
-                "genau 1 bis 2 Zeichen (Buchstaben oder Ziffern, z. B. \"4\" oder "
-                "\"K7\"), text ein kurzer Satz, der das Fragment erklärt (z. B. "
-                "\"Ziffer 1 ist 4.\"). Die Fragmente eines Raums müssen paarweise "
-                "verschieden sein. Der Türcode ist die Verkettung der Fragmente in "
-                "Sitzreihenfolge — die Spieler:innen müssen ihn sich gegenseitig "
-                "mitteilen. Kein Fragment darf allein den ganzen Code verraten, und "
-                "die Fragen dürfen die Fragmente nicht schon in der Frage oder "
-                "Antwort nennen.",
-                "Die Fragen je Sitz sind verschieden und prüfen dasselbe Thema aus "
-                "unterschiedlichen Blickwinkeln.",
+                f"Gruppenmodus mit {team_size} Personen. Jeder Raum hat genau ein "
+                "gemeinsames Rätsel (puzzle), das alle sehen. Jede Person sieht aber "
+                "nur ihre eigenen Hinweise und muss sie den anderen mitteilen. Erst "
+                "zusammen ergibt sich die Lösung, die die Tür öffnet.",
+                f"puzzle.clues hat genau {team_size} Einträge mit seat in Reihenfolge: "
+                f"{seats}. Jeder Sitz hat 1 bis 4 kurze Hinweiszeilen (höchstens 200 "
+                "Zeichen). Die Hinweise eines Sitzes allein dürfen die Lösung nicht "
+                "ergeben; die Hinweise aller Sitze zusammen müssen die Lösung eindeutig "
+                "bestimmen.",
+                "puzzle.answer ist die gemeinsame Lösung: 2 bis 12 Zeichen, nur "
+                "Buchstaben und Ziffern, keine Leerzeichen (z. B. \"4712\", \"BLATT\"). "
+                "Die Lösung darf weder im prompt noch in irgendeiner Hinweiszeile "
+                "wörtlich vorkommen. puzzle.explanation erklärt in 2 bis 3 Sätzen, "
+                "warum die Lösung stimmt, und erscheint erst nach dem Lösen.",
+                "puzzle.kind ist entweder \"code\" oder \"cipher\". Nutze über die "
+                "drei Räume beide Arten mindestens einmal.",
+                "kind \"code\": ein Denk- oder Logikrätsel, dessen Hinweise zusammen "
+                "einen Code oder ein Wort ergeben, zum Beispiel eine Reihenfolge, ein "
+                "Logikgitter oder eine Rechenkette. Die Hinweise werden sinnvoll auf "
+                "die Sitze verteilt, sodass jede Person nur einen Teil der Bedingungen "
+                "kennt. Setze cipher_shift nicht.",
+                "kind \"cipher\": eine Geheimbotschaft mit Caesar-Verschiebung. "
+                "puzzle.answer ist das Klartextwort (nur Buchstaben und Ziffern). "
+                "puzzle.cipher_shift ist eine Zahl von 1 bis 25. Genau ein Sitz "
+                "bekommt in einer Hinweiszeile den Platzhalter {{encoded}} — der "
+                "Server ersetzt ihn durch den verschlüsselten Text. Die anderen Sitze "
+                "bekommen den Schlüssel als Text (zum Beispiel \"Verschiebe jeden "
+                "Buchstaben um 3 Stellen zurück.\") oder Teilhinweise zum Wort. Das "
+                "Klartextwort selbst darf in keiner Hinweiszeile stehen.",
+                "Die drei Räume bauen aufeinander auf und passen fachlich zum Thema "
+                f"{context.topic} und zur Klassenstufe.",
             ]
         )
     else:
-        lines.append(
-            f"Einzelspieler: jeder Raum hat genau {per_room} questions "
-            "(2 bis 4). Die Tür öffnet sich, sobald alle Fragen des Raums richtig "
-            "gelöst sind."
+        allowed_types = ", ".join(context.question_types or ("single_choice",))
+        lines.extend(
+            [
+                f"Erlaubte Fragetypen: {allowed_types}. Jede Frage erfüllt die Regeln "
+                "ihres Fragetyps (z. B. single_choice: options mit genau einem "
+                "correct_index; short_answer: accepted_answers). explanation hat 2–3 "
+                "Sätze.",
+                f"Einzelspieler: jeder Raum hat genau {per_room} questions "
+                "(2 bis 4). Die Tür öffnet sich, sobald alle Fragen des Raums richtig "
+                "gelöst sind. Setze puzzle nicht.",
+            ]
         )
     if context.source_text:
         lines.extend(

@@ -955,9 +955,14 @@ Siehe [`escape-room-konzept.md`](escape-room-konzept.md) §8.
 Das Spiel-JSON hat `schema_version: 2` (`docs/schema/game.v2.escape_room.json`).
 
 **Spieler-Sicht (§4.2):** `GET /api/games/{id}/play` liefert Räume, Türen und
-Gegenstände, im Gruppenmodus ohne jede Frage (`seats[].question = null`), ohne
-`door.code` und ohne Fragmente. Die Sicht pro Sitz samt eigener Frage kommt aus
-`GET /api/games/{id}/state`.
+Gegenstände, im Gruppenmodus ohne Hinweise (`rooms[].puzzle.clues = []`) und nie
+mit `answer` oder `explanation`. Die Sicht pro Sitz samt eigenen Hinweisen kommt
+aus `GET /api/games/{id}/state`.
+
+Im Gruppenmodus hat jeder Raum **ein gemeinsames Rätsel** (`puzzle`) mit
+`kind` (`cipher` oder `code`), `prompt` und `clues`. Jede Person sieht nur ihre
+eigenen Hinweiszeilen, freigegebene Sitze werden mitgezeigt. Erst alle Hinweise
+zusammen ergeben die Lösung; sie öffnet die Tür für das ganze Team.
 
 | Methode | Pfad | Zweck |
 |---|---|---|
@@ -969,33 +974,31 @@ Gegenstände, im Gruppenmodus ohne jede Frage (`seats[].question = null`), ohne
 - `TeamView` enthält `team_id`, sechsstelligen `code`, `seat` (`A`/`B`/`C`) und
   den vollständigen `EscapeState`.
 - `EscapeState` enthält `mode`, `seat`, `team_id`, `team_code`, `team_size`,
-  `current_room`, `unlocked_rooms`, `solved_items`, `released_seats`,
-  `inventory`, `attempts`, `door_attempts`, `room_ready`, `finished`,
-  `members` (Sitz, Name, besetzt, gelöste Fragen) und `game` (Sicht des Sitzes).
+  `current_room`, `unlocked_rooms`, `solved_items` (`r1_puzzle`, …),
+  `released_seats`, `inventory`, `attempts`, `door_attempts`, `room_ready`,
+  `finished`, `members` und `game` (Sicht des Sitzes).
 - Fehler: 409 `mode_not_supported` (kein Gruppenmodus), 409 `game_not_ready`,
   404 `team_not_found`, 409 `team_full`, 409 `already_in_team`, 409
   `team_required`, 409 `own_seat`, 404 `seat_not_found`, 400
   `state_not_supported` (kein Escape Room), 410 `game_expired`/`game_closed`.
 - Sitz freigeben: ein noch freier oder besetzter Sitz (nie der eigene); seine
-  Fragen erscheinen danach bei allen Mitgliedern, das Fragment gibt es erst
-  nach richtiger Antwort.
+  Hinweise werden danach bei allen Mitgliedern sichtbar.
 
-**Antworten (§4.6):** `item_ref` ist `r<raum>_<sitz>` (`r1_A`) im
-Gruppenmodus, `r<raum>_q<n>` (`r1_q1`) im Einzelspieler und `r<raum>_door`
-für das Türschloss mit `given: {"code": "<code>"}` (`GivenCode`). Falsche
-Antworten dürfen wiederholt werden (`attempts` zählt Fehlversuche). Die
-Antwort enthält zusätzlich `clue` (nur bei richtiger eigener Antwort),
-`door_opened`, `item_gained`, `room_ready`, `finished` und `state`
-(ohne `game`). Punkte: 1 je eigene Frage, 2 Teambonus je geöffneter Tür für
-jedes Mitglied. Fehler: 409 `team_required`, 409 `room_locked`, 409
-`game_finished`, 409 `answer_already_submitted`, 404 `question_not_found`
-(auch für Fragen fremder Sitze).
+**Antworten (§4.6):** `item_ref` ist `r<raum>_puzzle` im Gruppenmodus mit
+`given: {"text": "<lösung>"}`, im Einzelspieler `r<raum>_q<n>` wie bisher.
+Falsche Lösungen dürfen wiederholt werden (`door_attempts` zählt Fehlversuche).
+Bei richtiger Lösung rückt der Raum für das ganze Team vor, jeder bekommt
+2 Punkte und den Gegenstand. Die Antwort enthält zusätzlich `door_opened`,
+`item_gained`, `room_ready`, `finished` und `state` (ohne `game`).
+Fehler: 409 `team_required`, 409 `room_locked`, 409 `game_finished`, 409
+`answer_already_submitted`, 404 `question_not_found`.
 
 **Auswertung (§4.7):** `ResultsView` bekommt `escape_rooms` (Räume mit Tür,
-Türcode, Gegenstand und Fragen samt Fragmenten) und `escape_teams` (Teams mit
-Code, Fortschritt, Inventar, Fehlversuchen und Mitgliedern); `game.mode` und
-`game.team_size` sowie je Person `seat`, `team_code`, `current_room` und
-`inventory`. Der CSV-Export listet je Person und Raumfrage.
+Gegenstand und im Gruppenmodus `puzzle` samt Hinweisen je Sitz, Lösung,
+Erklärung und Zahl der Teams, die es gelöst haben) und `escape_teams` (Teams
+mit Code, Fortschritt, Inventar, Fehlversuchen und Mitgliedern); `game.mode`
+und `game.team_size` sowie je Person `seat`, `team_code`, `current_room` und
+`inventory`. Der CSV-Export listet je Person und Raum das Rätsel.
 
 ---
 

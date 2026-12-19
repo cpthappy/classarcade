@@ -48,9 +48,15 @@ export type EscapeClue = {
   text: string;
 };
 
-export type PublicEscapeSeat = {
+export type PublicEscapeClueSet = {
   seat: string;
-  question: PublicQuestion | null;
+  lines: string[];
+};
+
+export type PublicEscapePuzzle = {
+  kind: "cipher" | "code";
+  prompt: string;
+  clues: PublicEscapeClueSet[];
 };
 
 export type PublicEscapeDoor = {
@@ -71,7 +77,7 @@ export type PublicEscapeRoom = {
   name: string;
   intro: string;
   questions: PublicQuestion[];
-  seats: PublicEscapeSeat[];
+  puzzle?: PublicEscapePuzzle | null;
   door: PublicEscapeDoor;
   item: EscapeItem;
 };
@@ -118,7 +124,6 @@ export type EscapeState = {
   door_attempts: number;
   room_ready: boolean;
   finished: boolean;
-  own_clue: EscapeClue | null;
   members: EscapeTeamMember[];
   game: PublicGame | null;
 };

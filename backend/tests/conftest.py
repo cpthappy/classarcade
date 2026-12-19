@@ -157,19 +157,6 @@ def match_pairs_payload() -> list[dict[str, Any]]:
     ]
 
 
-ESCAPE_DIGITS = {
-    (1, "A"): "4",
-    (1, "B"): "7",
-    (1, "C"): "3",
-    (2, "A"): "1",
-    (2, "B"): "9",
-    (2, "C"): "6",
-    (3, "A"): "2",
-    (3, "B"): "5",
-    (3, "C"): "8",
-}
-
-
 def escape_exit_payload() -> dict[str, Any]:
     return {
         "label": "Ausgang",
@@ -178,47 +165,115 @@ def escape_exit_payload() -> dict[str, Any]:
 
 
 def escape_team_rooms(team_size: int = 2) -> list[dict[str, Any]]:
-    rooms: list[dict[str, Any]] = []
-    for ordinal in (1, 2, 3):
-        seats = []
-        for position, seat in enumerate(["A", "B", "C"][:team_size], start=1):
-            value = ESCAPE_DIGITS[(ordinal, seat)]
-            seats.append(
-                {
-                    "seat": seat,
-                    "question": {
-                        "ordinal": position,
-                        "type": "single_choice",
-                        "prompt": (
-                            f"Raum {ordinal} Sitz {seat}: Welcher Teil fängt Licht ein?"
-                        ),
-                        "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
-                        "correct_index": 2,
-                        "explanation": f"Erklärung Raum {ordinal} Sitz {seat}.",
+    """Drei Räume mit gemeinsamem Rätsel und verteilten Hinweisen."""
+    rooms = [
+        {
+            "id": "r1",
+            "ordinal": 1,
+            "name": "Kammer 1",
+            "intro": "Du betrittst Kammer 1 und siehst eine Pflanze.",
+            "puzzle": {
+                "kind": "code",
+                "prompt": "Findet die zweiteilige Zahl für das erste Schloss.",
+                "answer": "47",
+                "explanation": "Vier Himmelsrichtungen und sieben Wochentage ergeben 47.",
+                "clues": [
+                    {
+                        "seat": "A",
+                        "lines": ["Die erste Ziffer ist die Zahl der Himmelsrichtungen."],
                     },
-                    "clue": {"value": value, "text": f"Ziffer {position} ist {value}."},
-                }
-            )
-        rooms.append(
-            {
-                "id": f"r{ordinal}",
-                "ordinal": ordinal,
-                "name": f"Kammer {ordinal}",
-                "intro": f"Du betrittst Kammer {ordinal} und siehst eine Pflanze.",
-                "seats": seats,
-                "door": {
-                    "label": f"Tür aus Kammer {ordinal}",
-                    "locked_text": "Die Tür bleibt zu, bis alle Fragen gelöst sind.",
-                    "open_text": "Ein Klicken, die Tür schwingt auf.",
-                    "code": "".join(entry["clue"]["value"] for entry in seats),
-                },
-                "item": {
-                    "id": f"i{ordinal}",
-                    "name": f"Gegenstand {ordinal}",
-                    "description": f"Ein Fundstück aus Kammer {ordinal}.",
-                },
-            }
-        )
+                    {
+                        "seat": "B",
+                        "lines": ["Die zweite Ziffer ist die Zahl der Wochentage."],
+                    },
+                    {
+                        "seat": "C",
+                        "lines": ["Die Ziffern ergeben zusammen elf."],
+                    },
+                ][:team_size],
+            },
+            "door": {
+                "label": "Tür aus Kammer 1",
+                "locked_text": "Die Tür bleibt zu, bis das Rätsel gelöst ist.",
+                "open_text": "Ein Klicken, die Tür schwingt auf.",
+            },
+            "item": {
+                "id": "i1",
+                "name": "Gegenstand 1",
+                "description": "Ein Fundstück aus Kammer 1.",
+            },
+        },
+        {
+            "id": "r2",
+            "ordinal": 2,
+            "name": "Kammer 2",
+            "intro": "Du betrittst Kammer 2 und siehst eine Pflanze.",
+            "puzzle": {
+                "kind": "cipher",
+                "prompt": "Entschlüsselt die geheime Botschaft für das zweite Schloss.",
+                "answer": "MOND",
+                "explanation": "PRQG mit Verschiebung 3 zurück ergibt MOND.",
+                "cipher_shift": 3,
+                "clues": [
+                    {"seat": "A", "lines": ["Die Botschaft lautet: PRQG"]},
+                    {
+                        "seat": "B",
+                        "lines": ["Verschiebe jeden Buchstaben um 3 Stellen zurück."],
+                    },
+                    {
+                        "seat": "C",
+                        "lines": ["Das Wort hat vier Buchstaben und scheint nachts."],
+                    },
+                ][:team_size],
+            },
+            "door": {
+                "label": "Tür aus Kammer 2",
+                "locked_text": "Die Tür bleibt zu, bis das Rätsel gelöst ist.",
+                "open_text": "Ein Klicken, die Tür schwingt auf.",
+            },
+            "item": {
+                "id": "i2",
+                "name": "Gegenstand 2",
+                "description": "Ein Fundstück aus Kammer 2.",
+            },
+        },
+        {
+            "id": "r3",
+            "ordinal": 3,
+            "name": "Kammer 3",
+            "intro": "Du betrittst Kammer 3 und siehst eine Pflanze.",
+            "puzzle": {
+                "kind": "code",
+                "prompt": "Findet die Zahl für das letzte Schloss.",
+                "answer": "25",
+                "explanation": "Zwei Augen und fünf Finger an einer Hand ergeben 25.",
+                "clues": [
+                    {
+                        "seat": "A",
+                        "lines": ["Die erste Ziffer ist die Zahl der Augen eines Menschen."],
+                    },
+                    {
+                        "seat": "B",
+                        "lines": ["Die zweite Ziffer ist die Zahl der Finger an einer Hand."],
+                    },
+                    {
+                        "seat": "C",
+                        "lines": ["Die Lösung liegt zwischen zwanzig und dreißig."],
+                    },
+                ][:team_size],
+            },
+            "door": {
+                "label": "Tür aus Kammer 3",
+                "locked_text": "Die Tür bleibt zu, bis das Rätsel gelöst ist.",
+                "open_text": "Ein Klicken, die Tür schwingt auf.",
+            },
+            "item": {
+                "id": "i3",
+                "name": "Gegenstand 3",
+                "description": "Ein Fundstück aus Kammer 3.",
+            },
+        },
+    ]
     return rooms
 
 
@@ -417,8 +472,10 @@ class TestApp:
                     if escape_mode == "team"
                     else escape_solo_rooms()
                 )
-            count = sum(
-                len(room.get("seats") or room.get("questions") or []) for room in rooms
+            count = (
+                3 * team_size
+                if escape_mode == "team"
+                else sum(len(room.get("questions") or []) for room in rooms)
             )
 
         async def insert() -> None:

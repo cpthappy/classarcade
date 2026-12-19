@@ -14,7 +14,6 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from schemas.game import (
-    EscapeClue,
     EscapeMode,
     EscapeRoom,
     FeedbackMode,
@@ -285,7 +284,7 @@ class AnswerSubmit(_ApiModel):
     player_id: UUID
     player_name: str = Field(min_length=1, max_length=40)
     item_ref: str = Field(
-        pattern=r"^(?:[qp][1-9][0-9]*|r[1-9]_(?:door|[ABC]|q[1-9][0-9]*))$",
+        pattern=r"^(?:[qp][1-9][0-9]*|r[1-9]_(?:puzzle|q[1-9][0-9]*))$",
         max_length=10,
     )
     given: GivenAnswer
@@ -318,7 +317,6 @@ class EscapeState(_ApiModel):
     door_attempts: int = 0
     room_ready: bool = False
     finished: bool = False
-    own_clue: EscapeClue | None = None
     members: list[EscapeTeamMember] = Field(default_factory=list)
     game: PublicEscapeRoomGame | None = None
 
@@ -364,7 +362,6 @@ class AnswerFeedback(_ApiModel):
     explanation: str
     points: int
     total_score: int
-    clue: EscapeClue | None = None
     door_opened: bool = False
     item_gained: str | None = None
     room_ready: bool = False
@@ -587,17 +584,31 @@ class ResultEscapeQuestion(_ApiModel):
     question: ResultQuestion
 
 
+class ResultEscapeClueSet(_ApiModel):
+    seat: str
+    lines: list[str] = Field(default_factory=list)
+
+
+class ResultEscapePuzzle(_ApiModel):
+    kind: str = "code"
+    prompt: str
+    answer: str
+    explanation: str
+    clues: list[ResultEscapeClueSet] = Field(default_factory=list)
+    solved: int = 0
+
+
 class ResultEscapeRoom(_ApiModel):
     id: str
     ordinal: int
     name: str
     intro: str
     door_label: str
-    door_code: str | None = None
     item_id: str
     item_name: str
     item_description: str
     questions: list[ResultEscapeQuestion] = Field(default_factory=list)
+    puzzle: ResultEscapePuzzle | None = None
 
 
 class ResultsView(_ApiModel):

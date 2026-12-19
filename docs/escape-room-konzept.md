@@ -421,69 +421,58 @@ bei `match_pairs`, deshalb bleibt der Escape Room geparkt.
 
 ## 8. Gruppenmodus (`mode: "team"`)
 
-**Entschieden am 19.12.2026.** Der Escape Room kann zusätzlich als Team von
-2 bis 3 Personen gespielt werden. Der Kern ist eine **Informationslücke**: Jede
-Person hat im Raum eigene Fragen, jede richtige Antwort liefert ein
-**Schlüsselfragment**, und die Tür öffnet sich nur mit dem Code aus allen
-Fragmenten. Person A kennt die Ziffer für B, B kennt die Ziffer für A. Geredet
-wird im Klassenzimmer, nicht im Spiel.
+**Entschieden am 19.12.2026, überarbeitet am 19.12.2026.** Der Escape Room kann
+zusätzlich als Team von 2 bis 3 Personen gespielt werden. Der Kern ist ein
+**gemeinsames Rätsel mit verteilten Hinweisen**: Jeder Raum hat genau ein
+Rätsel, das alle sehen, aber jede Person kennt nur ihre eigenen Hinweise. Erst
+alle Hinweise zusammen ergeben die Lösung, und die öffnet die Tür für das ganze
+Team. Niemand kann ein Rätsel allein lösen, die Gruppe muss sich absprechen.
 
 ### 8.1 Ablauf
 
 1. Die Lehrkraft wählt beim Anlegen `mode: "team"` und `team_size` (2 oder 3).
    `mode: "solo"` ist der bisherige Ablauf aus §2 und bleibt unverändert.
 2. `/play/{id}` zeigt zuerst die Teamauswahl. Die erste Person legt ein Team an
-   und bekommt einen Beitrittscode (6 Zeichen, eindeutig je Spiel). Die übrigen
-   Personen geben Name und Code ein und belegen Sitz B bzw. C.
-3. Jede Person sieht nur ihre eigenen Fragen und die eigene Sitzkennung. Der
-   Raum hat so viele Fragen wie Sitze, genau eine pro Sitz.
-4. Eine richtige Antwort liefert ein Schlüsselfragment, das nur die lösende
-   Person sieht, zum Beispiel „Ziffer 1 = 4“.
-5. Das Türschloss zeigt ein Feld pro Sitz, in fester Reihenfolge. Wer den Code
-   zusammensetzt, tippt ihn ein; die Tür öffnet für das ganze Team.
-6. Fehlt eine Person, kann ein besetzter Sitz freigegeben werden (§8.4). Das
-   Team steckt nie fest.
+   und bekommt einen Beitrittscode (6 Zeichen, eindeutig je Spiel) sowie einen
+   Team-Link und QR-Code (`/play/{id}?team=CODE`). Die übrigen Personen öffnen
+   Link oder QR und sind automatisch im Team; einen Code tippt niemand ein.
+3. Jede Person sieht im Raum denselben Rätsel Prompt und nur ihre eigenen
+   Hinweiszeilen. Der Teamstatus zeigt, wer dabei ist.
+4. Falsche Lösungen kosten nichts und dürfen wiederholt werden
+   (`door_attempts` zählt Fehlversuche). Die richtige Lösung öffnet die Tür für
+   alle, gibt jedem 2 Punkte und den Gegenstand des Raums.
+5. Fehlt eine Person, kann ein Sitz freigegeben werden (§8.4). Seine Hinweise
+   werden dann für alle sichtbar.
 
 ### 8.2 Schema
 
-`EscapeRoomGame` bekommt `mode: "solo" | "team"` und bei `team` die Felder
-`team_size` (2 oder 3) und pro Raum `seats` statt einer gemeinsamen Fragenliste:
+`EscapeRoomGame` hat `mode: "solo" | "team"` und bei `team` die Felder
+`team_size` (2 oder 3) und pro Raum `puzzle` statt einer Fragenliste:
 
 ```jsonc
 {
   "schema_version": 2,
-  "game_id": "uuid",
   "type": "escape_room",
   "mode": "team",
   "team_size": 2,
-  "title": "Die drei Kammern der Photosynthese",
-  "content_language": "de",
-  "ui_language": "de",
-  "grade_level": "Klasse 7",
   "rooms": [
     {
       "id": "r1",
       "ordinal": 1,
       "name": "Die dunkle Kammer",
       "intro": "Du erwachst in einem Raum ohne Licht.",
-      "seats": [
-        {
-          "seat": "A",
-          "question": { "ordinal": 1, "type": "single_choice", "prompt": "…", "options": [], "correct_index": 2, "explanation": "…" },
-          "clue": { "value": "4", "text": "Ziffer 1 ist 4." }
-        },
-        {
-          "seat": "B",
-          "question": { "ordinal": 2, "type": "short_answer", "prompt": "…", "accepted_answers": ["…"], "explanation": "…" },
-          "clue": { "value": "7", "text": "Ziffer 2 ist 7." }
-        }
-      ],
-      "door": {
-        "label": "Tür zur nächsten Kammer",
-        "locked_text": "Die Tür öffnet sich nur mit beiden Ziffern.",
-        "open_text": "Ein Klicken, die Tür schwingt auf.",
-        "code": "47"
+      "puzzle": {
+        "kind": "code",                    // "code" oder "cipher"
+        "prompt": "Findet den zweistelligen Code für das erste Schloss.",
+        "answer": "47",
+        "explanation": "Vier Himmelsrichtungen und sieben Wochentage ergeben 47.",
+        "cipher_shift": null,
+        "clues": [
+          { "seat": "A", "lines": ["Die erste Ziffer ist die Zahl der Himmelsrichtungen."] },
+          { "seat": "B", "lines": ["Die zweite Ziffer ist die Zahl der Wochentage."] }
+        ]
       },
+      "door": { "label": "Tür zur grünen Kammer", "locked_text": "…", "open_text": "…" },
       "item": { "id": "i1", "name": "Blattlinse", "description": "…" }
     }
   ],
@@ -491,146 +480,67 @@ wird im Klassenzimmer, nicht im Spiel.
 }
 ```
 
-Regeln, die der Validator zusätzlich prüft:
+Regeln, die der Validator prüft:
 
-1. `team_size` ist 2 oder 3, `seats` hat genau `team_size` Einträge mit `seat`
-   `A`, `B`, `C` in dieser Reihenfolge.
-2. `door.code` ist die Verkettung der `clue.value` in Sitzreihenfolge, jedes
-   Fragment hat 1 bis 2 Zeichen, der Code also 2 bis 6 Zeichen.
-3. Kein einzelnes Fragment enthält den ganzen Code, kein Fragment ist leer,
-   die Fragmente sind paarweise verschieden.
-4. Die Fragen je Sitz erfüllen die bestehenden Regeln ihres Fragetyps, keine
-   zwei identischen `prompt`-Texte im Spiel.
-
-Damit ist die Kombination maschinell geprüft und nicht dem Modell überlassen.
+1. `team_size` ist 2 oder 3, `clues` hat genau `team_size` Einträge mit `seat`
+   `A`, `B`, `C` in dieser Reihenfolge, je 1 bis 4 Zeilen (höchstens 200 Zeichen).
+2. `answer` hat 2 bis 12 Zeichen (Buchstaben und Ziffern), steht weder im
+   `prompt` noch in einer Hinweiszeile wörtlich.
+3. `kind: "cipher"`: `answer` nur Buchstaben und Ziffern, `cipher_shift` 1 bis 25.
+   Das Modell schreibt `{{encoded}}` als Platzhalter in genau eine Hinweiszeile
+   eines Sitzes; der Server ersetzt ihn durch die Caesar-verschlüsselte Lösung.
+   Die anderen Sitze bekommen den Schlüssel oder Teilhinweise. Das
+   Klartextwort selbst darf in keiner Hinweiszeile stehen.
+4. `kind: "code"`: `cipher_shift` bleibt leer. Die Hinweise zusammen müssen die
+   Lösung eindeutig bestimmen, ein Sitz allein reicht nicht.
+5. Die Räume sind `r1` bis `r3`, Namen eindeutig, keine zwei Rätsel mit
+   demselben Prompt.
 
 ### 8.3 Sichtbarkeit pro Sitz
 
-`to_public(seat)` entfernt alles, was nicht zu diesem Sitz gehört:
-
-- **Sichtbar:** Räume, Türen, Gegenstände, die eigene Frage, die eigene
-  Sitzkennung und die Zahl der Fragen je Sitz. Das Türschloss zeigt ein Feld
-  pro Sitz mit Beschriftung („Sitz A“, „Sitz B“), aber keinen Wert.
-- **Nie in `/play`:** `door.code`, `clue.value` und `clue.text` aller Sitze,
-  die Fragen anderer Sitze, Lösungen und Erklärungen vor der Antwort.
-- **Eigenes Fragment:** kommt erst in der Antwort auf die eigene richtige Frage,
-  also im selben Moment wie die Erklärung.
-- **Teamstatus:** `GET /state` zeigt, welcher Sitz besetzt ist, wie viele
-  Fragen ein Sitz gelöst hat und wer welchen Raum erreicht hat. Keine Inhalte
-  fremder Fragen und keine fremden Fragmente.
-
-Ohne Anmeldung ist `player_id` wie heute vom Client erzeugt; ein Teamcode ist
-die einzige Hürde. Das ist dieselbe Vertrauensstufe wie beim Quiz und für den
-Unterricht ausreichend.
+`to_public(seat, released_seats)` zeigt nur die Hinweise der eigenen Sitzes und
+freigegebener Sitze. `answer`, `explanation` und fremde Hinweise verlassen das
+Backend nie vor der richtigen Lösung. Der Teamstatus in `GET /state` zeigt
+Besetzung, gelöste Räume und Fortschritt, keine fremden Hinweise.
 
 ### 8.4 Teamzustand und Endpunkte
 
-Neue Tabellen, in einer eigenen Migration, mit Kaskade am Spiel:
-
-```sql
-teams (
-  id          uuid primary key,
-  game_id     uuid not null references games(id) on delete cascade,
-  code        text not null,                 -- Beitrittscode, 6 Zeichen
-  created_at  timestamptz not null default now(),
-  unique (game_id, code)
-)
-
-team_progress (
-  game_id         uuid not null references games(id) on delete cascade,
-  team_id         uuid not null references teams(id) on delete cascade,
-  current_room    text not null default 'r1',
-  unlocked_rooms  jsonb not null default '["r1"]',
-  solved_items    jsonb not null default '[]', -- ["A:r1", "B:r1", ...]
-  released_seats  jsonb not null default '[]', -- ["C"] freigegebene Sitze
-  inventory       jsonb not null default '[]', -- gemeinsames Inventar
-  door_attempts   int not null default 0,      -- Fehlversuche am Schloss
-  updated_at      timestamptz not null default now(),
-  primary key (game_id, team_id)
-)
-```
-
-`player_state` aus §5 bekommt zusätzlich `team_id uuid` und `seat text`. Pro
-Team ist genau ein Sitz je `player_id` gebunden, ein Sitz höchstens einmal
-besetzt.
+Tabellen `teams` und `team_progress` (inklusive `released_seats` und
+`door_attempts` als Fehlversuche der Rätsel) sowie `player_state` mit `team_id`
+und `seat` wie bisher.
 
 | Methode | Pfad | Zweck |
 |---|---|---|
 | `POST` | `/api/games/{id}/teams` | Team anlegen, Sitz A belegen, Code zurückgeben |
-| `POST` | `/api/games/{id}/teams/join` | Mit Code beitreten, nächsten freien Sitz belegen |
-| `POST` | `/api/games/{id}/teams/release-seat` | Einen Sitz freigeben (§8.4 unten) |
-| `GET` | `/api/games/{id}/state` | wie §5.2, erweitert um Team, Sitz und Teamstatus |
-| `POST` | `/api/answers` | eigene Frage (`r1_A`) oder Tür (`r1_door`) |
-
-Fehlerfälle, die Tests abdecken: unbekannter Code 404 `team_not_found`,
-volles Team 409 `team_full`, doppelter Sitz 409 `seat_taken`, Beitritt zu
-einem `solo`-Spiel 409 `mode_not_supported`, Tür eines gesperrten Raums 409
-`room_locked`, falscher Code zählt `door_attempts` hoch und kostet nichts.
-
-**Türantwort:** `item_ref: "r1_door"`, `given: {"code": "47"}`. Das Backend
-prüft gegen `door.code`, öffnet bei Treffer die Tür für das ganze Team und
-rückt `current_room` vor. Die Antwort enthält wie in §5.2 `door_opened`,
-`item_gained`, `state` und zusätzlich den Teamstatus.
-
-**Sitz freigeben:** Jede:r Teamkollege kann einen Sitz freigeben, der noch
-nicht besetzt ist, oder auf Wunsch einen besetzten (etwa wenn jemand geht).
-Die Fragen des Sitzes wandern dann zu der Person, die freigibt, und das
-Fragment wird direkt nach der richtigen Antwort angezeigt. Der freigegebene
-Sitz bekommt kein Fragment geschenkt, sonst wäre der Gruppenmodus mit einem
-Klick umgehbar. Die Auswertung nennt freigegebene Sitze.
+| `POST` | `/api/games/{id}/teams/join` | Mit Code aus dem Team-Link beitreten |
+| `POST` | `/api/games/{id}/teams/release-seat` | Einen Sitz freigeben |
+| `GET` | `/api/games/{id}/state` | Zustand und Sitzsicht laden |
+| `POST` | `/api/answers` | Rätsel lösen (`r1_puzzle`, `given: {"text": "47"}`) |
 
 ### 8.5 Punkte
 
-- **Persönlich:** 1 Punkt je richtig gelöster eigener Frage, wie im Quiz.
-- **Teambonus:** 2 Punkte je geöffneter Tür für jedes Mitglied des Teams.
-- **Fehlversuche** an der Tür kosten keine Punkte und stehen in `door_attempts`
-  für die Auswertung.
+2 Punkte für jede Person je gelöstem Rätsel, Fehlversuche kosten nichts.
 
 ### 8.6 Generierung
 
-Der Prompt erzeugt Raum für Raum und Sitz für Sitz, gibt den bisherigen
-Verlauf mit und liefert je Sitz Frage plus Fragment sowie den Türcode. Die
-Validierung aus §8.2 läuft vor dem Speichern; schlägt sie fehl, greift der
-übliche Retry. Ein eigener Eval-Fall prüft, dass die Fragmente allein nichts
-verraten und die drei Räume eine Geschichte erzählen. Latenz bleibt beim Ziel
-aus §4 (unter 20 Sekunden), weil 2 bis 3 Fragen pro Raum nicht mehr sind als
-die 3 aus der Solo Version.
+Der Prompt erzeugt alle drei Räume mit gemeinsamen Rätseln, verteilten
+Hinweisen und mindestens einem `cipher` und einem `code`. Der Validator prüft
+die Regeln aus §8.2; schlägt das fehl, greift der Retry. Der Eval-Fall
+(`python -m eval.run --escape-room`) misst Gültigkeit, Hinweise pro Sitz,
+Cipher-Anteil und ob eine Lösung im Prompt oder in Hinweisen steht.
 
 ### 8.7 Renderer
 
-Neue Bausteine in der Registry unter `escape_room`:
-
-1. **Teamlobby:** „Team erstellen“ und „Team beitreten“ mit Codefeld, danach
-   Code groß und lesbar für die Weitergabe an Mitschüler:innen.
-2. **Raumansicht:** wie §6.1, aber mit eigener Frage und Sitzkennung. Der
-   Teamstatus zeigt pro Sitz „besetzt / frei“ und den Fortschritt als Punkte.
-3. **Türschloss:** ein Feld je Sitz mit Beschriftung, ein großer Button
-   „Tür öffnen“, Fehlermeldung ohne Verrat, wie viele Versuche es schon gab.
-4. **Schlüsselfragment:** nach richtiger Antwort als hervorgehobene Karte mit
-   dem Hinweis „Sag deinem Team die Ziffer“. Barrierefrei über `aria-live`.
-5. **Sitz freigeben:** sekundärer Button mit Bestätigung, deutlich als Notfall
-   gekennzeichnet, damit niemand versehentlich die Aufgabe übernimmt.
-
-Mobil zuerst, Touch und Tastatur wie §6.2, keine Animationen, die vom Reden
-ablenken.
+Die Raumansicht zeigt das gemeinsame Rätsel mit eigenem Prompt, den eigenen
+Hinweiskarten (freigegebene Sitze beschriftet), einem Antwortfeld und dem
+Fehlversuchszähler. Nach der richtigen Lösung erscheint die Erklärung und der
+neue Gegenstand, dann der nächste Raum. Dazu Teamlobby mit QR-Code und
+Team-Link, Teamstatus, Sitz freigeben und Inventar.
 
 ### 8.8 Aufwand
 
-Zusätzlich zur Schätzung aus §7:
-
-| Baustein | Aufwand |
-|---|---|
-| Schema `mode`/`seats`/`clue`, Validierung, Export, Tests | 0,5 Tag |
-| Prompt und Eval Fall für den Gruppenmodus | 0,5 Tag |
-| Migration `teams`/`team_progress`, Teamendpunkte, Tests | 1 Tag |
-| Türlogik, Sitz freigeben, Punkte, Teamstatus in `GET /state` | 0,5 Tag |
-| Renderer: Lobby, Türschloss, Fragmentkarte, Teamstatus | 1 Tag |
-| Politur, Barrierefreiheit, Auswertung | 0,5 Tag |
-| **Summe zusätzlich** | **4 Tage** |
-
-Der Escape Room kommt damit auf 10 bis 10,5 Tage. Der Gruppenmodus ist der
-eigentliche Grund, den Escape Room überhaupt zu bauen; die Solo Version ist
-der Sonderfall mit einem Sitz und fällt fast kostenlos ab.
+Umgesetzt auf dem Branch `feat/escape-room-gruppenmodus`: Schema, Validator,
+Generierung, Zustand, Türlogik, Renderer, Anlegen, Auswertung und Eval-Fall.
 
 ---
 

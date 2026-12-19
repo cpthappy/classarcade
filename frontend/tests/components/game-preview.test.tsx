@@ -512,7 +512,7 @@ describe("GamePreview", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Verbindung");
   });
 
-  it("zeigt Escape Room Räume mit Sitzfragen, Fragmenten und Türcode", async () => {
+  it("zeigt Escape Room Räume mit verteilten Hinweisen und Lösung", async () => {
     saveResultToken(GAME_ID, TOKEN);
     const escapeView: FullGameView = {
       status: "ready",
@@ -537,37 +537,20 @@ describe("GamePreview", () => {
             ordinal: 1,
             name: "Die dunkle Kammer",
             intro: "Du erwachst in einem Raum ohne Licht.",
-            seats: [
-              {
-                seat: "A",
-                question: {
-                  ordinal: 1,
-                  type: "single_choice",
-                  prompt: "Sitz A Frage: Welcher Teil fängt Licht ein?",
-                  options: ["Wurzel", "Stängel", "Blatt", "Blüte"],
-                  correct_index: 2,
-                  explanation: "Das Blatt enthält Chloroplasten.",
-                },
-                clue: { value: "4", text: "Ziffer 1 ist 4." },
-              },
-              {
-                seat: "B",
-                question: {
-                  ordinal: 2,
-                  type: "single_choice",
-                  prompt: "Sitz B Frage: Was nimmt die Pflanze auf?",
-                  options: ["CO2", "Sand", "Stein"],
-                  correct_index: 0,
-                  explanation: "CO2 wird gebraucht.",
-                },
-                clue: { value: "7", text: "Ziffer 2 ist 7." },
-              },
-            ],
+            puzzle: {
+              kind: "code",
+              prompt: "Findet den Code für das erste Schloss.",
+              answer: "47",
+              explanation: "Vier und sieben ergeben 47.",
+              clues: [
+                { seat: "A", lines: ["Die erste Ziffer ist die Zahl der Himmelsrichtungen."] },
+                { seat: "B", lines: ["Die zweite Ziffer ist die Zahl der Wochentage."] },
+              ],
+            },
             door: {
               label: "Tür zur nächsten Kammer",
-              locked_text: "Die Tür bleibt zu, bis alle Fragen gelöst sind.",
+              locked_text: "Die Tür bleibt zu, bis das Rätsel gelöst ist.",
               open_text: "Ein Klicken, die Tür schwingt auf.",
-              code: "47",
             },
             item: {
               id: "i1",
@@ -585,8 +568,15 @@ describe("GamePreview", () => {
     expect(await screen.findByText("Die drei Kammern")).toBeInTheDocument();
     expect(screen.getByText("1 von 3 Räumen fertig")).toBeInTheDocument();
     expect(screen.getByText("Die dunkle Kammer")).toBeInTheDocument();
-    expect(screen.getByText("Sitz A Frage: Welcher Teil fängt Licht ein?")).toBeInTheDocument();
-    expect(screen.getByText("Sitz B · Fragment 7")).toBeInTheDocument();
+    expect(
+      screen.getByText("Findet den Code für das erste Schloss."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Die erste Ziffer ist die Zahl der Himmelsrichtungen."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Die zweite Ziffer ist die Zahl der Wochentage."),
+    ).toBeInTheDocument();
     expect(screen.getByText("47")).toBeInTheDocument();
     expect(screen.getByText(/Blattlinse/)).toBeInTheDocument();
   });

@@ -198,17 +198,6 @@
           "title": "Total Score",
           "type": "integer"
         },
-        "clue": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/EscapeClue"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
         "door_opened": {
           "default": false,
           "title": "Door Opened",
@@ -278,7 +267,7 @@
         },
         "item_ref": {
           "maxLength": 10,
-          "pattern": "^(?:[qp][1-9][0-9]*|r[1-9]_(?:door|[ABC]|q[1-9][0-9]*))$",
+          "pattern": "^(?:[qp][1-9][0-9]*|r[1-9]_(?:puzzle|q[1-9][0-9]*))$",
           "title": "Item Ref",
           "type": "string"
         },
@@ -429,29 +418,34 @@
       "title": "ErrorEnvelope",
       "type": "object"
     },
-    "EscapeClue": {
+    "EscapeClueSet": {
       "additionalProperties": false,
-      "description": "Schlüsselfragment eines Sitzes — nur die lösende Person sieht es.",
+      "description": "Hinweiszeilen eines Sitzes für das gemeinsame Rätsel.",
       "properties": {
-        "value": {
-          "description": "Fragment, 1 bis 2 Zeichen",
-          "pattern": "^[A-Za-z0-9]{1,2}$",
-          "title": "Value",
+        "seat": {
+          "enum": [
+            "A",
+            "B",
+            "C"
+          ],
+          "title": "Seat",
           "type": "string"
         },
-        "text": {
-          "description": "Kurzer Satz zum Fragment",
-          "maxLength": 200,
-          "minLength": 1,
-          "title": "Text",
-          "type": "string"
+        "lines": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Lines",
+          "type": "array"
         }
       },
       "required": [
-        "value",
-        "text"
+        "seat",
+        "lines"
       ],
-      "title": "EscapeClue",
+      "title": "EscapeClueSet",
       "type": "object"
     },
     "EscapeDoor": {
@@ -474,20 +468,6 @@
           "minLength": 10,
           "title": "Open Text",
           "type": "string"
-        },
-        "code": {
-          "anyOf": [
-            {
-              "pattern": "^[A-Za-z0-9]{2,6}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Nur Gruppenmodus: Code aus allen Fragmenten; nie an Spieler:innen",
-          "title": "Code"
         }
       },
       "required": [
@@ -551,6 +531,70 @@
       "title": "EscapeItem",
       "type": "object"
     },
+    "EscapePuzzle": {
+      "additionalProperties": false,
+      "description": "Gemeinsames Rätsel eines Raums im Gruppenmodus mit verteilten Hinweisen.\n\nAlle sehen denselben Prompt, jede Person aber nur ihre eigenen Hinweise.\nDie gemeinsame Lösung öffnet die Tür.",
+      "properties": {
+        "kind": {
+          "default": "code",
+          "enum": [
+            "cipher",
+            "code"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "prompt": {
+          "maxLength": 400,
+          "minLength": 10,
+          "title": "Prompt",
+          "type": "string"
+        },
+        "clues": {
+          "items": {
+            "$ref": "#/$defs/EscapeClueSet"
+          },
+          "maxItems": 3,
+          "minItems": 2,
+          "title": "Clues",
+          "type": "array"
+        },
+        "answer": {
+          "description": "Gemeinsame Lösung; öffnet die Tür",
+          "pattern": "^[A-Za-z0-9ÄÖÜäöüß]{2,12}$",
+          "title": "Answer",
+          "type": "string"
+        },
+        "explanation": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Explanation",
+          "type": "string"
+        },
+        "cipher_shift": {
+          "anyOf": [
+            {
+              "maximum": 25,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cipher Shift"
+        }
+      },
+      "required": [
+        "prompt",
+        "clues",
+        "answer",
+        "explanation"
+      ],
+      "title": "EscapePuzzle",
+      "type": "object"
+    },
     "EscapeRoom": {
       "additionalProperties": false,
       "properties": {
@@ -596,21 +640,17 @@
           "description": "Nur Einzelspieler: 2 bis 4 Fragen je Raum",
           "title": "Questions"
         },
-        "seats": {
+        "puzzle": {
           "anyOf": [
             {
-              "items": {
-                "$ref": "#/$defs/EscapeSeat"
-              },
-              "type": "array"
+              "$ref": "#/$defs/EscapePuzzle"
             },
             {
               "type": "null"
             }
           ],
           "default": null,
-          "description": "Nur Gruppenmodus: genau team_size Sitze",
-          "title": "Seats"
+          "description": "Nur Gruppenmodus: ein gemeinsames Rätsel mit verteilten Hinweisen"
         },
         "door": {
           "$ref": "#/$defs/EscapeDoor"
@@ -628,34 +668,6 @@
         "item"
       ],
       "title": "EscapeRoom",
-      "type": "object"
-    },
-    "EscapeSeat": {
-      "additionalProperties": false,
-      "description": "Ein Sitz im Gruppenmodus: eigene Frage plus Fragment für die Tür.",
-      "properties": {
-        "seat": {
-          "enum": [
-            "A",
-            "B",
-            "C"
-          ],
-          "title": "Seat",
-          "type": "string"
-        },
-        "question": {
-          "$ref": "#/$defs/QuizQuestion"
-        },
-        "clue": {
-          "$ref": "#/$defs/EscapeClue"
-        }
-      },
-      "required": [
-        "seat",
-        "question",
-        "clue"
-      ],
-      "title": "EscapeSeat",
       "type": "object"
     },
     "EscapeState": {
@@ -784,17 +796,6 @@
           "default": false,
           "title": "Finished",
           "type": "boolean"
-        },
-        "own_clue": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/EscapeClue"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
         },
         "members": {
           "items": {
@@ -1041,17 +1042,6 @@
         "total_score": {
           "title": "Total Score",
           "type": "integer"
-        },
-        "clue": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/EscapeClue"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
         },
         "door_opened": {
           "default": false,
@@ -2347,6 +2337,33 @@
       "title": "PublicBlank",
       "type": "object"
     },
+    "PublicEscapeClueSet": {
+      "additionalProperties": false,
+      "properties": {
+        "seat": {
+          "enum": [
+            "A",
+            "B",
+            "C"
+          ],
+          "title": "Seat",
+          "type": "string"
+        },
+        "lines": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Lines",
+          "type": "array"
+        }
+      },
+      "required": [
+        "seat",
+        "lines"
+      ],
+      "title": "PublicEscapeClueSet",
+      "type": "object"
+    },
     "PublicEscapeDoor": {
       "additionalProperties": false,
       "properties": {
@@ -2369,6 +2386,37 @@
         "open_text"
       ],
       "title": "PublicEscapeDoor",
+      "type": "object"
+    },
+    "PublicEscapePuzzle": {
+      "additionalProperties": false,
+      "description": "Spieler-Sicht des Rätsels: Prompt und sichtbare Hinweise, keine Lösung.",
+      "properties": {
+        "kind": {
+          "default": "code",
+          "enum": [
+            "cipher",
+            "code"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "prompt": {
+          "title": "Prompt",
+          "type": "string"
+        },
+        "clues": {
+          "items": {
+            "$ref": "#/$defs/PublicEscapeClueSet"
+          },
+          "title": "Clues",
+          "type": "array"
+        }
+      },
+      "required": [
+        "prompt"
+      ],
+      "title": "PublicEscapePuzzle",
       "type": "object"
     },
     "PublicEscapeRoom": {
@@ -2397,12 +2445,16 @@
           "title": "Questions",
           "type": "array"
         },
-        "seats": {
-          "items": {
-            "$ref": "#/$defs/PublicEscapeSeat"
-          },
-          "title": "Seats",
-          "type": "array"
+        "puzzle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicEscapePuzzle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "door": {
           "$ref": "#/$defs/PublicEscapeDoor"
@@ -2424,7 +2476,7 @@
     },
     "PublicEscapeRoomGame": {
       "additionalProperties": false,
-      "description": "Spieler-Sicht des Escape Rooms — ohne Lösungen, Code und Fragmente.",
+      "description": "Spieler-Sicht des Escape Rooms — ohne Lösungen und fremde Hinweise.",
       "properties": {
         "schema_version": {
           "const": 2,
@@ -2513,36 +2565,6 @@
         "exit"
       ],
       "title": "PublicEscapeRoomGame",
-      "type": "object"
-    },
-    "PublicEscapeSeat": {
-      "additionalProperties": false,
-      "properties": {
-        "seat": {
-          "enum": [
-            "A",
-            "B",
-            "C"
-          ],
-          "title": "Seat",
-          "type": "string"
-        },
-        "question": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/PublicQuestion"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        }
-      },
-      "required": [
-        "seat"
-      ],
-      "title": "PublicEscapeSeat",
       "type": "object"
     },
     "PublicMatchLeft": {
@@ -3392,6 +3414,27 @@
       "title": "ReleaseSeat",
       "type": "object"
     },
+    "ResultEscapeClueSet": {
+      "additionalProperties": false,
+      "properties": {
+        "seat": {
+          "title": "Seat",
+          "type": "string"
+        },
+        "lines": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Lines",
+          "type": "array"
+        }
+      },
+      "required": [
+        "seat"
+      ],
+      "title": "ResultEscapeClueSet",
+      "type": "object"
+    },
     "ResultEscapeMember": {
       "additionalProperties": false,
       "properties": {
@@ -3444,6 +3487,47 @@
         "seat"
       ],
       "title": "ResultEscapeMember",
+      "type": "object"
+    },
+    "ResultEscapePuzzle": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "default": "code",
+          "title": "Kind",
+          "type": "string"
+        },
+        "prompt": {
+          "title": "Prompt",
+          "type": "string"
+        },
+        "answer": {
+          "title": "Answer",
+          "type": "string"
+        },
+        "explanation": {
+          "title": "Explanation",
+          "type": "string"
+        },
+        "clues": {
+          "items": {
+            "$ref": "#/$defs/ResultEscapeClueSet"
+          },
+          "title": "Clues",
+          "type": "array"
+        },
+        "solved": {
+          "default": 0,
+          "title": "Solved",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "prompt",
+        "answer",
+        "explanation"
+      ],
+      "title": "ResultEscapePuzzle",
       "type": "object"
     },
     "ResultEscapeQuestion": {
@@ -3523,18 +3607,6 @@
           "title": "Door Label",
           "type": "string"
         },
-        "door_code": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Door Code"
-        },
         "item_id": {
           "title": "Item Id",
           "type": "string"
@@ -3553,6 +3625,17 @@
           },
           "title": "Questions",
           "type": "array"
+        },
+        "puzzle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResultEscapePuzzle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [

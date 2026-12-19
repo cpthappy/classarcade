@@ -48,15 +48,15 @@ mit derselben Validierung wie die App und misst:
 
 | Kennzahl | Bedeutung |
 |---|---|
-| gültig | der ganze Escape Room besteht das Schema (Räume, Sitze, Fragmente, Code) |
+| gültig | der ganze Escape Room besteht das Schema (Räume, Hinweise je Sitz, Lösung, Cipher) |
 | Versuche | Modellaufrufe inklusive Retry |
 | Gesamt | Sekunden bis der Raum steht |
-| eigenes Fragment | Sitze, deren eigenes Fragment wörtlich in der eigenen Frage, Option oder Erklärung steht (Ziel 0) |
-| fremdes Fragment | Sitze, deren Prompt ein Fragment eines anderen Sitzes im selben Raum nennt (Ziel 0) |
-| Fragment im Clue-Text | Sitze, deren `clue.text` das eigene Fragment nennt (so gedacht, daher nur Kennzahl) |
+| Rätsel | Anzahl Räume mit gemeinsamem Rätsel |
+| Cipher | Anteil der Rätsel, die eine Caesar-Geheimbotschaft sind |
+| Lösung im Hinweis | Rätsel, deren Lösung wörtlich in einer Hinweiszeile oder im Prompt steht (Ziel 0, der Validator erzwingt es) |
 
-Mit Judge wird jede Sitzfrage zusätzlich nach derselben Rubrik wie Quizfragen
-bewertet. Ein Lauf schreibt `eval/results/eval-escape-<zeitstempel>.json`.
+Die Judge Rubrik ist auf Quizfragen zugeschnitten und wird hier nicht
+aufgerufen. Ein Lauf schreibt `eval/results/eval-escape-<zeitstempel>.json`.
 
 ## Judge und Rubrik
 

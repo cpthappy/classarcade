@@ -71,6 +71,33 @@
       "title": "PublicBlank",
       "type": "object"
     },
+    "PublicEscapeClueSet": {
+      "additionalProperties": false,
+      "properties": {
+        "seat": {
+          "enum": [
+            "A",
+            "B",
+            "C"
+          ],
+          "title": "Seat",
+          "type": "string"
+        },
+        "lines": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Lines",
+          "type": "array"
+        }
+      },
+      "required": [
+        "seat",
+        "lines"
+      ],
+      "title": "PublicEscapeClueSet",
+      "type": "object"
+    },
     "PublicEscapeDoor": {
       "additionalProperties": false,
       "properties": {
@@ -93,6 +120,37 @@
         "open_text"
       ],
       "title": "PublicEscapeDoor",
+      "type": "object"
+    },
+    "PublicEscapePuzzle": {
+      "additionalProperties": false,
+      "description": "Spieler-Sicht des Rätsels: Prompt und sichtbare Hinweise, keine Lösung.",
+      "properties": {
+        "kind": {
+          "default": "code",
+          "enum": [
+            "cipher",
+            "code"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "prompt": {
+          "title": "Prompt",
+          "type": "string"
+        },
+        "clues": {
+          "items": {
+            "$ref": "#/$defs/PublicEscapeClueSet"
+          },
+          "title": "Clues",
+          "type": "array"
+        }
+      },
+      "required": [
+        "prompt"
+      ],
+      "title": "PublicEscapePuzzle",
       "type": "object"
     },
     "PublicEscapeRoom": {
@@ -121,12 +179,16 @@
           "title": "Questions",
           "type": "array"
         },
-        "seats": {
-          "items": {
-            "$ref": "#/$defs/PublicEscapeSeat"
-          },
-          "title": "Seats",
-          "type": "array"
+        "puzzle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicEscapePuzzle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "door": {
           "$ref": "#/$defs/PublicEscapeDoor"
@@ -144,36 +206,6 @@
         "item"
       ],
       "title": "PublicEscapeRoom",
-      "type": "object"
-    },
-    "PublicEscapeSeat": {
-      "additionalProperties": false,
-      "properties": {
-        "seat": {
-          "enum": [
-            "A",
-            "B",
-            "C"
-          ],
-          "title": "Seat",
-          "type": "string"
-        },
-        "question": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/PublicQuestion"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        }
-      },
-      "required": [
-        "seat"
-      ],
-      "title": "PublicEscapeSeat",
       "type": "object"
     },
     "PublicQuestion": {
@@ -346,7 +378,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "Spieler-Sicht des Escape Rooms — ohne Lösungen, Code und Fragmente.",
+  "description": "Spieler-Sicht des Escape Rooms — ohne Lösungen und fremde Hinweise.",
   "properties": {
     "schema_version": {
       "const": 2,

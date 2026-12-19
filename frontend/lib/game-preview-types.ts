@@ -39,22 +39,23 @@ export type PreviewQuestion = {
   hotspot?: HotspotArea | null;
 };
 
-export type PreviewEscapeClue = {
-  value: string;
-  text: string;
+export type PreviewEscapeClueSet = {
+  seat: string;
+  lines: string[];
 };
 
-export type PreviewEscapeSeat = {
-  seat: string;
-  question: PreviewQuestion;
-  clue: PreviewEscapeClue;
+export type PreviewEscapePuzzle = {
+  kind: "cipher" | "code";
+  prompt: string;
+  answer: string;
+  explanation: string;
+  clues: PreviewEscapeClueSet[];
 };
 
 export type PreviewEscapeDoor = {
   label: string;
   locked_text: string;
   open_text: string;
-  code?: string | null;
 };
 
 export type PreviewEscapeItem = {
@@ -69,7 +70,7 @@ export type PreviewEscapeRoom = {
   name: string;
   intro: string;
   questions?: PreviewQuestion[] | null;
-  seats?: PreviewEscapeSeat[] | null;
+  puzzle?: PreviewEscapePuzzle | null;
   door: PreviewEscapeDoor;
   item: PreviewEscapeItem;
 };

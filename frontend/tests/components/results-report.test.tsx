@@ -385,7 +385,7 @@ describe("ResultsReport mit allen Fragetypen", () => {
     );
   });
 
-  it("zeigt die Escape Room Auswertung mit Teams, Fragmenten und Türen", async () => {
+  it("zeigt die Escape Room Auswertung mit Teams und verteilten Hinweisen", async () => {
     const escapeView = {
       game: {
         game_id: "123e4567-e89b-12d3-a456-426614174000",
@@ -405,9 +405,9 @@ describe("ResultsReport mit allen Fragetypen", () => {
         {
           player_id: "223e4567-e89b-12d3-a456-426614174000",
           player_name: "Anna",
-          answered: 2,
-          correct: 2,
-          score: 3,
+          answered: 1,
+          correct: 1,
+          score: 2,
           answers: [],
           seat: "A",
           team_code: "K7M2QX",
@@ -417,9 +417,9 @@ describe("ResultsReport mit allen Fragetypen", () => {
         {
           player_id: "323e4567-e89b-12d3-a456-426614174000",
           player_name: "Ben",
-          answered: 2,
-          correct: 2,
-          score: 3,
+          answered: 1,
+          correct: 1,
+          score: 2,
           answers: [],
           seat: "B",
           team_code: "K7M2QX",
@@ -434,14 +434,14 @@ describe("ResultsReport mit allen Fragetypen", () => {
           code: "K7M2QX",
           current_room: "r2",
           unlocked_rooms: ["r1", "r2"],
-          solved_items: ["r1_A", "r1_B"],
+          solved_items: ["r1_puzzle"],
           released_seats: [],
           inventory: ["i1"],
           door_attempts: 1,
           finished: false,
           members: [
-            { seat: "A", player_id: "223e4567-e89b-12d3-a456-426614174000", player_name: "Anna", occupied: true, solved: 1, score: 3 },
-            { seat: "B", player_id: "323e4567-e89b-12d3-a456-426614174000", player_name: "Ben", occupied: true, solved: 1, score: 3 },
+            { seat: "A", player_id: "223e4567-e89b-12d3-a456-426614174000", player_name: "Anna", occupied: true, solved: 1, score: 2 },
+            { seat: "B", player_id: "323e4567-e89b-12d3-a456-426614174000", player_name: "Ben", occupied: true, solved: 1, score: 2 },
           ],
         },
       ],
@@ -452,39 +452,21 @@ describe("ResultsReport mit allen Fragetypen", () => {
           name: "Die dunkle Kammer",
           intro: "Du erwachst in einem Raum ohne Licht.",
           door_label: "Tür zur nächsten Kammer",
-          door_code: "47",
           item_id: "i1",
           item_name: "Blattlinse",
           item_description: "Eine Linse aus Blattgrün.",
-          questions: [
-            {
-              item_ref: "r1_A",
-              seat: "A",
-              clue_value: "4",
-              clue_text: "Ziffer 1 ist 4.",
-              question: {
-                ordinal: 1,
-                type: "single_choice",
-                skill: "recall",
-                prompt: "Welcher Teil fängt Licht ein?",
-                options: ["Wurzel", "Stängel", "Blatt", "Blüte"],
-                correct_index: 2,
-                correct_indices: null,
-                correct_order: null,
-                solution: null,
-                text: null,
-                blanks: null,
-                correct_value: null,
-                correct_blanks: null,
-                blank_counts: null,
-                explanation: "Das Blatt enthält Chloroplasten.",
-                answered: 1,
-                correct: 1,
-                correct_rate: 1,
-                given_counts: [0, 0, 1, 0],
-              },
-            },
-          ],
+          questions: [],
+          puzzle: {
+            kind: "code",
+            prompt: "Findet den Code für das erste Schloss.",
+            answer: "47",
+            explanation: "Vier und sieben ergeben 47.",
+            clues: [
+              { seat: "A", lines: ["Die erste Ziffer ist die Zahl der Himmelsrichtungen."] },
+              { seat: "B", lines: ["Die zweite Ziffer ist die Zahl der Wochentage."] },
+            ],
+            solved: 1,
+          },
         },
       ],
     };
@@ -495,10 +477,13 @@ describe("ResultsReport mit allen Fragetypen", () => {
     expect((await screen.findAllByText("Die drei Kammern")).length).toBeGreaterThan(0);
     expect(screen.getByText("Teams")).toBeInTheDocument();
     expect(screen.getByText("Team K7M2QX")).toBeInTheDocument();
-    expect(screen.getByText("Türcode 47")).toBeInTheDocument();
-    expect(screen.getByText("Sitz A · Fragment 4")).toBeInTheDocument();
-    expect(screen.getByText("Ziffer 1 ist 4.")).toBeInTheDocument();
     expect(screen.getByText("Türversuche: 1")).toBeInTheDocument();
+    expect(screen.getByText("Gemeinsames Rätsel · Code")).toBeInTheDocument();
+    expect(
+      screen.getByText("Die erste Ziffer ist die Zahl der Himmelsrichtungen."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("47")).toBeInTheDocument();
+    expect(screen.getByText("Gelöst von 1 Team")).toBeInTheDocument();
     expect(screen.getByText("Räume im Detail")).toBeInTheDocument();
   });
 

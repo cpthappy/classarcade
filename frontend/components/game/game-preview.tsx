@@ -316,53 +316,51 @@ function EscapeRooms({
               <p>
                 {room.door.label} · {room.door.locked_text}
               </p>
-              {mode === "team" && room.door.code ? (
-                <p>
-                  Türcode: <b>{room.door.code}</b>
-                </p>
-              ) : null}
             </div>
 
-            {mode === "team"
-              ? (room.seats ?? []).map((entry) => (
-                  <div key={entry.seat} className={styles.explanation}>
-                    <span className={styles.explanationLabel}>
-                      Sitz {entry.seat} · Fragment {entry.clue.value}
-                    </span>
-                    <p className={styles.prompt}>
-                      <RichText
-                        text={entry.question.prompt}
-                        format={entry.question.format}
-                        inline
-                      />
-                    </p>
-                    <QuestionAnswers question={entry.question} />
-                    <p className={styles.meta}>{entry.clue.text}</p>
-                    <RichText
-                      text={entry.question.explanation}
-                      format={entry.question.format}
-                    />
-                  </div>
-                ))
-              : (room.questions ?? []).map((question) => (
-                  <div key={question.ordinal} className={styles.explanation}>
-                    <span className={styles.explanationLabel}>
-                      Frage {question.ordinal}
-                    </span>
-                    <p className={styles.prompt}>
-                      <RichText
-                        text={question.prompt}
-                        format={question.format}
-                        inline
-                      />
-                    </p>
-                    <QuestionAnswers question={question} />
-                    <RichText
-                      text={question.explanation}
-                      format={question.format}
-                    />
+            {mode === "team" && room.puzzle ? (
+              <div className={styles.explanation}>
+                <span className={styles.explanationLabel}>
+                  Gemeinsames Rätsel ·{" "}
+                  {room.puzzle.kind === "cipher" ? "Geheimbotschaft" : "Code"}
+                </span>
+                <p className={styles.prompt}>{room.puzzle.prompt}</p>
+                {room.puzzle.clues.map((clue) => (
+                  <div key={clue.seat}>
+                    <p className={styles.meta}>Sitz {clue.seat}</p>
+                    <ul>
+                      {clue.lines.map((line, index) => (
+                        <li key={index}>{line}</li>
+                      ))}
+                    </ul>
                   </div>
                 ))}
+                <p>
+                  Lösung: <b>{room.puzzle.answer}</b>
+                </p>
+                <RichText text={room.puzzle.explanation} format="markdown" />
+              </div>
+            ) : (
+              (room.questions ?? []).map((question) => (
+                <div key={question.ordinal} className={styles.explanation}>
+                  <span className={styles.explanationLabel}>
+                    Frage {question.ordinal}
+                  </span>
+                  <p className={styles.prompt}>
+                    <RichText
+                      text={question.prompt}
+                      format={question.format}
+                      inline
+                    />
+                  </p>
+                  <QuestionAnswers question={question} />
+                  <RichText
+                    text={question.explanation}
+                    format={question.format}
+                  />
+                </div>
+              ))
+            )}
           </div>
         </li>
       ))}

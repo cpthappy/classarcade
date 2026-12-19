@@ -41,14 +41,23 @@ function room(ordinal: number, name: string): PublicEscapeRoom {
     ordinal,
     name,
     intro: `Du betrittst ${name} und siehst eine Pflanze.`,
-    questions: [question(1, `Frage 1 aus ${name}`), question(2, `Frage 2 aus ${name}`)],
-    seats: [
-      { seat: "A", question: question(1, `Sitz A in ${name}`) },
-      { seat: "B", question: null },
+    questions: [
+      question(1, `Frage 1 aus ${name}`),
+      question(2, `Frage 2 aus ${name}`),
     ],
+    puzzle: {
+      kind: ordinal === 2 ? "cipher" : "code",
+      prompt: `Gemeinsames Rätsel in ${name}`,
+      clues: [
+        {
+          seat: "A",
+          lines: [`Hinweis A aus ${name}`, `Zweiter Hinweis A aus ${name}`],
+        },
+      ],
+    },
     door: {
       label: `Tür aus ${name}`,
-      locked_text: "Die Tür bleibt zu, bis alle Fragen gelöst sind.",
+      locked_text: "Die Tür bleibt zu, bis das Rätsel gelöst ist.",
       open_text: "Ein Klicken, die Tür schwingt auf.",
     },
     item: {
@@ -99,7 +108,6 @@ function teamState(overrides: Partial<EscapeState> = {}): EscapeState {
     door_attempts: 0,
     room_ready: false,
     finished: false,
-    own_clue: null,
     members: [
       { seat: "A", player_name: "Mia", occupied: true, solved_count: 0, current_room: "r1" },
       { seat: "B", player_name: "Ben", occupied: true, solved_count: 0, current_room: "r1" },
@@ -132,7 +140,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 function feedback(overrides: Partial<AnswerFeedback> = {}): AnswerFeedback {
   return {
     correct: true,
-    correct_index: 2,
+    correct_index: null,
     correct_indices: null,
     correct_order: null,
     solution: null,
@@ -143,10 +151,9 @@ function feedback(overrides: Partial<AnswerFeedback> = {}): AnswerFeedback {
     blank_results: null,
     correct_right_id: null,
     correct_hotspot: null,
-    explanation: "Das Blatt fängt Licht ein.",
-    points: 1,
-    total_score: 1,
-    clue: null,
+    explanation: "Vier und sieben ergeben 47.",
+    points: 2,
+    total_score: 2,
     door_opened: false,
     item_gained: null,
     room_ready: false,
@@ -210,19 +217,25 @@ describe("EscapeRoomExperience", () => {
 
     renderExperience();
 
-    expect(await screen.findByRole("heading", { name: "Spiel im Team" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Spiel im Team" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Teamcode")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Team erstellen" }));
 
     expect(await screen.findByText("Die dunkle Kammer")).toBeInTheDocument();
+    expect(screen.getByText("Gemeinsames Rätsel in Die dunkle Kammer")).toBeInTheDocument();
+    expect(screen.getByText("Hinweis A aus Die dunkle Kammer")).toBeInTheDocument();
+    expect(screen.getByText("Deine Hinweise · Sitz A")).toBeInTheDocument();
+    expect(screen.queryByText(/Hinweis B/)).not.toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: "Team einladen" }));
     expect(
       screen.getByRole("link", { name: /\?team=K7M2QX/ }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Sitz A in Die dunkle Kammer")).toBeInTheDocument();
-    expect(screen.queryByText("Sitz B in Die dunkle Kammer")).not.toBeInTheDocument();
   });
 
-  it("tritt über den Team-Link automatisch bei und zeigt keinen Codeeingabe-Kasten", async () => {
+  it("tritt über den Team-Link automatisch bei und zeigt die eigenen Hinweise", async () => {
     const user = userEvent.setup();
     window.history.replaceState(null, "", `/play/${GAME_ID}?team=K7M2QX`);
     const lobby = teamState({
@@ -266,21 +279,34 @@ describe("EscapeRoomExperience", () => {
       });
       expect(window.location.search).toBe("");
       expect(screen.queryByLabelText("Teamcode")).not.toBeInTheDocument();
-      await user.click(screen.getByRole("button", { name: "Team einladen" }));
-      expect(
-        screen.getByRole("link", { name: /\?team=K7M2QX/ }),
-      ).toBeInTheDocument();
     } finally {
       window.history.replaceState(null, "", "/");
     }
   });
 
-  it("zeigt nach richtiger Antwort das Fragment und wartet auf das Team", async () => {
+  it("prüft die gemeinsame Lösung und öffnet bei Treffer die nächste Tür", async () => {
     const user = userEvent.setup();
     const solvedState = teamState({
-      solved_items: ["r1_A"],
-      own_clue: { value: "4", text: "Ziffer 1 ist 4." },
-      room_ready: false,
+      solved_items: ["r1_puzzle"],
+      current_room: "r2",
+      unlocked_rooms: ["r1", "r2"],
+      inventory: ["i1"],
+      door_attempts: 1,
+      game: {
+        ...game("team"),
+        rooms: [
+          game("team").rooms![0],
+          {
+            ...game("team").rooms![1],
+            puzzle: {
+              kind: "cipher",
+              prompt: "Gemeinsames Rätsel in Die grüne Kammer",
+              clues: [{ seat: "A", lines: ["Hinweis A aus Raum 2"] }],
+            },
+          },
+          game("team").rooms![2],
+        ],
+      },
     });
     const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
     fetchMock.mockImplementation(async (input: RequestInfo, init?: RequestInit) => {
@@ -289,11 +315,27 @@ describe("EscapeRoomExperience", () => {
         return jsonResponse(teamState());
       }
       if (url === "/api/answers" && init?.method === "POST") {
-        const body = JSON.parse(String(init.body)) as { item_ref: string };
-        expect(body.item_ref).toBe("r1_A");
+        const body = JSON.parse(String(init.body)) as {
+          item_ref: string;
+          given: { text: string };
+        };
+        expect(body.item_ref).toBe("r1_puzzle");
+        if (body.given.text === "00") {
+          return jsonResponse(
+            feedback({
+              correct: false,
+              explanation: "Das ist noch nicht die Lösung.",
+              points: 0,
+              total_score: 0,
+              state: { ...teamState(), door_attempts: 1 },
+            }),
+          );
+        }
         return jsonResponse(
           feedback({
-            clue: { value: "4", text: "Ziffer 1 ist 4." },
+            explanation: "Vier und sieben ergeben 47.",
+            door_opened: true,
+            item_gained: "i1",
             state: solvedState,
           }),
         );
@@ -302,95 +344,34 @@ describe("EscapeRoomExperience", () => {
     });
 
     renderExperience();
-    await user.click(await screen.findByRole("button", { name: /Blatt/ }));
 
-    expect(await screen.findByText("Dein Schlüsselfragment")).toBeInTheDocument();
-    expect(screen.getByText("4")).toBeInTheDocument();
-    expect(screen.getByText("Ziffer 1 ist 4.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Gemeinsames Rätsel in Die dunkle Kammer"),
+    ).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Gemeinsame Lösung"), "00");
+    await user.click(screen.getByRole("button", { name: "Lösung prüfen" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Das ist noch nicht die Lösung.",
+    );
+    expect(screen.getByText("Fehlversuche an diesem Rätsel: 1")).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText("Gemeinsame Lösung"));
+    await user.type(screen.getByLabelText("Gemeinsame Lösung"), "47");
+    await user.click(screen.getByRole("button", { name: "Lösung prüfen" }));
+
+    expect(await screen.findByText("Vier und sieben ergeben 47.")).toBeInTheDocument();
+    expect(screen.getByText("Gegenstand gefunden: Gegenstand 1")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Weiter" }));
 
     await waitFor(() =>
-      expect(screen.queryByRole("button", { name: /Blatt/ })).not.toBeInTheDocument(),
+      expect(screen.getByText("Die grüne Kammer")).toBeInTheDocument(),
     );
-    expect(screen.getByText(/Es fehlen noch: Sitz B/)).toBeInTheDocument();
   });
 
-  it("öffnet die Tür erst mit richtigem Code", async () => {
-    const user = userEvent.setup();
-    const readyState = teamState({
-      solved_items: ["r1_A", "r1_B"],
-      room_ready: true,
-    });
-    const nextRoomState = teamState({
-      solved_items: ["r1_A", "r1_B"],
-      current_room: "r2",
-      unlocked_rooms: ["r1", "r2"],
-      inventory: ["i1"],
-      room_ready: false,
-    });
-    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
-    fetchMock.mockImplementation(async (input: RequestInfo, init?: RequestInit) => {
-      const url = String(input);
-      if (url.includes("/state")) {
-        return jsonResponse(readyState);
-      }
-      if (url === "/api/answers" && init?.method === "POST") {
-        const body = JSON.parse(String(init.body)) as {
-          item_ref: string;
-          given: { code: string };
-        };
-        expect(body.item_ref).toBe("r1_door");
-        if (body.given.code === "00") {
-          return jsonResponse(
-            feedback({
-              correct: false,
-              correct_index: null,
-              explanation: "Die Tür bleibt zu, bis alle Fragen gelöst sind.",
-              points: 0,
-              total_score: 0,
-              room_ready: true,
-              state: { ...readyState, door_attempts: 1 },
-            }),
-          );
-        }
-        return jsonResponse(
-          feedback({
-            explanation: "Ein Klicken, die Tür schwingt auf.",
-            points: 2,
-            total_score: 3,
-            door_opened: true,
-            item_gained: "i1",
-            room_ready: true,
-            state: nextRoomState,
-          }),
-        );
-      }
-      throw new Error(`Unerwarteter Aufruf: ${url}`);
-    });
-
-    renderExperience();
-
-    expect(await screen.findByRole("heading", { name: "Tür aus Die dunkle Kammer" })).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Türcode"), "00");
-    await user.click(screen.getByRole("button", { name: "Tür öffnen" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Die Tür bleibt zu, bis alle Fragen gelöst sind.",
-    );
-    expect(
-      await screen.findByText("Die Tür bleibt zu, bis alle Fragen gelöst sind."),
-    ).toBeInTheDocument();
-
-    await user.clear(screen.getByLabelText("Türcode"));
-    await user.type(screen.getByLabelText("Türcode"), "47");
-    await user.click(screen.getByRole("button", { name: "Tür öffnen" }));
-
-    expect(await screen.findByText("Die grüne Kammer")).toBeInTheDocument();
-    expect(screen.getByText("Ein Klicken, die Tür schwingt auf.")).toBeInTheDocument();
-    expect(screen.getByText("Gegenstand 1")).toBeInTheDocument();
-  });
-
-  it("spielt im Einzelspielermodus ohne Teamlobby", async () => {
+  it("spielt im Einzelspielermodus die Fragen wie bisher", async () => {
     const user = userEvent.setup();
     const soloState = teamState({
       mode: "solo",
@@ -412,6 +393,9 @@ describe("EscapeRoomExperience", () => {
         expect(body.item_ref).toBe("r1_q1");
         return jsonResponse(
           feedback({
+            explanation: "Das Blatt fängt Licht ein.",
+            points: 1,
+            total_score: 1,
             state: {
               ...soloState,
               solved_items: ["r1_q1"],
@@ -424,7 +408,9 @@ describe("EscapeRoomExperience", () => {
 
     renderExperience();
 
-    expect(await screen.findByText("Frage 1 aus Die dunkle Kammer")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Frage 1 aus Die dunkle Kammer"),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Blatt/ }));
     expect(await screen.findByText("Das Blatt fängt Licht ein.")).toBeInTheDocument();
   });

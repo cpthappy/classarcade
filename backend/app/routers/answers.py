@@ -30,7 +30,6 @@ from app.routers.escape_room import (
     ensure_player_state,
     next_room,
     room_ready_solo,
-    room_ready_team,
 )
 from app.views import escape_game
 from schemas.api import (
@@ -38,7 +37,6 @@ from schemas.api import (
     AnswerFeedback,
     AnswerSubmit,
     GivenBlanks,
-    GivenCode,
     GivenIndex,
     GivenIndices,
     GivenNumber,
@@ -49,13 +47,13 @@ from schemas.api import (
     GivenValue,
 )
 from schemas.game import (
-    EscapeClue,
     EscapeRoom,
     EscapeRoomGame,
     MatchPair,
     QuizQuestion,
     correct_public_order,
     match_pairs_public_rights,
+    normalize_escape_answer,
     ordering_public_indices,
 )
 
@@ -498,19 +496,20 @@ async def _submit_end_mode(
     )
 
 
-ESCAPE_REF = re.compile(r"^r(?P<room>[1-9])_(?P<target>door|[ABC]|q[1-9][0-9]*)$")
-TEAM_DOOR_BONUS = 2
+ESCAPE_REF = re.compile(r"^r(?P<room>[1-9])_(?P<target>puzzle|q[1-9][0-9]*)$")
+TEAM_PUZZLE_POINTS = 2
+PUZZLE_WRONG_TEXT = (
+    "Das ist noch nicht die Lösung. Sprecht euch noch einmal ab und versucht es erneut."
+)
 
 
-async def _escape_feedback(
+async def _solo_escape_feedback(
     *,
     game: Game,
     escape: EscapeRoomGame,
     room: EscapeRoom,
     question: QuizQuestion,
-    clue: EscapeClue | None,
     state: PlayerState,
-    tracker: PlayerState | TeamProgress,
     given: dict,
     correct: bool,
     points: int,
@@ -521,11 +520,7 @@ async def _escape_feedback(
 ) -> AnswerFeedback:
     total = await _total_score(session, game.id, state.player_id)
     feedback = _feedback(question, given, total, game.id, seed_ordinal)
-    ready = (
-        room_ready_team(room, list(tracker.solved_items or []))
-        if escape.mode == "team"
-        else room_ready_solo(room, list(tracker.solved_items or []))
-    )
+    ready = room_ready_solo(room, list(state.solved_items or []))
     escape_state = await build_escape_state(
         session, game, escape, state, include_game=False
     )
@@ -533,7 +528,6 @@ async def _escape_feedback(
         update={
             "points": points,
             "total_score": total,
-            "clue": clue if correct else None,
             "room_ready": ready,
             "door_opened": door_opened,
             "item_gained": item_gained,
@@ -543,16 +537,14 @@ async def _escape_feedback(
     )
 
 
-async def _submit_escape_question(
+async def _submit_escape_solo_question(
     payload: AnswerSubmit,
     *,
     game: Game,
     escape: EscapeRoomGame,
     room: EscapeRoom,
     question: QuizQuestion,
-    clue: EscapeClue | None,
     state: PlayerState,
-    tracker: PlayerState | TeamProgress,
     session: AsyncSession,
     answers_budget: DailyBudget,
     settings: Settings,
@@ -562,14 +554,12 @@ async def _submit_escape_question(
     existing = await _locked_answer(session, game.id, payload.player_id, payload.item_ref)
 
     if existing is not None and existing.given == given:
-        return await _escape_feedback(
+        return await _solo_escape_feedback(
             game=game,
             escape=escape,
             room=room,
             question=question,
-            clue=clue,
             state=state,
-            tracker=tracker,
             given=given,
             correct=existing.correct,
             points=existing.points,
@@ -615,10 +605,10 @@ async def _submit_escape_question(
         existing.updated_at = datetime.now(UTC)
 
     if correct:
-        solved = list(tracker.solved_items or [])
+        solved = list(state.solved_items or [])
         if payload.item_ref not in solved:
             solved.append(payload.item_ref)
-            tracker.solved_items = solved
+            state.solved_items = solved
     else:
         attempts = dict(state.attempts or {})
         attempts[payload.item_ref] = attempts.get(payload.item_ref, 0) + 1
@@ -628,21 +618,20 @@ async def _submit_escape_question(
     item_gained: str | None = None
     if (
         correct
-        and escape.mode == "solo"
-        and tracker.current_room == room.id
-        and room_ready_solo(room, list(tracker.solved_items or []))
+        and state.current_room == room.id
+        and room_ready_solo(room, list(state.solved_items or []))
     ):
         nxt = next_room(room)
-        tracker.current_room = nxt
+        state.current_room = nxt
         if nxt != "exit":
-            unlocked = list(tracker.unlocked_rooms or [])
+            unlocked = list(state.unlocked_rooms or [])
             if nxt not in unlocked:
                 unlocked.append(nxt)
-            tracker.unlocked_rooms = unlocked
-        inventory = list(tracker.inventory or [])
+            state.unlocked_rooms = unlocked
+        inventory = list(state.inventory or [])
         if room.item.id not in inventory:
             inventory.append(room.item.id)
-        tracker.inventory = inventory
+        state.inventory = inventory
         door_opened = True
         item_gained = room.item.id
 
@@ -657,19 +646,12 @@ async def _submit_escape_question(
             state = await ensure_player_state(
                 session, game, payload.player_id, payload.player_name
             )
-            progress = (
-                await session.get(TeamProgress, (game_id, state.team_id))
-                if escape.mode == "team" and state.team_id
-                else state
-            )
-            return await _escape_feedback(
+            return await _solo_escape_feedback(
                 game=game,
                 escape=escape,
                 room=room,
                 question=question,
-                clue=clue,
                 state=state,
-                tracker=progress or state,
                 given=given,
                 correct=row.correct,
                 points=row.points,
@@ -682,14 +664,12 @@ async def _submit_escape_question(
             "Für diese Frage liegt schon eine Antwort vor.",
         ) from None
 
-    return await _escape_feedback(
+    return await _solo_escape_feedback(
         game=game,
         escape=escape,
         room=room,
         question=question,
-        clue=clue,
         state=state,
-        tracker=tracker,
         given=given,
         correct=correct,
         points=points,
@@ -700,7 +680,7 @@ async def _submit_escape_question(
     )
 
 
-async def _submit_escape_door(
+async def _submit_escape_team_puzzle(
     payload: AnswerSubmit,
     *,
     game: Game,
@@ -712,15 +692,16 @@ async def _submit_escape_door(
     answers_budget: DailyBudget,
     settings: Settings,
 ) -> AnswerFeedback:
-    if not isinstance(payload.given, GivenCode):
-        raise ApiError(422, "validation_error", "Das Türschloss erwartet einen Code.")
-    door = room.door
-    if progress.current_room != room.id:
-        raise ApiError(409, "room_locked", door.locked_text)
-    if not room_ready_team(room, list(progress.solved_items or [])):
-        raise ApiError(409, "room_locked", door.locked_text)
+    """Gemeinsames Rätsel: richtige Lösung öffnet die Tür für das ganze Team."""
+    puzzle = room.puzzle
+    if puzzle is None:
+        raise ApiError(404, "question_not_found", "Dieses Rätsel gibt es nicht.")
+    if not isinstance(payload.given, GivenText):
+        raise ApiError(422, "validation_error", "Das Rätsel erwartet eine Antwort.")
+    answer = " ".join(payload.given.text.split()).casefold()
+    if not answer:
+        raise ApiError(422, "validation_error", "Die Antwort ist leer.")
 
-    code = payload.given.code.strip()
     existing = await _locked_answer(session, game.id, payload.player_id, payload.item_ref)
     if existing is not None and existing.correct:
         total = await _total_score(session, game.id, state.player_id)
@@ -729,7 +710,7 @@ async def _submit_escape_door(
         )
         return AnswerFeedback(
             correct=True,
-            explanation=door.open_text,
+            explanation=puzzle.explanation,
             points=existing.points,
             total_score=total,
             room_ready=True,
@@ -737,7 +718,7 @@ async def _submit_escape_door(
             state=escape_state,
         )
 
-    if code.casefold() != (door.code or "").casefold():
+    if answer != normalize_escape_answer(puzzle.answer):
         progress.door_attempts = (progress.door_attempts or 0) + 1
         await session.commit()
         total = await _total_score(session, game.id, state.player_id)
@@ -746,10 +727,9 @@ async def _submit_escape_door(
         )
         return AnswerFeedback(
             correct=False,
-            explanation=door.locked_text,
+            explanation=PUZZLE_WRONG_TEXT,
             points=0,
             total_score=total,
-            room_ready=True,
             state=escape_state,
         )
 
@@ -770,7 +750,7 @@ async def _submit_escape_door(
             session, game.id, member.player_id, payload.item_ref
         )
         given = (
-            {"code": code}
+            {"text": answer}
             if member.player_id == payload.player_id
             else {"team_bonus": True}
         )
@@ -783,17 +763,21 @@ async def _submit_escape_door(
                     item_ref=payload.item_ref,
                     given=given,
                     correct=True,
-                    points=TEAM_DOOR_BONUS,
+                    points=TEAM_PUZZLE_POINTS,
                     attempts=1,
                 )
             )
         else:
             row.given = given
             row.correct = True
-            row.points = TEAM_DOOR_BONUS
+            row.points = TEAM_PUZZLE_POINTS
             row.attempts = (row.attempts or 1) + 1
             row.updated_at = now
 
+    solved = list(progress.solved_items or [])
+    if payload.item_ref not in solved:
+        solved.append(payload.item_ref)
+        progress.solved_items = solved
     nxt = next_room(room)
     progress.current_room = nxt
     if nxt != "exit":
@@ -811,7 +795,7 @@ async def _submit_escape_door(
     except IntegrityError:
         await session.rollback()
         raise ApiError(
-            409, "answer_already_submitted", "Die Tür wurde schon geöffnet."
+            409, "answer_already_submitted", "Das Rätsel wurde schon gelöst."
         ) from None
 
     total = await _total_score(session, game.id, state.player_id)
@@ -820,8 +804,8 @@ async def _submit_escape_door(
     )
     return AnswerFeedback(
         correct=True,
-        explanation=door.open_text,
-        points=TEAM_DOOR_BONUS,
+        explanation=puzzle.explanation,
+        points=TEAM_PUZZLE_POINTS,
         total_score=total,
         door_opened=True,
         item_gained=room.item.id,
@@ -875,40 +859,21 @@ async def _submit_escape_room(
             )
         if room_id not in (progress.unlocked_rooms or []):
             raise ApiError(409, "room_locked", room.door.locked_text)
-        if target == "door":
-            return await _submit_escape_door(
-                payload,
-                game=game,
-                escape=escape,
-                room=room,
-                state=state,
-                progress=progress,
-                session=session,
-                answers_budget=answers_budget,
-                settings=settings,
-            )
-        if target != state.seat and target not in (progress.released_seats or []):
+        if target != "puzzle":
             raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
-        entry = next(
-            (item for item in (room.seats or []) if item.seat == target), None
-        )
-        if entry is None:
-            raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
-        return await _submit_escape_question(
+        return await _submit_escape_team_puzzle(
             payload,
             game=game,
             escape=escape,
             room=room,
-            question=entry.question,
-            clue=entry.clue,
             state=state,
-            tracker=progress,
+            progress=progress,
             session=session,
             answers_budget=answers_budget,
             settings=settings,
         )
 
-    if target == "door" or not target.startswith("q"):
+    if not target.startswith("q"):
         raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
     if room_id not in (state.unlocked_rooms or []):
         raise ApiError(409, "room_locked", room.door.locked_text)
@@ -923,15 +888,13 @@ async def _submit_escape_room(
     )
     if question is None:
         raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
-    return await _submit_escape_question(
+    return await _submit_escape_solo_question(
         payload,
         game=game,
         escape=escape,
         room=room,
         question=question,
-        clue=None,
         state=state,
-        tracker=state,
         session=session,
         answers_budget=answers_budget,
         settings=settings,

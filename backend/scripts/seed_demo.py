@@ -121,42 +121,54 @@ def _room(
     item_name: str,
     item_description: str,
     *,
-    seats: list[tuple[str, str, str, dict]] | None = None,
+    puzzle: dict | None = None,
     questions: list[dict] | None = None,
 ) -> dict:
-    door = {
-        "label": door_label,
-        "locked_text": "Die Tür bleibt zu, bis alle Fragen in diesem Raum gelöst sind.",
-        "open_text": "Ein Klicken, die Tür schwingt auf und gibt den Weg frei.",
-    }
     room: dict = {
         "id": f"r{ordinal}",
         "ordinal": ordinal,
         "name": name,
         "intro": intro,
-        "door": door,
+        "door": {
+            "label": door_label,
+            "locked_text": "Die Tür bleibt zu, bis das Rätsel gelöst ist.",
+            "open_text": "Ein Klicken, die Tür schwingt auf und gibt den Weg frei.",
+        },
         "item": {
             "id": f"i{ordinal}",
             "name": item_name,
             "description": item_description,
         },
     }
-    if seats is not None:
-        room["seats"] = [
-            {
-                "seat": seat,
-                "question": {"ordinal": position, **question},
-                "clue": {"value": value, "text": clue_text},
-            }
-            for position, (seat, value, clue_text, question) in enumerate(seats, start=1)
-        ]
-        door["code"] = "".join(entry[1] for entry in seats)
+    if puzzle is not None:
+        room["puzzle"] = puzzle
     else:
         room["questions"] = [
             {"ordinal": position, **question}
             for position, question in enumerate(questions or [], start=1)
         ]
     return room
+
+
+def _puzzle(
+    kind: str,
+    prompt: str,
+    answer: str,
+    explanation: str,
+    clues: list[tuple[str, list[str]]],
+    *,
+    shift: int | None = None,
+) -> dict:
+    return {
+        "kind": kind,
+        "prompt": prompt,
+        "answer": answer,
+        "explanation": explanation,
+        "cipher_shift": shift,
+        "clues": [
+            {"seat": seat, "lines": lines} for seat, lines in clues
+        ],
+    }
 
 
 def photosynthese_rooms_team2() -> list[dict]:
@@ -168,29 +180,16 @@ def photosynthese_rooms_team2() -> list[dict]:
             "Tür zur grünen Kammer",
             "Blattlinse",
             "Eine Linse aus Blattgrün. Sie sammelt Licht wie ein echtes Blatt.",
-            seats=[
-                (
-                    "A",
-                    "4",
-                    "Ziffer 1 ist 4.",
-                    _mc(
-                        "Welcher Teil der Pflanze fängt das Licht für die Photosynthese ein?",
-                        ["Wurzel", "Stängel", "Blatt", "Blüte"],
-                        2,
-                        "Das Blatt enthält Chloroplasten und liegt flach im Licht. Die Wurzel nimmt Wasser auf, fängt aber kein Licht ein.",
-                    ),
-                ),
-                (
-                    "B",
-                    "7",
-                    "Ziffer 2 ist 7.",
-                    _short(
-                        "Welches Gas nehmen Pflanzen aus der Luft für die Photosynthese auf?",
-                        ["CO2", "Kohlendioxid", "Kohlenstoffdioxid"],
-                        "Pflanzen nehmen Kohlendioxid auf und bauen daraus mit Licht Glucose auf.",
-                    ),
-                ),
-            ],
+            puzzle=_puzzle(
+                "code",
+                "Findet den zweistelligen Code für das erste Schloss.",
+                "47",
+                "Vier Himmelsrichtungen und sieben Wochentage ergeben zusammen 47.",
+                [
+                    ("A", ["Die erste Ziffer ist die Zahl der Himmelsrichtungen."]),
+                    ("B", ["Die zweite Ziffer ist die Zahl der Wochentage."]),
+                ],
+            ),
         ),
         _room(
             2,
@@ -199,29 +198,17 @@ def photosynthese_rooms_team2() -> list[dict]:
             "Tür zur hellen Kammer",
             "Sonnenfaden",
             "Ein glühender Faden, der warmes Licht speichert und langsam abgibt.",
-            seats=[
-                (
-                    "A",
-                    "1",
-                    "Ziffer 1 ist 1.",
-                    _tf(
-                        "Pflanzen betreiben auch im Dunkeln Photosynthese.",
-                        False,
-                        "Photosynthese braucht Licht. Ohne Licht läuft sie nicht ab, die Pflanze atmet dann nur.",
-                    ),
-                ),
-                (
-                    "B",
-                    "9",
-                    "Ziffer 2 ist 9.",
-                    _cloze(
-                        "Ergänze die Lücken.",
-                        "Bei der Photosynthese entsteht {{1}} und {{2}}.",
-                        [(["Glucose", "Sand"], 0), (["Sauerstoff", "Stickstoff"], 0)],
-                        "Aus Kohlendioxid und Wasser entstehen mit Licht Glucose und Sauerstoff.",
-                    ),
-                ),
-            ],
+            puzzle=_puzzle(
+                "cipher",
+                "Entschlüsselt die Geheimbotschaft für das zweite Schloss.",
+                "LICHT",
+                "OLFKW um drei Stellen im Alphabet zurück verschoben ergibt LICHT.",
+                [
+                    ("A", ["Die verschlüsselte Botschaft lautet: OLFKW"]),
+                    ("B", ["Verschiebe jeden Buchstaben um drei Stellen zurück."]),
+                ],
+                shift=3,
+            ),
         ),
         _room(
             3,
@@ -230,33 +217,16 @@ def photosynthese_rooms_team2() -> list[dict]:
             "Tür zum Ausgang",
             "Sauerstoffkapsel",
             "Eine kleine Kapsel voll frischer Luft. Sie riecht nach Regen und Wiese.",
-            seats=[
-                (
-                    "A",
-                    "2",
-                    "Ziffer 1 ist 2.",
-                    _numeric(
-                        "Ein Blatt bildet in einer Stunde 6 Einheiten Glucose. Wie viele Einheiten sind es in 7 Stunden?",
-                        42,
-                        0,
-                        "6 mal 7 ergibt 42 Einheiten Glucose.",
-                    ),
-                ),
-                (
-                    "B",
-                    "5",
-                    "Ziffer 2 ist 5.",
-                    _ordering(
-                        "Bringe die Schritte der Photosynthese in die richtige Reihenfolge.",
-                        [
-                            "Licht wird von den Blättern aufgenommen",
-                            "Wasser wird gespalten und Sauerstoff entsteht",
-                            "Aus Kohlendioxid wird Glucose aufgebaut",
-                        ],
-                        "Zuerst fangen die Blätter Licht ein, dann wird Wasser gespalten, und am Ende entsteht Glucose.",
-                    ),
-                ),
-            ],
+            puzzle=_puzzle(
+                "code",
+                "Findet die zweistellige Zahl für das letzte Schloss.",
+                "25",
+                "Zwei Augen und fünf Finger an einer Hand ergeben zusammen 25.",
+                [
+                    ("A", ["Die erste Ziffer ist die Zahl der Augen eines Menschen."]),
+                    ("B", ["Die zweite Ziffer ist die Zahl der Finger an einer Hand."]),
+                ],
+            ),
         ),
     ]
 
@@ -270,39 +240,20 @@ def revolution_rooms_team3() -> list[dict]:
             "Tür zum Sitzungssaal",
             "Zugbrückenschlüssel",
             "Ein schwerer eiserner Schlüssel, der nach Pulver und Regen riecht.",
-            seats=[
-                (
-                    "A",
-                    "3",
-                    "Ziffer 1 ist 3.",
-                    _mc(
-                        "In welchem Jahr begann die Französische Revolution?",
-                        ["1789", "1776", "1848", "1914"],
-                        0,
-                        "Mit dem Sturm auf die Bastille am 14. Juli 1789 begann die Revolution. 1776 ist die Unabhängigkeitserklärung der USA.",
+            puzzle=_puzzle(
+                "code",
+                "Findet den dreistelligen Code für das Tor.",
+                "381",
+                "Drei Stände, acht Buchstaben in BASTILLE und die erste Ziffer von 1789 ergeben 381.",
+                [
+                    ("A", ["Die erste Ziffer ist die Zahl der Stände im alten Frankreich."]),
+                    ("B", ["Die zweite Ziffer ist die Zahl der Buchstaben von BASTILLE."]),
+                    (
+                        "C",
+                        ["Die letzte Ziffer ist die erste Ziffer der Jahreszahl 1789."],
                     ),
-                ),
-                (
-                    "B",
-                    "8",
-                    "Ziffer 2 ist 8.",
-                    _short(
-                        "Welcher französische König wurde 1793 hingerichtet?",
-                        ["Ludwig XVI", "Ludwig 16", "Ludwig XVI."],
-                        "Ludwig XVI. wurde 1793 in Paris hingerichtet.",
-                    ),
-                ),
-                (
-                    "C",
-                    "1",
-                    "Ziffer 3 ist 1.",
-                    _tf(
-                        "Die Erklärung der Menschenrechte entstand 1789.",
-                        True,
-                        "Die Nationalversammlung verabschiedete die Erklärung der Menschenrechte im August 1789.",
-                    ),
-                ),
-            ],
+                ],
+            ),
         ),
         _room(
             2,
@@ -311,44 +262,23 @@ def revolution_rooms_team3() -> list[dict]:
             "Tür zur Kaserne",
             "Siegel der Nationalversammlung",
             "Ein Wachssiegel mit dem Wahlspruch Freiheit, Gleichheit, Brüderlichkeit.",
-            seats=[
-                (
-                    "A",
-                    "7",
-                    "Ziffer 1 ist 7.",
-                    _mc(
-                        "Welcher Stand stellte in der Nationalversammlung die Mehrheit?",
-                        ["der Klerus", "der Adel", "das Bürgertum", "die Bauern"],
-                        2,
-                        "Die Nationalversammlung bestand vor allem aus dem Bürgertum; Adel und Klerus saßen in den anderen Ständen.",
-                    ),
-                ),
-                (
-                    "B",
-                    "0",
-                    "Ziffer 2 ist 0.",
-                    _numeric(
-                        "In welchem Jahr wurde Napoleon zum Kaiser gekrönt?",
-                        1804,
-                        0,
-                        "Napoleon krönte sich im Dezember 1804 in Notre Dame selbst zum Kaiser.",
-                    ),
-                ),
-                (
-                    "C",
-                    "6",
-                    "Ziffer 3 ist 6.",
-                    _ordering(
-                        "Bringe die Ereignisse in die richtige Reihenfolge.",
+            puzzle=_puzzle(
+                "cipher",
+                "Entschlüsselt die Botschaft im Sitzungssaal.",
+                "ADEL",
+                "EHIP um vier Stellen im Alphabet zurück verschoben ergibt ADEL.",
+                [
+                    ("A", ["Die Botschaft lautet: EHIP"]),
+                    ("B", ["Verschiebe jeden Buchstaben um vier Stellen zurück."]),
+                    (
+                        "C",
                         [
-                            "Sturm auf die Bastille",
-                            "Erklärung der Menschenrechte",
-                            "Hinrichtung des Königs",
+                            "Das Wort bezeichnet den zweiten Stand und hat vier Buchstaben."
                         ],
-                        "1789 fiel die Bastille, kurz darauf entstanden die Menschenrechte, 1793 wurde der König hingerichtet.",
                     ),
-                ),
-            ],
+                ],
+                shift=4,
+            ),
         ),
         _room(
             3,
@@ -357,39 +287,17 @@ def revolution_rooms_team3() -> list[dict]:
             "Tür zum Ausgang",
             "Kaisermedaille",
             "Eine goldene Medaille mit einem Adler und der Jahreszahl 1804.",
-            seats=[
-                (
-                    "A",
-                    "5",
-                    "Ziffer 1 ist 5.",
-                    _mc(
-                        "Auf welche Insel wurde Napoleon 1814 zuerst verbannt?",
-                        ["Elba", "Korsika", "St. Helena", "Sizilien"],
-                        0,
-                        "1814 kam Napoleon nach Elba. St. Helena folgte erst 1815 nach der Niederlage bei Waterloo.",
-                    ),
-                ),
-                (
-                    "B",
-                    "4",
-                    "Ziffer 2 ist 4.",
-                    _short(
-                        "Welches Land konnte Napoleon in den Koalitionskriegen nie besiegen?",
-                        ["Großbritannien", "England"],
-                        "Großbritannien blieb wegen seiner Flotte unbesiegt.",
-                    ),
-                ),
-                (
-                    "C",
-                    "2",
-                    "Ziffer 3 ist 2.",
-                    _tf(
-                        "Napoleon starb auf der Insel St. Helena.",
-                        True,
-                        "Napoleon starb 1821 im Exil auf St. Helena im Südatlantik.",
-                    ),
-                ),
-            ],
+            puzzle=_puzzle(
+                "code",
+                "Findet den dreistelligen Code für die letzte Tür.",
+                "542",
+                "Fünf Finger, vier Himmelsrichtungen und zwei Augen ergeben 542.",
+                [
+                    ("A", ["Die erste Ziffer ist die Zahl der Finger an einer Hand."]),
+                    ("B", ["Die zweite Ziffer ist die Zahl der Himmelsrichtungen."]),
+                    ("C", ["Die letzte Ziffer ist die Zahl der Augen eines Menschen."]),
+                ],
+            ),
         ),
     ]
 
@@ -630,10 +538,14 @@ async def seed(database_url: str) -> dict[str, dict]:
     def codes(model: EscapeRoomGame) -> list[tuple[str, str, dict[str, str]]]:
         result = []
         for room in model.rooms:
-            clues = {
-                entry.seat: entry.clue.value for entry in (room.seats or [])
-            }
-            result.append((room.id, room.door.code or "", clues))
+            if room.puzzle is not None:
+                clues = {
+                    entry.seat: " / ".join(entry.lines)
+                    for entry in room.puzzle.clues
+                }
+                result.append((room.id, room.puzzle.answer, clues))
+            else:
+                result.append((room.id, "", {}))
         return result
 
     return {
@@ -685,8 +597,7 @@ async def _seed_finished_team(
     inventory: list[str] = []
     for room in model.rooms:
         inventory.append(room.item.id)
-        for entry in room.seats or []:
-            solved.append(f"r{room.ordinal}_{entry.seat}")
+        solved.append(f"r{room.ordinal}_puzzle")
     session.add(
         TeamProgress(
             game_id=model.game_id,
@@ -721,47 +632,16 @@ async def _seed_finished_team(
             )
         )
     for room in model.rooms:
-        for entry in room.seats or []:
-            question = entry.question
-            if question.type == "single_choice":
-                given = {"index": question.correct_index}
-            elif question.type == "true_false":
-                given = {"value": question.correct_value}
-            elif question.type == "short_answer":
-                given = {"text": question.accepted_answers[0].casefold()}
-            elif question.type == "numeric":
-                given = {"value": float(question.correct_value)}
-            elif question.type == "cloze":
-                given = {"blanks": [blank.correct_index for blank in question.blanks]}
-            elif question.type == "ordering":
-                given = {"order": list(range(len(question.options or [])))}
-            else:
-                given = {}
-            session.add(
-                Answer(
-                    game_id=model.game_id,
-                    player_id=player_ids[entry.seat],
-                    player_name=dict(members)[entry.seat],
-                    item_ref=f"r{room.ordinal}_{entry.seat}",
-                    given=given,
-                    correct=True,
-                    points=1,
-                    attempts=1,
-                    created_at=now,
-                    updated_at=now,
-                )
-            )
-        door_ref = f"r{room.ordinal}_door"
+        answer = room.puzzle.answer if room.puzzle else ""
+        ref = f"r{room.ordinal}_puzzle"
         for seat, name in members:
             session.add(
                 Answer(
                     game_id=model.game_id,
                     player_id=player_ids[seat],
                     player_name=name,
-                    item_ref=door_ref,
-                    given={"code": room.door.code}
-                    if seat == "A"
-                    else {"team_bonus": True},
+                    item_ref=ref,
+                    given={"text": answer} if seat == "A" else {"team_bonus": True},
                     correct=True,
                     points=2,
                     attempts=1,
@@ -777,9 +657,10 @@ def _print_links(label: str, entry: dict) -> None:
     print(f"  Vorschau:   {FRONTEND_URL}/game/{entry['id']}")
     print(f"  Auswertung: {FRONTEND_URL}/results/{entry['token']}")
     for room_id, code, clues in entry["codes"]:
-        fragments = ", ".join(f"{seat}={value}" for seat, value in clues.items())
         if code:
-            print(f"  {room_id}: Türcode {code} (Fragmente {fragments})")
+            print(f"  {room_id}: Lösung {code}")
+            for seat, lines_text in clues.items():
+                print(f"      Sitz {seat}: {lines_text}")
         else:
             print(f"  {room_id}: Einzelspieler, Tür öffnet nach allen Fragen")
 
@@ -800,7 +681,7 @@ def main(argv: list[str] | None = None) -> int:
     _print_links("Team zu 3, Französische Revolution (zum Selberpielen)", entries["team3"])
     _print_links("Einzelspieler, Photosynthese", entries["solo"])
     _print_links("Team zu 2, fertig gespielt (Auswertung ansehen)", entries["done"])
-    print("\nHinweis: Der fertige Demo-Auswertungslink zeigt ein Team mit 9 Punkten je Person.")
+    print("\nHinweis: Der fertige Demo-Auswertungslink zeigt ein Team mit 6 Punkten je Person.")
     return 0
 
 

@@ -27,7 +27,9 @@ from app.views import (
 from schemas.api import (
     PassageSummary,
     PlayerAnswer,
+    ResultEscapeClueSet,
     ResultEscapeMember,
+    ResultEscapePuzzle,
     ResultEscapeQuestion,
     ResultEscapeRoom,
     ResultEscapeTeam,
@@ -212,19 +214,29 @@ def results_csv(view: ResultsView) -> bytes:
         for player in view.players:
             by_ordinal = {answer.ordinal: answer for answer in player.answers}
             for room in view.escape_rooms:
+                if room.puzzle is not None:
+                    answer = by_ordinal.get(room.ordinal * 10 + 9)
+                    writer.writerow(
+                        [
+                            _csv_text(player.player_name),
+                            f"Raum {room.ordinal} Rätsel",
+                            "understand",
+                            _csv_text(room.puzzle.prompt),
+                            _csv_text(answer.given_text or "" if answer else ""),
+                            _csv_text(room.puzzle.answer),
+                            "" if answer is None else ("ja" if answer.correct else "nein"),
+                            "" if answer is None else answer.points,
+                        ]
+                    )
+                    continue
                 for entry in room.questions:
                     question = entry.question
                     ordinal = room.ordinal * 10 + question.ordinal
                     answer = by_ordinal.get(ordinal)
-                    label = (
-                        f"Raum {room.ordinal} Sitz {entry.seat}"
-                        if entry.seat
-                        else f"Raum {room.ordinal} Frage {question.ordinal}"
-                    )
                     writer.writerow(
                         [
                             _csv_text(player.player_name),
-                            label,
+                            f"Raum {room.ordinal} Frage {question.ordinal}",
                             question.skill,
                             _csv_text(question.prompt),
                             _csv_text(_given_text(question, answer)),
@@ -513,46 +525,48 @@ async def _escape_results(
     room_rows: list[ResultEscapeRoom] = []
     for room in escape.rooms:
         question_rows: list[ResultEscapeQuestion] = []
-        entries: list[tuple[str, str | None, str | None, str | None, QuizQuestion]] = []
-        if escape.mode == "team":
-            for seat_entry in room.seats or []:
-                entries.append(
-                    (
-                        f"r{room.ordinal}_{seat_entry.seat}",
-                        seat_entry.seat,
-                        seat_entry.clue.value,
-                        seat_entry.clue.text,
-                        seat_entry.question,
-                    )
-                )
-        else:
-            for question in room.questions or []:
-                entries.append(
-                    (
-                        f"r{room.ordinal}_q{question.ordinal}",
-                        None,
-                        None,
-                        None,
-                        question,
-                    )
-                )
-        for ref, seat, clue_value, clue_text, question in entries:
+        puzzle_row: ResultEscapePuzzle | None = None
+        if escape.mode == "team" and room.puzzle is not None:
+            ref = f"r{room.ordinal}_puzzle"
             given = answers_by_ref.get(ref, [])
             for answer in given:
                 player = players.get(answer.player_id)
                 if player is not None:
                     player.answers.append(
-                        _player_answer(answer, room.ordinal * 10 + question.ordinal)
+                        _player_answer(answer, room.ordinal * 10 + 9)
                     )
-            question_rows.append(
-                ResultEscapeQuestion(
-                    item_ref=ref,
-                    seat=seat,
-                    clue_value=clue_value,
-                    clue_text=clue_text,
-                    question=_question_row(question, given),
-                )
+            solved_teams = sum(
+                1
+                for progress in progress_rows
+                if ref in (progress.solved_items or [])
             )
+            puzzle_row = ResultEscapePuzzle(
+                kind=room.puzzle.kind,
+                prompt=room.puzzle.prompt,
+                answer=room.puzzle.answer,
+                explanation=room.puzzle.explanation,
+                clues=[
+                    ResultEscapeClueSet(seat=entry.seat, lines=list(entry.lines))
+                    for entry in room.puzzle.clues
+                ],
+                solved=solved_teams,
+            )
+        elif escape.mode == "solo":
+            for question in room.questions or []:
+                ref = f"r{room.ordinal}_q{question.ordinal}"
+                given = answers_by_ref.get(ref, [])
+                for answer in given:
+                    player = players.get(answer.player_id)
+                    if player is not None:
+                        player.answers.append(
+                            _player_answer(answer, room.ordinal * 10 + question.ordinal)
+                        )
+                question_rows.append(
+                    ResultEscapeQuestion(
+                        item_ref=ref,
+                        question=_question_row(question, given),
+                    )
+                )
         room_rows.append(
             ResultEscapeRoom(
                 id=room.id,
@@ -560,11 +574,11 @@ async def _escape_results(
                 name=room.name,
                 intro=room.intro,
                 door_label=room.door.label,
-                door_code=room.door.code,
                 item_id=room.item.id,
                 item_name=room.item.name,
                 item_description=room.item.description,
                 questions=question_rows,
+                puzzle=puzzle_row,
             )
         )
 
@@ -575,6 +589,7 @@ async def _escape_results(
             if progress is None:
                 continue
             solved = list(progress.solved_items or [])
+            solved_rooms = sum(1 for item in solved if item.endswith("_puzzle"))
             members: list[ResultEscapeMember] = []
             for seat in ["A", "B", "C"][: escape.team_size or 0]:
                 state = next(
@@ -592,7 +607,7 @@ async def _escape_results(
                         player_id=state.player_id if state else None,
                         player_name=state.player_name if state else None,
                         occupied=state is not None,
-                        solved=sum(1 for item in solved if item.endswith(f"_{seat}")),
+                        solved=solved_rooms if state is not None else 0,
                         score=member_player.score if member_player else 0,
                     )
                 )

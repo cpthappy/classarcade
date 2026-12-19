@@ -266,7 +266,7 @@ def _escape_game(team_size: int = 2) -> EscapeRoomGame:
     )
 
 
-def test_escape_eval_misst_gueltigkeit_und_fragmente(
+def test_escape_eval_misst_gueltigkeit_und_hinweise(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def fake(
@@ -283,57 +283,19 @@ def test_escape_eval_misst_gueltigkeit_und_fragmente(
     assert result.valid is True
     assert result.attempts == 1
     assert result.rooms == 3
-    assert result.seats == 6
-    assert result.mode == "team"
-    assert result.team_size == 2
-    assert result.fragment_in_own_question == 0
-    assert result.fragment_in_other_question == 0
-    assert result.clue_text_with_value == 6
-    assert result.duplicate_pairs == 0
-    assert result.explanation_avg_words > 0
-
-
-def test_escape_eval_erkennt_fragment_im_prompt(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    rooms = escape_team_rooms(2)
-    rooms[0]["seats"][0]["question"]["prompt"] = (
-        "Die Zahl 4: Welcher Teil fängt Licht ein?"
-    )
-    rooms[0]["seats"][1]["question"]["prompt"] = (
-        "Sitz B mit 4: Was nimmt die Pflanze auf?"
-    )
-    game = EscapeRoomGame.model_validate(
-        {
-            "schema_version": 2,
-            "game_id": str(uuid4()),
-            "type": "escape_room",
-            "mode": "team",
-            "team_size": 2,
-            "title": "Photosynthese",
-            "content_language": "de",
-            "ui_language": "de",
-            "grade_level": "Klasse 7",
-            "rooms": rooms,
-            "exit": escape_exit_payload(),
-        }
-    )
-
-    async def fake(
-        settings, context, *, game_id, title, content_language, ui_language, grade_level
-    ):
-        return game, 2
-
-    monkeypatch.setattr(eval_run, "generate_escape_room", fake)
-
-    result = asyncio.run(
-        run_escape_topic(Settings(fireworks_api_key="x"), ESCAPE_TOPICS[0])
-    )
-
-    assert result.valid is True
-    assert result.attempts == 2
-    assert result.fragment_in_own_question == 1
-    assert result.fragment_in_other_question == 1
+    assert result.puzzles == 3
+    assert result.cipher_puzzles == 1
+    assert result.clues_per_seat == {"A": 3, "B": 3}
+    assert result.answer_in_clue == 0
+    assert result.answer_in_prompt == 0
+    assert result.duplicate_prompts == 0
+    assert [puzzle.kind for puzzle in result.puzzle_results] == [
+        "code",
+        "cipher",
+        "code",
+    ]
+    assert result.puzzle_results[1].answer == "MOND"
+    assert "PRQG" in result.puzzle_results[1].clues["A"][0]
 
 
 def test_escape_eval_ungueltig(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -367,7 +329,8 @@ def test_main_escape_room_speichert_json(
             attempts=1,
             valid=True,
             rooms=3,
-            seats=6,
+            puzzles=3,
+            cipher_puzzles=1,
         )
 
     monkeypatch.setattr(eval_run, "run_escape_topic", fake_topic)

@@ -52,10 +52,8 @@ def room_ready_solo(room: EscapeRoom, solved: list[str]) -> bool:
     )
 
 
-def room_ready_team(room: EscapeRoom, solved: list[str]) -> bool:
-    return all(
-        f"r{room.ordinal}_{entry.seat}" in solved for entry in (room.seats or [])
-    )
+def puzzle_solved(room: EscapeRoom, solved: list[str]) -> bool:
+    return f"r{room.ordinal}_puzzle" in solved
 
 
 def next_room(room: EscapeRoom) -> str:
@@ -143,6 +141,7 @@ def _members_view(
     members: list[PlayerState],
 ) -> list[EscapeTeamMember]:
     solved = list(progress.solved_items or [])
+    solved_rooms = sum(1 for item in solved if item.endswith("_puzzle"))
     result: list[EscapeTeamMember] = []
     for seat in seat_letters(escape):
         member = next((entry for entry in members if entry.seat == seat), None)
@@ -151,7 +150,7 @@ def _members_view(
                 seat=seat,
                 player_name=member.player_name if member else None,
                 occupied=member is not None,
-                solved_count=sum(1 for item in solved if item.endswith(f"_{seat}")),
+                solved_count=solved_rooms if member is not None else 0,
                 current_room=progress.current_room if member else None,
             )
         )
@@ -172,22 +171,7 @@ async def build_escape_state(
         progress = await _ensure_progress(session, game.id, state.team_id)
         members = await _team_members(session, game.id, state.team_id)
         current_room = progress.current_room
-        room = next((r for r in escape.rooms if r.id == current_room), None)
-        ready = (
-            True
-            if current_room == "exit"
-            else bool(room) and room_ready_team(room, list(progress.solved_items or []))
-        )
-        own_clue = None
-        if (
-            room is not None
-            and state.seat
-            and f"r{room.ordinal}_{state.seat}" in (progress.solved_items or [])
-        ):
-            seat_entry = next(
-                (item for item in (room.seats or []) if item.seat == state.seat), None
-            )
-            own_clue = seat_entry.clue if seat_entry else None
+        ready = current_room == "exit"
         return EscapeState(
             game_id=game.id,
             player_id=state.player_id,
@@ -205,7 +189,6 @@ async def build_escape_state(
             door_attempts=progress.door_attempts,
             room_ready=ready,
             finished=current_room == "exit",
-            own_clue=own_clue,
             members=_members_view(escape, progress, members),
             game=(
                 escape.to_public(

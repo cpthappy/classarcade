@@ -40,7 +40,6 @@ def test_richtige_antwort_liefert_feedback(test_app) -> None:
         "explanation": "Erklärung zu Frage 1.",
         "points": 1,
         "total_score": 1,
-        "clue": None,
         "door_opened": False,
         "item_gained": None,
         "room_ready": False,

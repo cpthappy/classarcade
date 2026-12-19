@@ -98,17 +98,31 @@ type ResultEscapeQuestion = {
   question: ResultQuestion;
 };
 
+type ResultEscapeClueSet = {
+  seat: string;
+  lines: string[];
+};
+
+type ResultEscapePuzzle = {
+  kind: string;
+  prompt: string;
+  answer: string;
+  explanation: string;
+  clues: ResultEscapeClueSet[];
+  solved: number;
+};
+
 type ResultEscapeRoom = {
   id: string;
   ordinal: number;
   name: string;
   intro: string;
   door_label: string;
-  door_code: string | null;
   item_id: string;
   item_name: string;
   item_description: string;
   questions: ResultEscapeQuestion[];
+  puzzle?: ResultEscapePuzzle | null;
 };
 
 type ResultEscapeMember = {
@@ -770,7 +784,6 @@ function EscapeReport({
                             ? " · freigegeben"
                             : ""}
                           {" · "}
-                          {formatDecimal(member.solved)} gelöst ·{" "}
                           {formatDecimal(member.score)} Punkte
                         </span>
                       </li>
@@ -891,11 +904,6 @@ function EscapeReport({
                     <span className={styles.questionNum}>Raum {room.ordinal}</span>
                     <span className={styles.typeChip}>{room.name}</span>
                   </div>
-                  {room.door_code ? (
-                    <span className={styles.rate}>
-                      Türcode {room.door_code}
-                    </span>
-                  ) : null}
                 </div>
 
                 <p className={styles.prompt}>{room.intro}</p>
@@ -908,6 +916,43 @@ function EscapeReport({
                     {room.item_description}
                   </span>
                 </p>
+
+                {room.puzzle ? (
+                  <div className={styles.explanation}>
+                    <span className={styles.explanationLabel}>
+                      Gemeinsames Rätsel ·{" "}
+                      {room.puzzle.kind === "cipher"
+                        ? "Geheimbotschaft"
+                        : "Code"}
+                    </span>
+                    <h3 className={styles.prompt}>{room.puzzle.prompt}</h3>
+                    <ul className={styles.answerList}>
+                      {room.puzzle.clues.map((clue) => (
+                        <li key={clue.seat} className={styles.answerItem}>
+                          <span className={styles.answerQ}>
+                            Sitz {clue.seat}
+                          </span>
+                          <span className={styles.answerGiven}>
+                            {clue.lines.join(" · ")}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className={styles.correct}>
+                      <span className={styles.correctLabel}>Lösung</span>
+                      <span>
+                        <b>{room.puzzle.answer}</b>
+                      </span>
+                    </p>
+                    <p className={styles.distribution}>
+                      <span>{room.puzzle.explanation}</span>
+                      <span>
+                        Gelöst von {formatDecimal(room.puzzle.solved)}{" "}
+                        {room.puzzle.solved === 1 ? "Team" : "Teams"}
+                      </span>
+                    </p>
+                  </div>
+                ) : null}
 
                 {room.questions.map((entry) => {
                   const question = entry.question;

@@ -23,7 +23,6 @@ import { QuizRaceRenderer } from "./quiz-race-renderer";
 
 type VisibleQuestion = {
   ref: string;
-  seat: string | null;
   question: PublicQuestion;
 };
 
@@ -33,32 +32,20 @@ type OpenFeedback = {
   feedback: AnswerFeedback;
 };
 
+type PuzzleDone = {
+  explanation: string;
+  itemName: string | null;
+};
+
 type PostResult<T> =
   | { ok: true; data: T }
   | { ok: false; status: number; code?: string; message: string };
 
-function visibleQuestions(
-  room: PublicEscapeRoom,
-  state: EscapeState,
-): VisibleQuestion[] {
-  if (state.mode === "solo") {
-    return room.questions.map((question) => ({
-      ref: `r${room.ordinal}_q${question.ordinal}`,
-      seat: null,
-      question,
-    }));
-  }
-  return room.seats.flatMap((entry) =>
-    entry.question
-      ? [
-          {
-            ref: `r${room.ordinal}_${entry.seat}`,
-            seat: entry.seat,
-            question: entry.question,
-          },
-        ]
-      : [],
-  );
+function visibleQuestions(room: PublicEscapeRoom): VisibleQuestion[] {
+  return room.questions.map((question) => ({
+    ref: `r${room.ordinal}_q${question.ordinal}`,
+    question,
+  }));
 }
 
 async function postJson<T>(url: string, body: unknown): Promise<PostResult<T>> {
@@ -112,14 +99,15 @@ export function EscapeRoomExperience({
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [showRelease, setShowRelease] = useState(false);
   const [feedback, setFeedback] = useState<OpenFeedback | null>(null);
   const [answerError, setAnswerError] = useState<string | null>(null);
-  const [doorCode, setDoorCode] = useState("");
-  const [doorError, setDoorError] = useState<string | null>(null);
   const [doorNotice, setDoorNotice] = useState<string | null>(null);
+  const [puzzleAnswer, setPuzzleAnswer] = useState("");
+  const [puzzleError, setPuzzleError] = useState<string | null>(null);
+  const [puzzleDone, setPuzzleDone] = useState<PuzzleDone | null>(null);
   const [totalScore, setTotalScore] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [showRelease, setShowRelease] = useState(false);
 
   const applyState = useCallback((next: EscapeState) => {
     setState((current) =>
@@ -269,18 +257,10 @@ export function EscapeRoomExperience({
     if (!state || !room || pending) {
       return;
     }
-    const visible = visibleQuestions(room, state);
-    const unsolved = visible.filter(
+    const unsolved = visibleQuestions(room).filter(
       (item) => !state.solved_items.includes(item.ref),
     );
-    const ordered =
-      state.mode === "team"
-        ? [...unsolved].sort(
-            (a, b) =>
-              Number(b.seat === state.seat) - Number(a.seat === state.seat),
-          )
-        : unsolved;
-    const active = ordered[0];
+    const active = unsolved[0];
     if (!active) {
       return;
     }
@@ -323,30 +303,30 @@ export function EscapeRoomExperience({
     setAttempt((value) => value + 1);
   }
 
-  async function submitDoor(event: React.FormEvent<HTMLFormElement>) {
+  async function submitPuzzle(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!state || !room || pending) {
       return;
     }
-    const code = doorCode.trim();
-    if (!code) {
-      setDoorError("Tippe den Code ein.");
+    const answer = puzzleAnswer.trim();
+    if (!answer) {
+      setPuzzleError("Tippe die gemeinsame Lösung ein.");
       return;
     }
     setPending(true);
-    setDoorError(null);
+    setPuzzleError(null);
     const result = await postJson<AnswerFeedback>("/api/answers", {
       game_id: gameId,
       player_id: playerId,
       player_name: playerName,
-      item_ref: `r${room.ordinal}_door`,
-      given: { code },
+      item_ref: `r${room.ordinal}_puzzle`,
+      given: { text: answer },
     });
     if (!result.ok) {
       if (result.status === 409 && result.code === "room_locked") {
         await loadState();
       }
-      setDoorError(result.message);
+      setPuzzleError(result.message);
       setPending(false);
       return;
     }
@@ -356,12 +336,17 @@ export function EscapeRoomExperience({
     }
     setTotalScore(next.total_score);
     if (next.correct) {
-      setDoorCode("");
-      setDoorError(null);
-      setDoorNotice(next.explanation);
-      setFeedback(null);
+      const item = game?.rooms
+        ?.flatMap((entry) => [entry.item])
+        .find((entry) => entry.id === next.item_gained);
+      setPuzzleAnswer("");
+      setPuzzleError(null);
+      setPuzzleDone({
+        explanation: next.explanation,
+        itemName: item?.name ?? null,
+      });
     } else {
-      setDoorError(next.explanation);
+      setPuzzleError(next.explanation);
     }
     setPending(false);
   }
@@ -401,9 +386,9 @@ export function EscapeRoomExperience({
         <span className={styles.kicker}>{title}</span>
         <h1 className={styles.title}>Spiel im Team</h1>
         <p className={styles.lead}>
-          Ihr löst diesen Escape Room zu {game?.team_size ?? 2} Personen. Jede
-          Person sieht eigene Fragen und ein eigenes Schlüsselfragment. Sprecht
-          euch ab, sonst bleibt die Tür zu.
+          Ihr löst diesen Escape Room zu {game?.team_size ?? 2} Personen. Jedes
+          Rätsel seht ihr gemeinsam, aber jede Person kennt nur eigene Hinweise.
+          Sprecht euch ab, sonst bleibt die Tür zu.
         </p>
         <Button
           variant="primary"
@@ -430,9 +415,7 @@ export function EscapeRoomExperience({
     return (
       <Card className={styles.card}>
         <span className={styles.kicker}>{title}</span>
-        <h1 className={styles.title}>
-          {game?.exit?.label ?? "Ausgang"}
-        </h1>
+        <h1 className={styles.title}>{game?.exit?.label ?? "Ausgang"}</h1>
         <p className={styles.lead}>
           {game?.exit?.finish_text ?? "Ihr habt es geschafft!"}
         </p>
@@ -457,33 +440,18 @@ export function EscapeRoomExperience({
     );
   }
 
-  const visible = visibleQuestions(room, state);
-  const activeFeedbackItem = feedback
-    ? (visible.find((item) => item.ref === feedback.ref) ?? null)
-    : null;
-  const unsolved = visible.filter(
+  const unsolved = visibleQuestions(room).filter(
     (item) => !state.solved_items.includes(item.ref),
   );
-  const ordered =
-    state.mode === "team"
-      ? [...unsolved].sort(
-          (a, b) =>
-            Number(b.seat === state.seat) - Number(a.seat === state.seat),
-        )
-      : unsolved;
-  const active = activeFeedbackItem ?? ordered[0] ?? null;
-  const clue = state.own_clue;
-  const waitingSeats =
-    state.mode === "team"
-      ? state.members
-          .filter(
-            (member) =>
-              !state.solved_items.includes(`r${room.ordinal}_${member.seat}`),
-          )
-          .map((member) => member.seat)
-      : [];
+  const activeQuestion = feedback
+    ? (visibleQuestions(room).find((item) => item.ref === feedback.ref) ??
+      unsolved[0] ??
+      null)
+    : (unsolved[0] ?? null);
   const activeFeedback =
-    feedback && active && feedback.ref === active.ref ? feedback : null;
+    feedback && activeQuestion && feedback.ref === activeQuestion.ref
+      ? feedback
+      : null;
   const joinUrl =
     state.mode === "team" && state.team_code
       ? `${typeof window !== "undefined" ? window.location.origin : ""}/play/${gameId}?team=${encodeURIComponent(state.team_code)}`
@@ -572,9 +540,8 @@ export function EscapeRoomExperience({
             {showRelease ? (
               <div className={styles.release}>
                 <p className={styles.hint}>
-                  Fehlt jemand, könnt ihr den Sitz freigeben. Seine Fragen
-                  kommen dann zu euch, das Fragment gibt es erst nach der
-                  richtigen Antwort.
+                  Fehlt jemand, könnt ihr den Sitz freigeben. Seine Hinweise
+                  werden dann für euch sichtbar.
                 </p>
                 <div className={styles.releaseRow}>
                   {state.members
@@ -611,104 +578,111 @@ export function EscapeRoomExperience({
           <Inventory inventory={state.inventory} game={game} />
         ) : null}
 
-        {doorNotice ? (
-          <div className={styles.doorNotice} role="status">
-            <p>{doorNotice}</p>
-            <Button variant="soft" onClick={() => setDoorNotice(null)}>
-              Weiter
-            </Button>
-          </div>
-        ) : null}
-
-        {clue ? (
-          <div className={styles.clue} role="status" aria-live="polite">
-            <span className={styles.clueLabel}>
-              Dein Schlüsselfragment
-            </span>
-            <strong className={styles.clueValue}>{clue.value}</strong>
-            <p>{clue.text}</p>
-            {state.mode === "team" ? (
-              <p className={styles.hint}>
-                Sag deinem Team das Fragment, bevor du weitergehst.
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-
-        {active ? (
-          <section className={styles.question}>
-            {state.mode === "team" ? (
-              <p className={styles.questionLabel}>
-                {active.seat === state.seat
-                  ? "Deine Frage"
-                  : `Freigegebener Sitz ${active.seat}`}
-                {active.seat ? ` · Sitz ${active.seat}` : ""}
-              </p>
-            ) : null}
-            <QuizRaceRenderer
-              key={`${active.ref}-${activeFeedback ? "fb" : "open"}-${attempt}`}
-              game={game}
-              question={active.question}
-              given={activeFeedback?.given ?? null}
-              feedback={activeFeedback?.feedback ?? null}
-              feedbackMode="immediate"
-              pending={pending}
-              error={answerError}
-              onSubmit={(given) => void submitQuestion(given)}
-              onContinue={continueQuestion}
-              onSkip={() => undefined}
-            />
-          </section>
-        ) : state.mode === "team" && !state.room_ready ? (
-          <section className={styles.waiting}>
-            <h2 className={styles.subtitle}>{room.door.label}</h2>
-            <p>{room.door.locked_text}</p>
-            {waitingSeats.length > 0 ? (
-              <p className={styles.hint}>
-                Es fehlen noch:{" "}
-                {waitingSeats.map((seat) => `Sitz ${seat}`).join(", ")}.
-              </p>
-            ) : null}
-          </section>
-        ) : state.mode === "team" ? (
-          <section className={styles.door}>
-            <h2 className={styles.subtitle}>{room.door.label}</h2>
-            <p>
-              Alle Fragen in diesem Raum sind gelöst. Setzt jetzt den Code aus
-              euren Fragmenten zusammen.
-            </p>
-            <form className={styles.form} onSubmit={submitDoor}>
-              <Input
-                id="door-code"
-                label="Türcode"
-                value={doorCode}
-                onChange={(event) => setDoorCode(event.target.value)}
-                placeholder="Code aus allen Fragmenten"
-                maxLength={12}
-                autoCapitalize="characters"
-                autoComplete="off"
-              />
-              <Button
-                variant="primary"
-                type="submit"
-                className={styles.wide}
-                disabled={pending || !doorCode.trim()}
-              >
-                {pending ? "Wird geprüft …" : "Tür öffnen"}
+        {state.mode === "team" ? (
+          puzzleDone ? (
+            <section className={styles.doorNotice} role="status">
+              <div>
+                <p>{puzzleDone.explanation}</p>
+                {puzzleDone.itemName ? (
+                  <p>Gegenstand gefunden: {puzzleDone.itemName}</p>
+                ) : null}
+              </div>
+              <Button variant="soft" onClick={() => setPuzzleDone(null)}>
+                Weiter
               </Button>
-            </form>
-            {doorError ? (
-              <p className={styles.error} role="alert">
-                {doorError}
+            </section>
+          ) : room.puzzle ? (
+            <section className={styles.puzzle} aria-label="Rätsel">
+              <p className={styles.questionLabel}>
+                {room.puzzle.kind === "cipher"
+                  ? "Geheimbotschaft"
+                  : "Gemeinsames Rätsel"}
               </p>
+              <h2 className={styles.subtitle}>{room.puzzle.prompt}</h2>
+              <div className={styles.clueList}>
+                {room.puzzle.clues.map((clue) => (
+                  <div key={clue.seat} className={styles.clueCard}>
+                    <span className={styles.clueLabel}>
+                      {clue.seat === state.seat
+                        ? `Deine Hinweise · Sitz ${clue.seat}`
+                        : `Hinweise von Sitz ${clue.seat} (freigegeben)`}
+                    </span>
+                    <ul>
+                      {clue.lines.map((line, index) => (
+                        <li key={index}>{line}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+              {room.puzzle.clues.length > 0 &&
+              room.puzzle.clues.every((clue) => clue.seat === state.seat) ? (
+                <p className={styles.hint}>
+                  Nur du siehst diese Hinweise. Sag sie deinem Team, bevor ihr
+                  antwortet.
+                </p>
+              ) : null}
+              <form className={styles.form} onSubmit={submitPuzzle}>
+                <Input
+                  id="puzzle-answer"
+                  label="Gemeinsame Lösung"
+                  value={puzzleAnswer}
+                  onChange={(event) => setPuzzleAnswer(event.target.value)}
+                  placeholder="Lösung aus allen Hinweisen"
+                  maxLength={12}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                />
+                <Button
+                  variant="primary"
+                  type="submit"
+                  className={styles.wide}
+                  disabled={pending || !puzzleAnswer.trim()}
+                >
+                  {pending ? "Wird geprüft …" : "Lösung prüfen"}
+                </Button>
+              </form>
+              {puzzleError ? (
+                <p className={styles.error} role="alert">
+                  {puzzleError}
+                </p>
+              ) : null}
+              {state.door_attempts > 0 ? (
+                <p className={styles.hint}>
+                  Fehlversuche an diesem Rätsel: {state.door_attempts}
+                </p>
+              ) : null}
+            </section>
+          ) : null
+        ) : (
+          <>
+            {doorNotice ? (
+              <div className={styles.doorNotice} role="status">
+                <p>{doorNotice}</p>
+                <Button variant="soft" onClick={() => setDoorNotice(null)}>
+                  Weiter
+                </Button>
+              </div>
             ) : null}
-            {state.door_attempts > 0 ? (
-              <p className={styles.hint}>
-                Fehlversuche an dieser Tür: {state.door_attempts}
-              </p>
+            {activeQuestion ? (
+              <section className={styles.question}>
+                <QuizRaceRenderer
+                  key={`${activeQuestion.ref}-${activeFeedback ? "fb" : "open"}-${attempt}`}
+                  game={game}
+                  question={activeQuestion.question}
+                  given={activeFeedback?.given ?? null}
+                  feedback={activeFeedback?.feedback ?? null}
+                  feedbackMode="immediate"
+                  pending={pending}
+                  error={answerError}
+                  onSubmit={(given) => void submitQuestion(given)}
+                  onContinue={continueQuestion}
+                  onSkip={() => undefined}
+                />
+              </section>
             ) : null}
-          </section>
-        ) : null}
+          </>
+        )}
       </Card>
     </div>
   );
