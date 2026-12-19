@@ -16,7 +16,7 @@ from sqlalchemy.orm import joinedload
 from app.db import get_session
 from app.deps import is_expired
 from app.errors import ApiError
-from app.models import Answer, Game
+from app.models import Answer, Game, GamePlayer
 from app.views import game_passages, match_pairs_of, questions_from_rows, utc
 from schemas.api import (
     PassageSummary,
@@ -344,6 +344,31 @@ async def _load_view(token: str, session: AsyncSession) -> ResultsView:
                 points=answer.points,
             )
         )
+
+    game_players = (
+        (
+            await session.execute(
+                select(GamePlayer).where(GamePlayer.game_id == game.id)
+            )
+        ).scalars().all()
+        if game.feedback == "end"
+        else []
+    )
+    for participant in game_players:
+        player = players.get(participant.player_id)
+        if player is None:
+            player = ResultPlayer(
+                player_id=participant.player_id,
+                player_name=participant.player_name,
+                answered=0,
+                correct=0,
+                score=0,
+            )
+            players[participant.player_id] = player
+        player.finished = participant.finished_at is not None
+        player.finished_at = utc(participant.finished_at) if participant.finished_at else None
+        if not player.player_name:
+            player.player_name = participant.player_name
 
     if game.type == "match_pairs":
         pairs = match_pairs_of(game)

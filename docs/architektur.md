@@ -106,6 +106,12 @@ POST /games  {topic, grade_level, question_count, content_language, ui_language}
    → wenn alle da: status=ready
 ```
 
+**Entscheidung 17.12.2026 (#21):** Fragen 2–n bleiben parallel. Die Eval-Suite
+zeigt Frage 1 in 1,1–2,4 s und das komplette Spiel in 3,0–3,8 s — deutlich unter
+den Zielen (< 3 s / < 12 s); ein Einzelaufruf für 2–n würde die zweite Frage
+verzögern und Fehler nicht mehr pro Frage isolieren. Frage 1 geht weiterhin als
+Kontext in die Prompts der übrigen Fragen mit.
+
 - **Modellwahl pro Aufgabe** ist im Backend eine kleine Tabelle/Config:
   Frageinhalte → stärkstes Textmodell; spätere Aufgaben (z. B. Schwierigkeitsabstufung)
   → ggf. schnelleres, kleineres Modell. Nicht hart codieren.
@@ -187,9 +193,26 @@ answers (
   given       jsonb not null,                -- typabhängig: {"index": 2} oder {"right_id": "r3"}
   attempts    int not null default 1,        -- match_pairs: Fehlversuche zählen (#82)
   created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(), -- letzte Überschreibung bei feedback=end (#78)
   unique (game_id, player_id, item_ref)      -- erste Antwort zählt, Retry ist idempotent
 )
+
+game_players (
+  id          uuid primary key,
+  game_id     uuid references games(id) on delete cascade,
+  player_id   uuid not null,
+  player_name text not null,
+  finished_at timestamptz,                   -- Abgabe (#78); NULL = noch offen
+  created_at  timestamptz not null default now(),
+  unique (game_id, player_id)
+)
 ```
+
+`game_players` hält den Abschluss einer Person fest (`POST /games/{id}/finish`):
+Bei `feedback="end"` werden Antworten bis dahin überschrieben, danach mit
+409 `answers_locked` gesperrt. `close` setzt `finished_at` für alle offenen
+Teilnehmenden. Die Rangliste (`GET /games/{id}/leaderboard`) liest nur
+`answers` und `game_players` und gibt keine Lösungen aus.
 
 - **Spiele als JSONB** wie entschieden: das Spiel-JSON liegt genau so in der DB, wie es
   der Renderer liest. Kein Mapping, keine Migrationen pro Spieltyp.

@@ -175,11 +175,15 @@ def test_export_im_repo_ist_aktuell(tmp_path, monkeypatch: pytest.MonkeyPatch) -
 
 
 ERWARTETE_API_MODELLE = {
+    "AnswerAck",
     "AnswerFeedback",
     "AnswerSubmit",
     "CloseResponse",
     "ErrorBody",
     "ErrorEnvelope",
+    "FinishAnswer",
+    "FinishRequest",
+    "FinishResult",
     "FullGameView",
     "GameCreate",
     "GameCreated",
@@ -193,6 +197,8 @@ ERWARTETE_API_MODELLE = {
     "GivenRight",
     "GivenText",
     "GivenValue",
+    "LeaderboardEntry",
+    "LeaderboardView",
     "PassageSummary",
     "PlaySnapshot",
     "PlayerAnswer",
