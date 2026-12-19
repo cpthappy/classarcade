@@ -74,18 +74,20 @@ Erweiterungen seit dem ersten M2-Stand (alle auf `main`, Stand 16.12.2026):
 - [x] Content-Tiefe: Kompetenzstufen `skill`, tiefere Erklärungen, Skill-Auswertung
       (PR #62); gemeinsamer Stimulus (#63, PR #97) umgesetzt
 - [x] Fragetypen im Backend: `multi_select` (#47), `ordering` (#49), `anagram` (#67),
-      `true_false` (#65), `cloze` (#48), `hotspot` (#70), jeweils mit Prompt, Validierung und Scoring
-      (PRs #68, #69, #100); Renderer im Frontend offen (#77)
+      `true_false` (#65), `cloze` (#48), `short_answer`, `numeric`, `hotspot` (#70),
+      jeweils mit Prompt, Validierung und Scoring (PRs #68, #69, #100); Renderer in
+      der Spieleransicht für alle neun Typen (#95, #102)
 - [x] Rate-Limit und Tagesbudget (#14, #32), DoS-Schutz (PR #61), siehe `api.md` §9
 - [x] Performance: Event-Bus für SSE, Query-Budgets, Benchmark gegen Postgres
       (PR #60, `performance.md`)
 - [x] Vorschau der Fragen auf der Teilen-Seite mit Status und Neu erzeugen (PR #74)
 
 **Zwischenstand:** Die Generierung ist im Backend vorhanden und um Quellen,
-Schwierigkeitsstufen, Kurzmodus, sieben Fragetypen und Härtung erweitert. Ohne
+Schwierigkeitsstufen, Kurzmodus, neun Fragetypen und Härtung erweitert. Ohne
 `FIREWORKS_API_KEY` antwortet sie mit `upstream_unavailable`, und `/create` zeigt die
-Meldung des Backends ohne Statuscode. Vorschau, Teilen und Join Domain stehen; im
-Frontend fehlen noch die Renderer für die neuen Fragetypen und Formularoptionen (#77).
+Meldung des Backends ohne Statuscode. Vorschau, Teilen und Join Domain stehen; die
+Spieleransicht rendert alle Fragetypen inklusive Kurzantwort, Zahl und Hotspot
+(#95, #102).
 
 **Abnahme:** drei Themen, je erste Frage < 3 s und komplett < 12 s, kein kaputtes JSON in der Ausgabe, keine fachlich falsche Frage.
 
@@ -96,11 +98,13 @@ Frontend fehlen noch die Renderer für die neuen Fragetypen und Formularoptionen
 - [x] `POST /answers`, Scoring im Backend
 - [x] Touch- und Tastatur-Politur auf dem Handy
 - [x] Feedback-Modus `end` im Backend: `AnswerAck`, `finish`, `result`, Sperre (#78)
-- [ ] Renderer für `multi_select`, `ordering`, `anagram`, `true_false` und `cloze` (#77)
-- [ ] Markdown und LaTeX in der Spieleransicht rendern (PR #76, offen)
+- [x] Renderer für `multi_select`, `ordering`, `anagram`, `true_false`, `cloze`,
+      `short_answer`, `numeric` und `hotspot` (#95, #102)
+- [x] Markdown und LaTeX in der Spieleransicht rendern (PR #76)
 
-**Abnahme:** fünf Fragen am Handy durchspielbar, ohne Layoutbruch. Für `single_choice`
-erfüllt; die neuen Fragetypen sind im Backend fertig, brauchen aber noch ihren Renderer.
+**Abnahme:** fünf Fragen am Handy durchspielbar, ohne Layoutbruch. Für alle
+Fragetypen erfüllt; Hotspot ist per Tippen und über Regler auch mit der Tastatur
+bedienbar (#102).
 
 ### M4 — Teilen, Auswerten, Demo (Stream C + alle)
 
@@ -125,12 +129,12 @@ Details und JSON-Beispiele in `spieltypen.md`.
 |---|---|---|---|
 | **Quiz-Rennen** (`quiz_race`) | MVP, umgesetzt | M2–M3 | — |
 | **Zuordnungsspiel** (`match_pairs`) | geplant, nach MVP; Tickets #50 und #82 sind doppelt | nach M4 | Demo-Story läuft ohne ihn; Renderer 1–2 Tage |
-| **Lückentext** (`cloze`) | als Fragetyp umgesetzt (#48), nicht als eigener Spieltyp | — | Renderer offen (#77) |
+| **Lückentext** (`cloze`) | als Fragetyp umgesetzt (#48), nicht als eigener Spieltyp | — | Renderer umgesetzt (#95) |
 | **Escape Room** | geparkt, in der Leiste als „in Vorbereitung“ sichtbar; Konzept in #83 | nicht im Buildathon | eigene `player_state`-Tabelle nötig |
 
 **Fragetypen im Quiz-Rennen:** `single_choice`, `multi_select`, `ordering`, `anagram`,
-`true_false` und `cloze` sind im Backend umgesetzt; die Renderer für die neuen Typen
-fehlen noch (#77).
+`true_false`, `cloze`, `short_answer`, `numeric` und `hotspot` sind im Backend
+umgesetzt und werden in der Spieleransicht gerendert (#95, #102).
 
 **Regel:** Ein Spieltyp vollständig und poliert schlägt drei halbfertige.
 `match_pairs` wird erst angefangen, wenn M4 steht — nicht parallel zum Quiz.

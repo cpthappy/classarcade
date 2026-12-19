@@ -55,6 +55,7 @@ function renderEnd(
       error={null}
       onSubmit={onSubmit}
       onContinue={vi.fn()}
+      onSkip={vi.fn()}
     />,
   );
   return { onSubmit };

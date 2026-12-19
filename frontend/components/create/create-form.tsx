@@ -105,8 +105,6 @@ export function CreateForm({ mode }: CreateFormProps) {
   const [loading, setLoading] = useState(false);
 
   const isQuiz = mode.id === "quiz";
-  const optionsStep = isQuiz ? 4 : 3;
-  const sourceStep = optionsStep + 3;
   const parsedPreview = parseSourceLink(sourceUrl);
   const previewSource = file
     ? file.name
@@ -229,106 +227,113 @@ export function CreateForm({ mode }: CreateFormProps) {
 
   return (
     <div className={styles.layout}>
-      <Card>
-        <form className={styles.form} onSubmit={submit}>
-          <Input
-            id="topic"
-            label="1 · Thema"
-            value={topic}
-            onChange={(event) => setTopic(event.target.value)}
-            placeholder="z. B. Photosynthese"
-            maxLength={200}
-            autoComplete="off"
-          />
-
-          <GradePicker
-            id="grade"
-            label="2 · Klassenstufe"
-            options={GRADES}
-            value={grade}
-            onChange={setGrade}
-          />
-
-          {isQuiz ? (
-            <CountPicker
-              label={`${optionsStep - 1} · Anzahl Fragen`}
-              value={count}
-              onChange={setCount}
-            />
-          ) : null}
-
-          <fieldset className={styles.fieldset}>
-            <legend className={styles.label}>{optionsStep} · Schwierigkeit</legend>
-            <div className={styles.types}>
-              {DIFFICULTIES.map((entry) => (
-                <Chip
-                  key={entry.value}
-                  selected={difficulty === entry.value}
-                  onClick={() => setDifficulty(entry.value)}
-                >
-                  {entry.label}
-                </Chip>
-              ))}
-            </div>
-            <p className={styles.hint}>
-              Leicht fragt Grundlagen ab, Schwer verlangt Transfer.
-            </p>
-          </fieldset>
-
-          <fieldset className={styles.fieldset}>
-            <legend className={styles.label}>{optionsStep + 1} · Fragetypen</legend>
-            <div className={styles.types}>
-              {QUESTION_TYPES.map((entry) => (
-                <Chip
-                  key={entry.value}
-                  selected={questionTypes.includes(entry.value)}
-                  onClick={() => toggleQuestionType(entry.value)}
-                >
-                  {entry.label}
-                </Chip>
-              ))}
-            </div>
-            <p className={styles.hint}>
-              Mehrere auswählbar. Die Typen wechseln sich reihum auf die Fragen ab.
-            </p>
-          </fieldset>
-
-          <fieldset className={styles.fieldset}>
-            <legend className={styles.label}>{optionsStep + 2} · Kurzmodus</legend>
-            <div className={styles.types}>
-              <Chip selected={!compact} onClick={() => setCompact(false)}>
-                Aus
-              </Chip>
-              <Chip selected={compact} onClick={() => setCompact(true)}>
-                An
-              </Chip>
-            </div>
-            <p className={styles.hint}>
-              Kurze Fragen und Antworten, 10 bis 15 Sekunden pro Frage.
-            </p>
-          </fieldset>
-
-          {isQuiz ? (
+      <Card className={styles.panel}>
+        <form id="create-form" className={styles.form} onSubmit={submit}>
+          <div className={styles.fieldWrap}>
             <Input
-              id="source-url"
-              label={`${sourceStep} · Quelle (optional)`}
-              value={sourceUrl}
-              onChange={(event) => setSourceUrl(event.target.value)}
-              placeholder="https://… oder YouTube Link"
-              hint="Website oder YouTube Video als Grundlage. Ohne Quelle wird nur aus dem Thema erzeugt."
-              maxLength={2048}
+              id="topic"
+              label="Thema"
+              value={topic}
+              onChange={(event) => setTopic(event.target.value)}
+              placeholder="z. B. Photosynthese"
+              maxLength={200}
               autoComplete="off"
-              inputMode="url"
             />
-          ) : (
-            <div className={styles.upload}>
-              <span className={styles.label}>
-                {sourceStep} · Materialien (optional)
-              </span>
+          </div>
 
+          <div className={styles.grades}>
+            <GradePicker
+              id="grade"
+              label="Klassenstufe"
+              options={GRADES}
+              value={grade}
+              onChange={setGrade}
+            />
+          </div>
+
+          <hr className={styles.divider} />
+
+          <div className={`${styles.row} ${isQuiz ? "" : styles.rowSingle}`}>
+            {isQuiz ? (
+              <div className={styles.count}>
+                <CountPicker
+                  label="Anzahl Fragen"
+                  value={count}
+                  onChange={setCount}
+                />
+              </div>
+            ) : null}
+
+            <fieldset className={styles.fieldset}>
+              <legend className={styles.label}>Schwierigkeit</legend>
+              <div className={styles.segmentTrack}>
+                {DIFFICULTIES.map((entry) => (
+                  <Chip
+                    key={entry.value}
+                    selected={difficulty === entry.value}
+                    onClick={() => setDifficulty(entry.value)}
+                  >
+                    {entry.label}
+                  </Chip>
+                ))}
+              </div>
+            </fieldset>
+          </div>
+
+          <fieldset className={styles.fieldset}>
+            <legend className={styles.label}>Fragetypen</legend>
+            <div className={styles.types}>
+              {QUESTION_TYPES.map((entry) => {
+                const selected = questionTypes.includes(entry.value);
+                return (
+                  <Chip
+                    key={entry.value}
+                    selected={selected}
+                    onClick={() => toggleQuestionType(entry.value)}
+                  >
+                    {selected ? (
+                      <span className={styles.check} aria-hidden="true">
+                        ✓
+                      </span>
+                    ) : null}
+                    {entry.label}
+                  </Chip>
+                );
+              })}
+            </div>
+            <p className={styles.hint}>
+              Mehrere möglich, sie wechseln sich auf die Fragen ab.
+            </p>
+          </fieldset>
+
+          <div className={styles.switchRow}>
+            <div className={styles.switchText}>
+              <span id="compact-label" className={styles.switchLabel}>
+                Kurzmodus
+              </span>
+              <p className={styles.hint}>
+                Kurze Fragen und Antworten, 10 bis 15 Sekunden pro Frage.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={compact}
+              aria-labelledby="compact-label"
+              className={styles.switch}
+              onClick={() => setCompact((value) => !value)}
+            >
+              <span className={styles.knob} aria-hidden="true" />
+            </button>
+          </div>
+
+          <hr className={styles.divider} />
+
+          {isQuiz ? (
+            <div className={styles.fieldWrap}>
               <Input
                 id="source-url"
-                label="Link zu Website oder YouTube"
+                label="Quelle (optional)"
                 value={sourceUrl}
                 onChange={(event) => setSourceUrl(event.target.value)}
                 placeholder="https://… oder YouTube Link"
@@ -336,6 +341,23 @@ export function CreateForm({ mode }: CreateFormProps) {
                 autoComplete="off"
                 inputMode="url"
               />
+            </div>
+          ) : (
+            <div className={styles.upload}>
+              <span className={styles.label}>Materialien (optional)</span>
+
+              <div className={styles.fieldWrap}>
+                <Input
+                  id="source-url"
+                  label="Link zu Website oder YouTube"
+                  value={sourceUrl}
+                  onChange={(event) => setSourceUrl(event.target.value)}
+                  placeholder="https://… oder YouTube Link"
+                  maxLength={2048}
+                  autoComplete="off"
+                  inputMode="url"
+                />
+              </div>
 
               <label className={styles.drop}>
                 <input
@@ -368,43 +390,61 @@ export function CreateForm({ mode }: CreateFormProps) {
               </p>
             </div>
           )}
-
-          <div className={styles.actions}>
-            <Button variant="primary" type="submit" disabled={loading} className={styles.submit}>
-              {loading ? "Wird angelegt …" : "Spiel erzeugen"}
-            </Button>
-          </div>
-
-          {status ? (
-            <p
-              className={status.tone === "error" ? styles.error : styles.info}
-              role={status.tone === "error" ? "alert" : "status"}
-            >
-              {status.text}
-            </p>
-          ) : null}
         </form>
       </Card>
 
       <Card className={styles.aside}>
-        <span className={styles.label}>Vorschau</span>
+        <span className={styles.eyebrow}>Dein Spiel</span>
         <p className={styles.previewTitle}>
           {mode.name} · Klasse {grade}
         </p>
         <p className={styles.previewTopic}>{topic.trim() || "Noch kein Thema"}</p>
-        <p className={styles.previewMeta}>
-          {difficultyLabel}
-          {compact ? " · Kurzmodus" : ""}
-        </p>
-        <p className={styles.previewMeta}>
-          {selectedTypeLabels.length > 0
-            ? `Fragetypen: ${selectedTypeLabels.join(", ")}`
-            : "Noch kein Fragetyp gewählt"}
-        </p>
-        {previewSource ? (
-          <p className={styles.previewSource}>Quelle: {previewSource}</p>
+
+        <dl className={styles.summaryList}>
+          <div className={styles.summaryRow}>
+            <dt>Fragen</dt>
+            <dd>{count}</dd>
+          </div>
+          <div className={styles.summaryRow}>
+            <dt>Schwierigkeit</dt>
+            <dd>{difficultyLabel}</dd>
+          </div>
+          <div className={styles.summaryRow}>
+            <dt>Fragetyp</dt>
+            <dd>
+              {selectedTypeLabels.length > 0
+                ? selectedTypeLabels.join(", ")
+                : "Keiner"}
+            </dd>
+          </div>
+          <div className={styles.summaryRow}>
+            <dt>Kurzmodus</dt>
+            <dd>{compact ? "An" : "Aus"}</dd>
+          </div>
+          <div className={styles.summaryRow}>
+            <dt>Quelle</dt>
+            <dd>{previewSource ?? "Nur Thema"}</dd>
+          </div>
+        </dl>
+
+        {status ? (
+          <p
+            className={status.tone === "error" ? styles.error : styles.info}
+            role={status.tone === "error" ? "alert" : "status"}
+          >
+            {status.text}
+          </p>
         ) : null}
-        <p className={styles.asideText}>{mode.detail}</p>
+
+        <Button
+          variant="primary"
+          type="submit"
+          form="create-form"
+          disabled={loading}
+          className={styles.submit}
+        >
+          {loading ? "Wird angelegt …" : "Spiel erzeugen"}
+        </Button>
       </Card>
     </div>
   );

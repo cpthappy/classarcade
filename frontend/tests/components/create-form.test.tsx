@@ -32,9 +32,9 @@ describe("CreateForm Optionen", () => {
   it("zeigt Schwierigkeit, Fragetypen und Kurzmodus", () => {
     render(<CreateForm mode={getMode("quiz")} />);
 
-    expect(screen.getByText("4 · Schwierigkeit")).toBeInTheDocument();
-    expect(screen.getByText("5 · Fragetypen")).toBeInTheDocument();
-    expect(screen.getByText("6 · Kurzmodus")).toBeInTheDocument();
+    expect(screen.getAllByText("Schwierigkeit").length).toBeGreaterThan(0);
+    expect(screen.getByText("Fragetypen")).toBeInTheDocument();
+    expect(screen.getAllByText("Kurzmodus").length).toBeGreaterThan(0);
 
     for (const label of [
       "Leicht",
@@ -58,9 +58,9 @@ describe("CreateForm Optionen", () => {
       "aria-pressed",
       "true",
     );
-    expect(screen.getByRole("button", { name: "Aus" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
+    expect(screen.getByRole("switch", { name: "Kurzmodus" })).toHaveAttribute(
+      "aria-checked",
+      "false",
     );
   });
 
@@ -68,7 +68,7 @@ describe("CreateForm Optionen", () => {
     const user = userEvent.setup();
     render(<CreateForm mode={getMode("quiz")} />);
 
-    await user.type(screen.getByLabelText("1 · Thema"), "Photosynthese");
+    await user.type(screen.getByLabelText("Thema"), "Photosynthese");
     await user.click(screen.getByRole("button", { name: "Eine Antwort" }));
     await user.click(screen.getByRole("button", { name: "Spiel erzeugen" }));
 
@@ -86,11 +86,11 @@ describe("CreateForm Optionen", () => {
 
     render(<CreateForm mode={getMode("quiz")} />);
 
-    await user.type(screen.getByLabelText("1 · Thema"), "Photosynthese");
+    await user.type(screen.getByLabelText("Thema"), "Photosynthese");
     await user.click(screen.getByRole("button", { name: "Schwer" }));
     await user.click(screen.getByRole("button", { name: "Lückentext" }));
     await user.click(screen.getByRole("button", { name: "Mehrfachauswahl" }));
-    await user.click(screen.getByRole("button", { name: "An" }));
+    await user.click(screen.getByRole("switch", { name: "Kurzmodus" }));
     await user.click(screen.getByRole("button", { name: "Spiel erzeugen" }));
 
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));

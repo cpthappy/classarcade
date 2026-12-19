@@ -1,0 +1,29 @@
+.quiz {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.prompt {
+  font-size: 1.2rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  scroll-margin-top: var(--s-4);
+}
+
+.notice {
+  padding: 11px 13px;
+  border-left: 3px solid var(--primary);
+  border-radius: var(--r-sm);
+  background: var(--primary-soft);
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.continue {
+  width: 100%;
+}

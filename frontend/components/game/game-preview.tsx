@@ -12,6 +12,8 @@ import { addMyGame } from "@/lib/my-games";
 import type { ApiErrorBody, GameStatus } from "@/lib/play-types";
 import {
   clozeSegments,
+  formatDecimal,
+  formatPercent,
   normalizeQuestionType,
   questionTypeLabel,
 } from "@/lib/question-display";
@@ -140,6 +142,71 @@ function QuestionAnswers({ question }: { question: PreviewQuestion }) {
             );
           })}
         </ul>
+      </div>
+    );
+  }
+
+  if (type === "short_answer") {
+    const accepted = question.accepted_answers ?? [];
+    return (
+      <div className={styles.answerBlock}>
+        <span className={styles.answerLabel}>Akzeptierte Antworten</span>
+        <p className={`${styles.option} ${styles.correct}`}>
+          <RichText
+            text={accepted.length > 0 ? accepted.join(" oder ") : "Keine Lösung"}
+            format={question.format}
+            inline
+            className={styles.optionText}
+          />
+          <span className={styles.correctBadge}>Richtig</span>
+        </p>
+      </div>
+    );
+  }
+
+  if (type === "numeric") {
+    const value =
+      typeof question.correct_value === "number" ? question.correct_value : null;
+    const tolerance = question.tolerance ?? null;
+    const solution =
+      value === null
+        ? "Keine Lösung"
+        : `${formatDecimal(value)}${
+            tolerance !== null && tolerance > 0 ? ` ± ${formatDecimal(tolerance)}` : ""
+          }`;
+    return (
+      <div className={styles.answerBlock}>
+        <span className={styles.answerLabel}>Lösung</span>
+        <p className={`${styles.option} ${styles.correct}`}>
+          <RichText
+            text={solution}
+            format={question.format}
+            inline
+            className={styles.optionText}
+          />
+          <span className={styles.correctBadge}>Richtig</span>
+        </p>
+      </div>
+    );
+  }
+
+  if (type === "hotspot") {
+    const target = question.hotspot ?? null;
+    const solution = target
+      ? `x ${formatPercent(target.x)}, y ${formatPercent(target.y)}, Radius ${formatPercent(target.radius)}`
+      : "Keine Lösung";
+    return (
+      <div className={styles.answerBlock}>
+        <span className={styles.answerLabel}>Zielbereich</span>
+        <p className={`${styles.option} ${styles.correct}`}>
+          <RichText
+            text={solution}
+            format={question.format}
+            inline
+            className={styles.optionText}
+          />
+          <span className={styles.correctBadge}>Richtig</span>
+        </p>
       </div>
     );
   }
@@ -465,7 +532,7 @@ export function GamePreview({ gameId }: GamePreviewProps) {
 
   return (
     <section className={styles.preview} aria-labelledby="preview-title">
-      <Card className={styles.summary}>
+      <div className={styles.summary}>
         <div className={styles.summaryHead}>
           <div>
             <span className={styles.eyebrow}>Vorschau</span>
@@ -537,7 +604,7 @@ export function GamePreview({ gameId }: GamePreviewProps) {
             {actionError}
           </p>
         ) : null}
-      </Card>
+      </div>
 
       <ol className={styles.questions}>
         {Array.from({ length: expected }, (_, index) => index + 1).map((ordinal) => {
@@ -546,8 +613,8 @@ export function GamePreview({ gameId }: GamePreviewProps) {
 
           if (!question) {
             return (
-              <li key={ordinal}>
-                <Card className={`${styles.question} ${styles.missing}`}>
+              <li key={ordinal} className={styles.questionItem}>
+                <div className={`${styles.question} ${styles.missing}`}>
                   <div className={styles.questionHead}>
                     <span className={styles.number}>Frage {ordinal}</span>
                     {busy || status === "generating" ? (
@@ -569,14 +636,14 @@ export function GamePreview({ gameId }: GamePreviewProps) {
                       ? "Diese Frage wird gerade erzeugt."
                       : "Diese Frage fehlt noch."}
                   </p>
-                </Card>
+                </div>
               </li>
             );
           }
 
           return (
-            <li key={ordinal}>
-              <Card className={styles.question}>
+            <li key={ordinal} className={styles.questionItem}>
+              <div className={styles.question}>
                 <div className={styles.questionHead}>
                   <div className={styles.questionMeta}>
                     <span className={styles.number}>Frage {ordinal}</span>
@@ -619,7 +686,7 @@ export function GamePreview({ gameId }: GamePreviewProps) {
                   <span className={styles.explanationLabel}>Erklärung</span>
                   <RichText text={question.explanation} format={question.format} />
                 </div>
-              </Card>
+              </div>
             </li>
           );
         })}
