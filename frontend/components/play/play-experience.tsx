@@ -29,6 +29,7 @@ import {
 import { getRenderer } from "@/lib/renderers";
 import { useGameStream, type GameStreamEvent } from "@/lib/use-game-stream";
 
+import { EscapeRoomExperience } from "./escape-room-experience";
 import { ExamOverview } from "./exam-overview";
 import { FinishConfirmation } from "./finish-confirmation";
 import { Leaderboard } from "./leaderboard";
@@ -56,6 +57,10 @@ function mergeSnapshot(
   }
   if (!incoming.game) {
     return { ...incoming, game: current.game };
+  }
+  // Der Escape Room hat keine Fragenliste auf oberster Ebene und keinen Stream.
+  if (current.game.type === "escape_room" || incoming.game.type === "escape_room") {
+    return incoming;
   }
 
   const byOrdinal = new Map(
@@ -158,7 +163,11 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       }
 
       const data = (await response.json()) as PlaySnapshot;
-      const nextSignature = `${data.status}:${data.game?.questions.length ?? 0}`;
+      const nextSignature = `${data.status}:${
+        data.game?.type === "escape_room"
+          ? "escape"
+          : (data.game?.questions?.length ?? 0)
+      }`;
       if (nextSignature !== signature.current) {
         signature.current = nextSignature;
         lastActivity.current = Date.now();
@@ -188,7 +197,9 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
 
       if (event.kind === "snapshot") {
         signature.current = `${event.snapshot.status}:${
-          event.snapshot.game?.questions.length ?? 0
+          event.snapshot.game?.type === "escape_room"
+            ? "escape"
+            : (event.snapshot.game?.questions?.length ?? 0)
         }`;
         setSnapshot((current) => mergeSnapshot(current, event.snapshot));
         setLoadError(null);
@@ -758,6 +769,13 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
               </Button>
             </form>
           </Card>
+        ) : snapshot.game?.type === "escape_room" ? (
+          <EscapeRoomExperience
+            gameId={gameId}
+            snapshot={snapshot}
+            playerId={playerId}
+            playerName={playerName}
+          />
         ) : isEnd && resultCheck === "error" ? (
           <Card className={styles.card}>
             <h1 className={styles.title}>Das hat nicht geklappt</h1>
