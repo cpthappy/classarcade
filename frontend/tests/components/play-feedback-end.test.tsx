@@ -109,6 +109,25 @@ function result(overrides: Partial<FinishResult> = {}): FinishResult {
   };
 }
 
+function leaderboard() {
+  return {
+    game_id: GAME_ID,
+    type: "quiz_race",
+    title: "Photosynthese",
+    status: "ready",
+    closed_at: null,
+    players: [
+      {
+        rank: 1,
+        player_id: PLAYER_ID,
+        player_name: "Anna",
+        score: 1,
+        answered: 1,
+      },
+    ],
+  };
+}
+
 function feedback(): AnswerFeedback {
   return {
     correct: true,
@@ -274,6 +293,9 @@ describe("PlayExperience im Modus end", () => {
       if (url === `/api/games/${GAME_ID}/finish` && init?.method === "POST") {
         return jsonResponse(result());
       }
+      if (url.startsWith(`/api/games/${GAME_ID}/leaderboard`)) {
+        return jsonResponse(leaderboard());
+      }
       throw new Error(`Unerwarteter Aufruf: ${url}`);
     });
 
@@ -314,6 +336,9 @@ describe("PlayExperience im Modus end", () => {
     expect(screen.getByText("Richtig")).toBeInTheDocument();
     expect(screen.getByText("Das Blatt enthält Chloroplasten.")).toBeInTheDocument();
     expect(screen.getByText("Nicht beantwortet.")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("table", { name: "Rangliste" }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Abgeben" })).not.toBeInTheDocument();
 
     const finishCall = fetchMock.mock.calls.find(
@@ -335,6 +360,9 @@ describe("PlayExperience im Modus end", () => {
       if (url.startsWith(`/api/games/${GAME_ID}/result`)) {
         return jsonResponse(result());
       }
+      if (url.startsWith(`/api/games/${GAME_ID}/leaderboard`)) {
+        return jsonResponse(leaderboard());
+      }
       throw new Error(`Unerwarteter Aufruf: ${url}`);
     });
 
@@ -342,6 +370,9 @@ describe("PlayExperience im Modus end", () => {
 
     expect(
       await screen.findByRole("heading", { name: "Ergebnis" }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("table", { name: "Rangliste" }),
     ).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       `/api/games/${GAME_ID}/result?player_id=${PLAYER_ID}`,
@@ -377,6 +408,9 @@ describe("PlayExperience im Modus end", () => {
           409,
         );
       }
+      if (url.startsWith(`/api/games/${GAME_ID}/leaderboard`)) {
+        return jsonResponse(leaderboard());
+      }
       throw new Error(`Unerwarteter Aufruf: ${url}`);
     });
 
@@ -410,6 +444,9 @@ describe("PlayExperience im Modus end", () => {
           );
         }
         return jsonResponse(result());
+      }
+      if (url.startsWith(`/api/games/${GAME_ID}/leaderboard`)) {
+        return jsonResponse(leaderboard());
       }
       throw new Error(`Unerwarteter Aufruf: ${url}`);
     });
