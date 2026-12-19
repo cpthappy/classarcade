@@ -123,6 +123,23 @@ export type FinishResult = {
   answers: FinishAnswer[];
 };
 
+export type LeaderboardEntry = {
+  rank: number;
+  player_id: string;
+  player_name: string;
+  score: number;
+  answered: number;
+};
+
+export type LeaderboardView = {
+  game_id: string;
+  type: string;
+  title: string;
+  status: string;
+  closed_at: string | null;
+  players: LeaderboardEntry[];
+};
+
 export type ApiErrorBody = {
   error?: {
     code?: string;

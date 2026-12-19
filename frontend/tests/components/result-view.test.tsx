@@ -1,8 +1,12 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ResultView } from "@/components/play/result-view";
-import type { FinishResult, PublicGame } from "@/lib/play-types";
+import type {
+  FinishResult,
+  LeaderboardView,
+  PublicGame,
+} from "@/lib/play-types";
 
 const GAME: PublicGame = {
   schema_version: 1,
@@ -77,8 +81,50 @@ const RESULT: FinishResult = {
   ],
 };
 
+const LEADERBOARD: LeaderboardView = {
+  game_id: GAME.game_id,
+  type: "quiz_race",
+  title: "Probeklausur",
+  status: "ready",
+  closed_at: null,
+  players: [
+    {
+      rank: 1,
+      player_id: "323e4567-e89b-12d3-a456-426614174000",
+      player_name: "Ben",
+      score: 1,
+      answered: 2,
+    },
+    {
+      rank: 2,
+      player_id: RESULT.player_id,
+      player_name: "Anna",
+      score: 0,
+      answered: 1,
+    },
+  ],
+};
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => body,
+  } as unknown as Response;
+}
+
 describe("ResultView", () => {
-  it("zeigt falsche Antworten mit Wort, Lösung und RichText-Erklärung", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("zeigt falsche Antworten mit Wort, Lösung und RichText-Erklärung", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(LEADERBOARD));
+
     render(<ResultView game={GAME} result={RESULT} />);
 
     expect(screen.getByText("Falsch")).toBeInTheDocument();
@@ -88,5 +134,20 @@ describe("ResultView", () => {
     expect(screen.getByText("B").closest("dd")).toBeInTheDocument();
     expect(screen.getByText("wichtig").tagName).toBe("STRONG");
     expect(screen.getByText("Nicht beantwortet.")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("table", { name: "Rangliste" }),
+    ).toBeInTheDocument();
+  });
+
+  it("zeigt die Rangliste mit der eigenen Person", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(LEADERBOARD));
+
+    render(<ResultView game={GAME} result={RESULT} />);
+
+    const table = await screen.findByRole("table", { name: "Rangliste" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(within(rows[1]).getByRole("rowheader", { name: /Anna/ })).toBeInTheDocument();
+    expect(within(rows[1]).getByText("Du")).toBeInTheDocument();
+    expect(within(rows[0]).queryByText("Du")).not.toBeInTheDocument();
   });
 });

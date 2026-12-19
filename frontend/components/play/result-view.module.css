@@ -1,15 +1,3 @@
-.layout {
-  display: grid;
-  gap: var(--s-4);
-  align-items: start;
-}
-
-.column {
-  display: grid;
-  gap: var(--s-4);
-  min-width: 0;
-}
-
 .summary,
 .question {
   display: grid;
@@ -82,24 +70,4 @@
 .unanswered {
   color: var(--muted);
   font-size: 0.9rem;
-}
-
-.leaderboardSlot {
-  min-height: 1px;
-}
-
-@media (max-width: 859px) {
-  .leaderboardSlot:empty {
-    display: none;
-  }
-}
-
-@media (min-width: 860px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr) 300px;
-  }
-
-  .leaderboardSlot {
-    min-height: 100%;
-  }
 }
