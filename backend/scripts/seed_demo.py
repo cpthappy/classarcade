@@ -9,6 +9,8 @@ Legt fehlende Tabellen und Spielspalten an (SQLite-freundlich), ersetzt die
 Demo-Spiele mit festen IDs und druckt alle Links, Teamcodes und Türcodes.
 """
 
+# ruff: noqa: E501 — die Demo-Texte sind bewusst ausformulierte Sätze.
+
 from __future__ import annotations
 
 import argparse
