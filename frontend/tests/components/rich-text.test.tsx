@@ -38,8 +38,12 @@ const FEEDBACK: AnswerFeedback = {
   correct_order: null,
   solution: null,
   correct_value: null,
+  accepted_answers: null,
+  tolerance: null,
   correct_blanks: null,
   blank_results: null,
+  correct_right_id: null,
+  correct_hotspot: null,
   explanation: "Weil $x^2$ gilt.",
   points: 1,
   total_score: 1,
@@ -111,6 +115,7 @@ describe("RichText", () => {
         error={null}
         onSubmit={vi.fn()}
         onContinue={vi.fn()}
+        onSkip={vi.fn()}
       />,
     );
 
