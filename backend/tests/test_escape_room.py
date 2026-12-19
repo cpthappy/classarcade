@@ -88,8 +88,10 @@ def test_team_schema_baut_und_public_zeigt_nur_eigenen_sitz() -> None:
     assert room.seats[1].question is None
     dumped = public.model_dump_json()
     assert "correct_index" not in dumped
-    assert "47" not in dumped
     assert "Ziffer 1 ist 4" not in dumped
+    assert "code" not in room.door.model_dump()
+    assert "clue" not in room.seats[0].model_dump()
+    assert "clue" not in room.seats[1].model_dump()
 
     lobby = game.to_public(None)
     assert all(entry.question is None for entry in lobby.rooms[0].seats)
@@ -518,6 +520,95 @@ def test_generierung_setzt_tiercode_aus_fragmenten() -> None:
     )
     assert game.rooms[0].door.code == "14"
     assert [entry.question.ordinal for entry in game.rooms[0].seats] == [1, 2]
+
+
+def test_auswertung_und_rangliste_fuer_den_gruppenmodus(test_app) -> None:
+    client = test_app.client
+    game_id, token = test_app.create_game_row(game_type="escape_room")
+    anna, created = _create_team(client, game_id, "Anna")
+    ben, _ = _join_team(client, game_id, created["code"], "Ben")
+
+    _answer(client, game_id, anna, "r1_A", {"index": 0})  # falsch, dann richtig
+    _answer(client, game_id, anna, "r1_A", {"index": 2})
+    _answer(client, game_id, ben, "r1_B", {"index": 2}, name="Ben")
+    _answer(client, game_id, anna, "r1_door", {"code": "00"})
+    opened = _answer(client, game_id, anna, "r1_door", {"code": "47"})
+    assert opened.json()["door_opened"] is True
+
+    # Rangliste erst, wenn das Team fertig ist.
+    early = client.get(
+        f"/games/{game_id}/leaderboard", params={"player_id": str(anna)}
+    )
+    assert early.status_code == 409
+
+    response = client.get(f"/results/{token}")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["game"]["type"] == "escape_room"
+    assert body["game"]["mode"] == "team"
+    assert body["game"]["team_size"] == 2
+    assert body["questions"] == []
+
+    assert len(body["escape_teams"]) == 1
+    team = body["escape_teams"][0]
+    assert team["code"] == created["code"]
+    assert team["current_room"] == "r2"
+    assert team["inventory"] == ["i1"]
+    assert team["door_attempts"] == 1
+    assert team["finished"] is False
+    members = {member["seat"]: member for member in team["members"]}
+    assert members["A"]["player_name"] == "Anna"
+    assert members["A"]["solved"] == 1
+    assert members["A"]["score"] == 3
+    assert members["B"]["score"] == 3
+
+    rooms = body["escape_rooms"]
+    assert [room["id"] for room in rooms] == ["r1", "r2", "r3"]
+    first = rooms[0]
+    assert first["door_code"] == "47"
+    assert first["item_name"] == "Gegenstand 1"
+    entries = {entry["seat"]: entry for entry in first["questions"]}
+    assert entries["A"]["clue_value"] == "4"
+    assert entries["A"]["clue_text"] == "Ziffer 1 ist 4."
+    # Der Fehlversuch überschreibt dieselbe Zeile und zählt als Versuch.
+    assert entries["A"]["question"]["answered"] == 1
+    assert entries["A"]["question"]["correct"] == 1
+    assert entries["B"]["question"]["correct"] == 1
+    assert entries["B"]["question"]["prompt"].startswith("Raum 1 Sitz B")
+
+    players = {player["player_name"]: player for player in body["players"]}
+    assert players["Anna"]["score"] == 3
+    assert players["Anna"]["seat"] == "A"
+    assert players["Anna"]["team_code"] == created["code"]
+    assert players["Anna"]["current_room"] == "r2"
+    assert players["Anna"]["inventory"] == ["i1"]
+    anna_answer = next(
+        entry for entry in players["Anna"]["answers"] if entry["ordinal"] == 11
+    )
+    assert anna_answer["attempts"] == 2
+    assert anna_answer["correct"] is True
+
+    csv_response = client.get(f"/results/{token}.csv")
+    assert csv_response.status_code == 200
+    csv_text = csv_response.content.decode("utf-8-sig")
+    assert "Raum 1 Sitz A" in csv_text
+    assert "Raum 1 Sitz B" in csv_text
+    assert "Blatt" in csv_text
+
+    # Team fertig spielen, dann öffnet die Rangliste mit dem Teambonus.
+    codes = {"r2": "19", "r3": "25"}
+    for room, code in codes.items():
+        for player_id, seat, name in ((anna, "A", "Anna"), (ben, "B", "Ben")):
+            _answer(
+                client, game_id, player_id, f"{room}_{seat}", {"index": 2}, name=name
+            )
+        _answer(client, game_id, anna, f"{room}_door", {"code": code})
+    board = client.get(
+        f"/games/{game_id}/leaderboard", params={"player_id": str(anna)}
+    )
+    assert board.status_code == 200
+    scores = {entry["player_name"]: entry["score"] for entry in board.json()["players"]}
+    assert scores == {"Anna": 9, "Ben": 9}
 
 
 def test_solo_escape_room_oeffnet_tueren_automatisch(test_app) -> None:

@@ -454,6 +454,8 @@ class ResultGame(_ApiModel):
     stimulus: bool = False
     feedback: FeedbackMode = "immediate"
     time_limit_seconds: int = 20
+    mode: str | None = None
+    team_size: int | None = None
     status: str
     closed_at: datetime | None = None
     created_at: datetime
@@ -489,6 +491,11 @@ class ResultPlayer(_ApiModel):
     finished: bool = False
     finished_at: datetime | None = None
     answers: list[PlayerAnswer] = Field(default_factory=list)
+    # escape_room: Sitz, Team und Fortschritt
+    seat: str | None = None
+    team_code: str | None = None
+    current_room: str | None = None
+    inventory: list[str] = Field(default_factory=list)
 
 
 class ResultQuestion(_ApiModel):
@@ -550,6 +557,49 @@ class ResultPair(_ApiModel):
     given_counts: list[int] = Field(default_factory=list)
 
 
+class ResultEscapeMember(_ApiModel):
+    seat: str
+    player_id: UUID | None = None
+    player_name: str | None = None
+    occupied: bool = False
+    solved: int = 0
+    score: int = 0
+
+
+class ResultEscapeTeam(_ApiModel):
+    team_id: UUID
+    code: str
+    current_room: str
+    unlocked_rooms: list[str] = Field(default_factory=list)
+    solved_items: list[str] = Field(default_factory=list)
+    released_seats: list[str] = Field(default_factory=list)
+    inventory: list[str] = Field(default_factory=list)
+    door_attempts: int = 0
+    finished: bool = False
+    members: list[ResultEscapeMember] = Field(default_factory=list)
+
+
+class ResultEscapeQuestion(_ApiModel):
+    item_ref: str
+    seat: str | None = None
+    clue_value: str | None = None
+    clue_text: str | None = None
+    question: ResultQuestion
+
+
+class ResultEscapeRoom(_ApiModel):
+    id: str
+    ordinal: int
+    name: str
+    intro: str
+    door_label: str
+    door_code: str | None = None
+    item_id: str
+    item_name: str
+    item_description: str
+    questions: list[ResultEscapeQuestion] = Field(default_factory=list)
+
+
 class ResultsView(_ApiModel):
     game: ResultGame
     players: list[ResultPlayer]
@@ -557,6 +607,8 @@ class ResultsView(_ApiModel):
     skills: list[SkillSummary] = Field(default_factory=list)
     passages: list[PassageSummary] = Field(default_factory=list)
     pairs: list[ResultPair] = Field(default_factory=list)
+    escape_rooms: list[ResultEscapeRoom] = Field(default_factory=list)
+    escape_teams: list[ResultEscapeTeam] = Field(default_factory=list)
 
 
 class ErrorBody(_ApiModel):

@@ -3392,6 +3392,252 @@
       "title": "ReleaseSeat",
       "type": "object"
     },
+    "ResultEscapeMember": {
+      "additionalProperties": false,
+      "properties": {
+        "seat": {
+          "title": "Seat",
+          "type": "string"
+        },
+        "player_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Player Id"
+        },
+        "player_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Player Name"
+        },
+        "occupied": {
+          "default": false,
+          "title": "Occupied",
+          "type": "boolean"
+        },
+        "solved": {
+          "default": 0,
+          "title": "Solved",
+          "type": "integer"
+        },
+        "score": {
+          "default": 0,
+          "title": "Score",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seat"
+      ],
+      "title": "ResultEscapeMember",
+      "type": "object"
+    },
+    "ResultEscapeQuestion": {
+      "additionalProperties": false,
+      "properties": {
+        "item_ref": {
+          "title": "Item Ref",
+          "type": "string"
+        },
+        "seat": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seat"
+        },
+        "clue_value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Clue Value"
+        },
+        "clue_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Clue Text"
+        },
+        "question": {
+          "$ref": "#/$defs/ResultQuestion"
+        }
+      },
+      "required": [
+        "item_ref",
+        "question"
+      ],
+      "title": "ResultEscapeQuestion",
+      "type": "object"
+    },
+    "ResultEscapeRoom": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "intro": {
+          "title": "Intro",
+          "type": "string"
+        },
+        "door_label": {
+          "title": "Door Label",
+          "type": "string"
+        },
+        "door_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Door Code"
+        },
+        "item_id": {
+          "title": "Item Id",
+          "type": "string"
+        },
+        "item_name": {
+          "title": "Item Name",
+          "type": "string"
+        },
+        "item_description": {
+          "title": "Item Description",
+          "type": "string"
+        },
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/ResultEscapeQuestion"
+          },
+          "title": "Questions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "ordinal",
+        "name",
+        "intro",
+        "door_label",
+        "item_id",
+        "item_name",
+        "item_description"
+      ],
+      "title": "ResultEscapeRoom",
+      "type": "object"
+    },
+    "ResultEscapeTeam": {
+      "additionalProperties": false,
+      "properties": {
+        "team_id": {
+          "format": "uuid",
+          "title": "Team Id",
+          "type": "string"
+        },
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "current_room": {
+          "title": "Current Room",
+          "type": "string"
+        },
+        "unlocked_rooms": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unlocked Rooms",
+          "type": "array"
+        },
+        "solved_items": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Solved Items",
+          "type": "array"
+        },
+        "released_seats": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Released Seats",
+          "type": "array"
+        },
+        "inventory": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Inventory",
+          "type": "array"
+        },
+        "door_attempts": {
+          "default": 0,
+          "title": "Door Attempts",
+          "type": "integer"
+        },
+        "finished": {
+          "default": false,
+          "title": "Finished",
+          "type": "boolean"
+        },
+        "members": {
+          "items": {
+            "$ref": "#/$defs/ResultEscapeMember"
+          },
+          "title": "Members",
+          "type": "array"
+        }
+      },
+      "required": [
+        "team_id",
+        "code",
+        "current_room"
+      ],
+      "title": "ResultEscapeTeam",
+      "type": "object"
+    },
     "ResultGame": {
       "additionalProperties": false,
       "properties": {
@@ -3458,6 +3704,30 @@
           "default": 20,
           "title": "Time Limit Seconds",
           "type": "integer"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mode"
+        },
+        "team_size": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Team Size"
         },
         "status": {
           "title": "Status",
@@ -3613,6 +3883,49 @@
             "$ref": "#/$defs/PlayerAnswer"
           },
           "title": "Answers",
+          "type": "array"
+        },
+        "seat": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seat"
+        },
+        "team_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Team Code"
+        },
+        "current_room": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Current Room"
+        },
+        "inventory": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Inventory",
           "type": "array"
         }
       },
@@ -3946,6 +4259,20 @@
             "$ref": "#/$defs/ResultPair"
           },
           "title": "Pairs",
+          "type": "array"
+        },
+        "escape_rooms": {
+          "items": {
+            "$ref": "#/$defs/ResultEscapeRoom"
+          },
+          "title": "Escape Rooms",
+          "type": "array"
+        },
+        "escape_teams": {
+          "items": {
+            "$ref": "#/$defs/ResultEscapeTeam"
+          },
+          "title": "Escape Teams",
           "type": "array"
         }
       },

@@ -991,6 +991,12 @@ jedes Mitglied. Fehler: 409 `team_required`, 409 `room_locked`, 409
 `game_finished`, 409 `answer_already_submitted`, 404 `question_not_found`
 (auch für Fragen fremder Sitze).
 
+**Auswertung (§4.7):** `ResultsView` bekommt `escape_rooms` (Räume mit Tür,
+Türcode, Gegenstand und Fragen samt Fragmenten) und `escape_teams` (Teams mit
+Code, Fortschritt, Inventar, Fehlversuchen und Mitgliedern); `game.mode` und
+`game.team_size` sowie je Person `seat`, `team_code`, `current_room` und
+`inventory`. Der CSV-Export listet je Person und Raumfrage.
+
 ---
 
 ## 5. Querschnitt: Verfall

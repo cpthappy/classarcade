@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_session
 from app.deps import load_game, load_game_with_questions
 from app.errors import ApiError
-from app.models import Answer, Game, GamePlayer
+from app.models import Answer, Game, GamePlayer, PlayerState, TeamProgress
 from app.routers.answers import _feedback, _player_answers
 from app.views import match_pairs_of, questions_from_rows, utc
 from schemas.api import (
@@ -178,6 +178,14 @@ async def _requester_finished(
         return bool(pairs) and all(
             pair.id in correct_pairs for pair in pairs
         )
+    if game.type == "escape_room":
+        state = await session.get(PlayerState, (game.id, player_id))
+        if state is None:
+            return False
+        if state.team_id is not None:
+            progress = await session.get(TeamProgress, (game.id, state.team_id))
+            return progress is not None and progress.current_room == "exit"
+        return state.current_room == "exit"
     if game.feedback == "end":
         player = await _game_player(session, game.id, player_id)
         return player is not None and player.finished_at is not None
