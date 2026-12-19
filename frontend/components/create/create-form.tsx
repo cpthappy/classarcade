@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
@@ -11,7 +12,7 @@ import { CountPicker } from "@/components/ui/count-picker";
 import { FileDrop } from "@/components/ui/file-drop";
 import { Input } from "@/components/ui/input";
 import { formatBytes } from "@/lib/format-bytes";
-import type { Mode } from "@/lib/modes";
+import { MODES, type Mode } from "@/lib/modes";
 import { saveResultToken } from "@/lib/share";
 import { MAX_UPLOAD_BYTES, parseSourceLink } from "@/lib/source-input";
 
@@ -243,7 +244,20 @@ export function CreateForm({ mode }: CreateFormProps) {
   ).map((entry) => entry.label);
 
   return (
-    <div className={styles.layout}>
+    <>
+      <nav className={styles.modeTabs} aria-label="Spielart wählen">
+        {MODES.filter((entry) => entry.available).map((entry) => (
+          <Link
+            key={entry.id}
+            href={entry.href}
+            className={styles.modeTab}
+            aria-current={entry.id === mode.id ? "page" : undefined}
+          >
+            {entry.name}
+          </Link>
+        ))}
+      </nav>
+      <div className={styles.layout}>
       <Card className={styles.panel}>
         <form id="create-form" className={styles.form} onSubmit={submit}>
           <div className={styles.fieldWrap}>
@@ -286,8 +300,8 @@ export function CreateForm({ mode }: CreateFormProps) {
               </div>
               <p className={styles.hint}>
                 {escapeMode === "team"
-                  ? `Im Team hat jede Person eigene Fragen und ein Schlüsselfragment, ${3 * teamSize} Fragen auf drei Räume.`
-                  : "Allein: 6 Fragen, die Tür öffnet sich nach allen Fragen eines Raums."}
+                  ? "Im Team: jedes Rätsel sehen alle, aber jede Person kennt nur ihre eigenen Hinweise. Erst zusammen ergibt sich die Lösung."
+                  : "Allein: sechs Fragen, die Tür öffnet sich nach allen Fragen eines Raums."}
               </p>
             </fieldset>
           ) : null}
@@ -319,6 +333,7 @@ export function CreateForm({ mode }: CreateFormProps) {
             </fieldset>
           </div>
 
+          {isEscape && escapeMode === "team" ? null : (
           <fieldset className={styles.fieldset}>
             <legend className={styles.label}>Fragetypen</legend>
             <div className={styles.types}>
@@ -344,6 +359,7 @@ export function CreateForm({ mode }: CreateFormProps) {
               Mehrere möglich, sie wechseln sich auf die Fragen ab.
             </p>
           </fieldset>
+          )}
 
           {isEscape ? null : (
             <div className={styles.switchRow}>
@@ -450,25 +466,29 @@ export function CreateForm({ mode }: CreateFormProps) {
             </div>
           ) : null}
           <div className={styles.summaryRow}>
-            <dt>Fragen</dt>
-            <dd>{effectiveCount}</dd>
+            <dt>{isEscape && escapeMode === "team" ? "Rätsel" : "Fragen"}</dt>
+            <dd>{isEscape && escapeMode === "team" ? 3 : effectiveCount}</dd>
           </div>
           <div className={styles.summaryRow}>
             <dt>Schwierigkeit</dt>
             <dd>{difficultyLabel}</dd>
           </div>
-          <div className={styles.summaryRow}>
-            <dt>Fragetyp</dt>
-            <dd>
-              {selectedTypeLabels.length > 0
-                ? selectedTypeLabels.join(", ")
-                : "Keiner"}
-            </dd>
-          </div>
-          <div className={styles.summaryRow}>
-            <dt>Kurzmodus</dt>
-            <dd>{compact ? "An" : "Aus"}</dd>
-          </div>
+          {isEscape && escapeMode === "team" ? null : (
+            <div className={styles.summaryRow}>
+              <dt>Fragetyp</dt>
+              <dd>
+                {selectedTypeLabels.length > 0
+                  ? selectedTypeLabels.join(", ")
+                  : "Keiner"}
+              </dd>
+            </div>
+          )}
+          {isEscape ? null : (
+            <div className={styles.summaryRow}>
+              <dt>Kurzmodus</dt>
+              <dd>{compact ? "An" : "Aus"}</dd>
+            </div>
+          )}
           <div className={styles.summaryRow}>
             <dt>Quelle</dt>
             <dd>{previewSource ?? "Nur Thema"}</dd>
@@ -494,6 +514,7 @@ export function CreateForm({ mode }: CreateFormProps) {
           {loading ? "Wird angelegt …" : "Spiel erzeugen"}
         </Button>
       </Card>
-    </div>
+      </div>
+    </>
   );
 }

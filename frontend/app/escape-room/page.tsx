@@ -16,7 +16,7 @@ export default function EscapeRoomPage() {
           </>
         }
         title="Escape Room"
-        lead="Drei Räume hintereinander, allein oder im Team. Im Team hat jede Person eigene Fragen und ein Schlüsselfragment."
+        lead="Drei Räume mit gemeinsamen Rätseln, allein oder im Team. Im Team kennt jede Person nur ihre eigenen Hinweise."
       />
       <CreateForm mode={getMode("escape_room")} />
     </div>

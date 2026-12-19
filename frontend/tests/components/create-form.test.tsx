@@ -147,6 +147,22 @@ describe("CreateForm Optionen", () => {
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/game/g2"));
   });
 
+  it("blendet im Escape Room Team die Quiz Felder aus und zeigt den Modus Umschalter", () => {
+    render(<CreateForm mode={getMode("escape_room")} />);
+
+    expect(screen.getByRole("link", { name: "Escape Room" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Quiz" })).toHaveAttribute(
+      "href",
+      "/create",
+    );
+    expect(screen.queryByText("Fragetypen")).not.toBeInTheDocument();
+    expect(screen.getByText("Rätsel")).toBeInTheDocument();
+    expect(screen.getByText(/jede Person kennt nur ihre eigenen Hinweise/)).toBeInTheDocument();
+  });
+
   it("sendet im Escape Room allein keinen team_size", async () => {
     const user = userEvent.setup();
     vi.mocked(fetch).mockResolvedValue(
