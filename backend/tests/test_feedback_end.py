@@ -153,6 +153,53 @@ def test_end_modus_close_finisht_offene_teilnehmer(test_app) -> None:
     assert late_finish.json()["error"]["code"] == "game_closed"
 
 
+def test_end_modus_close_mit_zwei_namen_pro_person(test_app) -> None:
+    game_id, _ = test_app.create_game_row(count=2, feedback="end")
+    player_id = uuid4()
+    _answer(test_app.client, game_id, player_id, item="q1", index=0, name="Anna")
+    _answer(test_app.client, game_id, player_id, item="q2", index=0, name="Anna B.")
+
+    closed = test_app.client.post(
+        f"/games/{game_id}/close",
+        headers={"Authorization": f"Bearer token-{game_id}"},
+    )
+    assert closed.status_code == 200
+
+    result = test_app.client.get(
+        f"/games/{game_id}/result", params={"player_id": str(player_id)}
+    )
+    assert result.status_code == 200
+    assert result.json()["player_name"] == "Anna"
+
+
+def test_end_modus_result_sortiert_numerisch_nach_ordinal(test_app) -> None:
+    game_id, _ = test_app.create_game_row(count=10, feedback="end")
+    player_id = uuid4()
+    for ordinal in (10, 2, 1):
+        _answer(
+            test_app.client,
+            game_id,
+            player_id,
+            item=f"q{ordinal}",
+            index=2,
+            name="Anna",
+        )
+    finished = test_app.client.post(
+        f"/games/{game_id}/finish",
+        json={"player_id": str(player_id), "player_name": "Anna"},
+    )
+    assert finished.status_code == 200
+    assert [entry["ordinal"] for entry in finished.json()["answers"]] == [1, 2, 10]
+
+
+def test_end_modus_result_unbekanntes_spiel_ist_404(test_app) -> None:
+    response = test_app.client.get(
+        f"/games/{uuid4()}/result", params={"player_id": str(uuid4())}
+    )
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "game_not_found"
+
+
 def test_end_modus_result_abgelaufen_ist_410(test_app) -> None:
     game_id, _ = test_app.create_game_row(
         count=1, feedback="end", expires_days=-1
