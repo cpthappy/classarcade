@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 
+import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,6 +62,8 @@ export function AnagramQuestion({
       <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
         <RichText text={question.prompt} format={question.format} inline />
       </h2>
+
+      <QuestionImage src={question.image_url} alt={question.image_alt} />
 
       <div className={styles.scrambledBox}>
         <span className={styles.scrambledLabel}>Buchstaben</span>

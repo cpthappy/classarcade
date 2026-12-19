@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 
+import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Answer, type AnswerState } from "@/components/ui/answer";
 import type { RendererProps } from "@/lib/renderers";
@@ -86,6 +87,8 @@ export function SingleChoiceQuestion({
       <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
         <RichText text={question.prompt} format={question.format} inline />
       </h2>
+
+      <QuestionImage src={question.image_url} alt={question.image_alt} />
 
       <div className={styles.options} role="group" aria-label="Antwortmöglichkeiten">
         {question.options.map((option, index) => {

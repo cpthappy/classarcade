@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { CountPicker } from "@/components/ui/count-picker";
+import { FileDrop } from "@/components/ui/file-drop";
 import { Input } from "@/components/ui/input";
+import { formatBytes } from "@/lib/format-bytes";
 import type { Mode } from "@/lib/modes";
 import { saveResultToken } from "@/lib/share";
 import { MAX_UPLOAD_BYTES, parseSourceLink } from "@/lib/source-input";
@@ -77,16 +79,6 @@ function errorMessage(response: Response, body: ApiErrorBody | null): string {
     return "Zu viele Spiele in kurzer Zeit. Bitte später erneut versuchen.";
   }
   return FALLBACK_ERROR;
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
-  if (bytes < 1024 * 1024) {
-    return `${Math.round(bytes / 1024)} KB`;
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
 }
 
 export function CreateForm({ mode }: CreateFormProps) {
@@ -359,29 +351,26 @@ export function CreateForm({ mode }: CreateFormProps) {
                 />
               </div>
 
-              <label className={styles.drop}>
-                <input
-                  ref={fileInputRef}
-                  className={styles.fileInput}
-                  type="file"
-                  accept={ACCEPTED_FILES}
-                  onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-                />
-                <span className={styles.dropTitle}>
-                  {file ? "Andere Datei wählen" : "Datei auswählen"}
-                </span>
-                <span className={styles.dropHint}>PDF, DOCX, TXT oder MD, maximal 5 MB.</span>
-              </label>
-
-              {file ? (
-                <div className={styles.selectedFile}>
-                  <span className={styles.fileName}>{file.name}</span>
-                  <span className={styles.fileSize}>{formatBytes(file.size)}</span>
-                  <Button onClick={clearFile} disabled={loading}>
-                    Entfernen
-                  </Button>
-                </div>
-              ) : null}
+              <FileDrop
+                inputRef={fileInputRef}
+                accept={ACCEPTED_FILES}
+                title={file ? "Andere Datei wählen" : "Datei auswählen"}
+                hint="PDF, DOCX, TXT oder MD, maximal 5 MB."
+                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                file={
+                  file
+                    ? {
+                        name: file.name,
+                        sizeLabel: formatBytes(file.size),
+                        action: (
+                          <Button onClick={clearFile} disabled={loading}>
+                            Entfernen
+                          </Button>
+                        ),
+                      }
+                    : null
+                }
+              />
 
               <p className={styles.hint}>
                 {file && sourceUrl.trim()

@@ -242,68 +242,6 @@
   gap: var(--s-3);
 }
 
-.drop {
-  position: relative;
-  display: grid;
-  gap: 2px;
-  padding: var(--s-4);
-  background: var(--surface-2);
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--r-sm);
-  text-align: center;
-  cursor: pointer;
-}
-
-.drop:hover {
-  border-color: var(--primary);
-}
-
-.drop:focus-within {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
-.fileInput {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-.dropTitle {
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-
-.dropHint {
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-.selectedFile {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-2);
-  padding: var(--s-2) var(--s-3);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  font-size: 0.84rem;
-}
-
-.fileName {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-weight: 600;
-}
-
-.fileSize {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
 .error {
   padding: var(--s-3) var(--s-4);
   border-radius: var(--r-sm);

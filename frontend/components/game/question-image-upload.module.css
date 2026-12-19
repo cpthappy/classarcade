@@ -1,0 +1,40 @@
+.upload {
+  display: grid;
+  gap: var(--s-3);
+  margin-top: var(--s-1);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--line);
+}
+
+.label {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.submit {
+  justify-self: start;
+}
+
+.error {
+  padding: var(--s-3);
+  border-left: 3px solid var(--bad);
+  border-radius: var(--r-sm);
+  background: var(--bad-soft);
+  font-size: 0.86rem;
+}
+
+.success {
+  padding: var(--s-3);
+  border-left: 3px solid var(--good);
+  border-radius: var(--r-sm);
+  background: var(--good-soft);
+  font-size: 0.86rem;
+}

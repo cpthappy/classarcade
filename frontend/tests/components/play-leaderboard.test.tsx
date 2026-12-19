@@ -32,6 +32,8 @@ const QUESTION: PublicQuestion = {
   format: "plain",
   diagram_svg: null,
   alt_text: null,
+  image_url: null,
+  image_alt: null,
 };
 
 function snapshot(): PlaySnapshot {

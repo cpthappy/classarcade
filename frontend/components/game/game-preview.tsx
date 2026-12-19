@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,6 +22,7 @@ import { readResultToken } from "@/lib/share";
 import { useGameStream, type GameStreamEvent } from "@/lib/use-game-stream";
 
 import styles from "./game-preview.module.css";
+import { QuestionImageUpload } from "./question-image-upload";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 const POLL_MS = 4000;
@@ -41,6 +43,27 @@ type LoadError = {
 type GamePreviewProps = {
   gameId: string;
 };
+
+function withUploadedImage(
+  view: FullGameView,
+  ordinal: number,
+  image: { image_url: string; alt_text: string | null },
+): FullGameView {
+  if (!view.game) {
+    return view;
+  }
+  return {
+    ...view,
+    game: {
+      ...view.game,
+      questions: view.game.questions.map((question) =>
+        question.ordinal === ordinal
+          ? { ...question, image_url: image.image_url, image_alt: image.alt_text }
+          : question,
+      ),
+    },
+  };
+}
 
 function isCorrect(question: PreviewQuestion, index: number): boolean {
   const type = normalizeQuestionType(question.type);
@@ -671,6 +694,8 @@ export function GamePreview({ gameId }: GamePreviewProps) {
                   <RichText text={question.prompt} format={question.format} inline />
                 </p>
 
+                <QuestionImage src={question.image_url} alt={question.image_alt} />
+
                 {question.diagram_svg ? (
                   <div
                     className={styles.diagram}
@@ -680,12 +705,30 @@ export function GamePreview({ gameId }: GamePreviewProps) {
                   />
                 ) : null}
 
-<QuestionAnswers question={question} />
+                <QuestionAnswers question={question} />
 
                 <div className={styles.explanation}>
                   <span className={styles.explanationLabel}>Erklärung</span>
                   <RichText text={question.explanation} format={question.format} />
                 </div>
+
+                {typeof token === "string" && view.game?.type === "quiz_race" ? (
+                  <QuestionImageUpload
+                    gameId={gameId}
+                    ordinal={ordinal}
+                    token={token}
+                    currentImageUrl={question.image_url}
+                    currentImageAlt={question.image_alt}
+                    isHotspot={normalizeQuestionType(question.type) === "hotspot"}
+                    disabled={busy}
+                    onUploaded={(image) =>
+                      setView((current) =>
+                        current ? withUploadedImage(current, ordinal, image) : current,
+                      )
+                    }
+                    onStale={() => void loadView()}
+                  />
+                ) : null}
               </div>
             </li>
           );

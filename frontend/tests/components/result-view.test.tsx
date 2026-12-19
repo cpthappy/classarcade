@@ -31,6 +31,8 @@ const GAME: PublicGame = {
       format: "markdown",
       diagram_svg: null,
       alt_text: null,
+      image_url: null,
+      image_alt: null,
     },
     {
       ordinal: 2,
@@ -45,6 +47,8 @@ const GAME: PublicGame = {
       format: "plain",
       diagram_svg: null,
       alt_text: null,
+      image_url: null,
+      image_alt: null,
     },
   ],
 };

@@ -34,6 +34,8 @@ export type PreviewQuestion = {
   format?: ContentFormat;
   diagram_svg?: string | null;
   alt_text?: string | null;
+  image_url?: string | null;
+  image_alt?: string | null;
   hotspot?: HotspotArea | null;
 };
 

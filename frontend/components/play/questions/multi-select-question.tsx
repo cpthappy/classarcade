@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 
+import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Answer, type AnswerState } from "@/components/ui/answer";
 import { Button } from "@/components/ui/button";
@@ -94,6 +95,9 @@ export function MultiSelectQuestion({
       <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
         <RichText text={question.prompt} format={question.format} inline />
       </h2>
+
+      <QuestionImage src={question.image_url} alt={question.image_alt} />
+
       <p className={styles.instruction}>
         Mehrere Antworten sind möglich. Wähle mindestens zwei.
       </p>

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 
+import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { formatPercent } from "@/lib/question-display";
@@ -93,6 +94,7 @@ export function HotspotQuestion({
         <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
           <RichText text={question.prompt} format={question.format} inline />
         </h2>
+        <QuestionImage src={question.image_url} alt={question.image_alt} />
         <p className={styles.fallback}>
           Dieses Diagramm konnte nicht dargestellt werden.
         </p>
@@ -108,6 +110,7 @@ export function HotspotQuestion({
       <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
         <RichText text={question.prompt} format={question.format} inline />
       </h2>
+      <QuestionImage src={question.image_url} alt={question.image_alt} />
       <p className={styles.instruction}>
         Tippe auf die Stelle im Diagramm. Mit den Reglern geht es auch per Tastatur.
       </p>
