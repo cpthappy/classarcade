@@ -1,12 +1,19 @@
 import Link from "next/link";
 
-import { IconChevronRight, IconExam, IconPlus, IconQuiz } from "@/components/icons";
+import {
+  IconChevronRight,
+  IconDoor,
+  IconExam,
+  IconPlus,
+  IconQuiz,
+} from "@/components/icons";
 import { getMode } from "@/lib/modes";
 
 import styles from "./page.module.css";
 
 const quiz = getMode("quiz");
 const exam = getMode("probeklausuren");
+const escape = getMode("escape_room");
 
 export default function Home() {
   return (
@@ -59,6 +66,20 @@ export default function Home() {
               <span className={styles.modeName}>{exam.name}</span>
               <span className={styles.modeDescription}>{exam.description}</span>
               <span className={styles.modeDetail}>{exam.detail}</span>
+            </span>
+            <span className={styles.modeArrow} aria-hidden="true">
+              <IconChevronRight />
+            </span>
+          </Link>
+
+          <Link className={styles.modeCard} href={escape.href}>
+            <span className={styles.modeIcon} aria-hidden="true">
+              <IconDoor />
+            </span>
+            <span className={styles.modeText}>
+              <span className={styles.modeName}>{escape.name}</span>
+              <span className={styles.modeDescription}>{escape.description}</span>
+              <span className={styles.modeDetail}>{escape.detail}</span>
             </span>
             <span className={styles.modeArrow} aria-hidden="true">
               <IconChevronRight />

@@ -109,4 +109,62 @@ describe("CreateForm Optionen", () => {
     });
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/game/g1"));
   });
+
+  it("zeigt im Escape Room die Spielform und sendet Modus und Teamgröße", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetch).mockResolvedValue(
+      okResponse({ game_id: "g2", result_token: "t2" }),
+    );
+
+    render(<CreateForm mode={getMode("escape_room")} />);
+
+    expect(screen.getByRole("button", { name: "Team zu 2" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.queryByRole("switch", { name: "Kurzmodus" })).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Thema"), "Photosynthese");
+    await user.click(screen.getByRole("button", { name: "Team zu 3" }));
+    await user.click(screen.getByRole("button", { name: "Spiel erzeugen" }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    const [url, init] = vi.mocked(fetch).mock.calls[0];
+    expect(url).toBe("/api/games");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      type: "escape_room",
+      mode: "team",
+      team_size: 3,
+      topic: "Photosynthese",
+      grade_level: "Klasse 7",
+      question_count: 9,
+      content_language: "de",
+      ui_language: "de",
+      difficulty: "medium",
+      compact: false,
+      question_types: ["single_choice"],
+    });
+    await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/game/g2"));
+  });
+
+  it("sendet im Escape Room allein keinen team_size", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetch).mockResolvedValue(
+      okResponse({ game_id: "g3", result_token: "t3" }),
+    );
+
+    render(<CreateForm mode={getMode("escape_room")} />);
+
+    await user.type(screen.getByLabelText("Thema"), "Photosynthese");
+    await user.click(screen.getByRole("button", { name: "Allein" }));
+    await user.click(screen.getByRole("button", { name: "Spiel erzeugen" }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    const [, init] = vi.mocked(fetch).mock.calls[0];
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    expect(body.type).toBe("escape_room");
+    expect(body.mode).toBe("solo");
+    expect(body.question_count).toBe(6);
+    expect(body).not.toHaveProperty("team_size");
+  });
 });

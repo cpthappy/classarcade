@@ -1,4 +1,4 @@
-export type ModeId = "quiz" | "probeklausuren" | "hausaufgaben";
+export type ModeId = "quiz" | "probeklausuren" | "hausaufgaben" | "escape_room";
 
 export type Mode = {
   id: ModeId;
@@ -39,6 +39,16 @@ export const MODES: Mode[] = [
     questionCount: 3,
     detail:
       "Für den Abschluss der Stunde. Kurz gehalten, mit sofortiger Rückmeldung zu jeder Antwort.",
+    available: true,
+  },
+  {
+    id: "escape_room",
+    href: "/escape-room",
+    name: "Escape Room",
+    description: "Drei Räume, allein oder im Team.",
+    questionCount: 6,
+    detail:
+      "Drei Räume hintereinander. Im Team hat jede Person eigene Fragen und ein Schlüsselfragment, nur zusammen öffnet sich die Tür.",
     available: true,
   },
 ];

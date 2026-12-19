@@ -511,4 +511,83 @@ describe("GamePreview", () => {
     });
     expect(await screen.findByRole("alert")).toHaveTextContent("Verbindung");
   });
+
+  it("zeigt Escape Room Räume mit Sitzfragen, Fragmenten und Türcode", async () => {
+    saveResultToken(GAME_ID, TOKEN);
+    const escapeView: FullGameView = {
+      status: "ready",
+      expected_question_count: 6,
+      missing_ordinals: [],
+      created_at: "2026-12-19T10:00:00Z",
+      expires_at: "2026-12-26T10:00:00Z",
+      game: {
+        schema_version: 2,
+        game_id: GAME_ID,
+        type: "escape_room",
+        title: "Die drei Kammern",
+        content_language: "de",
+        ui_language: "de",
+        grade_level: "Klasse 7",
+        mode: "team",
+        team_size: 2,
+        questions: [],
+        rooms: [
+          {
+            id: "r1",
+            ordinal: 1,
+            name: "Die dunkle Kammer",
+            intro: "Du erwachst in einem Raum ohne Licht.",
+            seats: [
+              {
+                seat: "A",
+                question: {
+                  ordinal: 1,
+                  type: "single_choice",
+                  prompt: "Sitz A Frage: Welcher Teil fängt Licht ein?",
+                  options: ["Wurzel", "Stängel", "Blatt", "Blüte"],
+                  correct_index: 2,
+                  explanation: "Das Blatt enthält Chloroplasten.",
+                },
+                clue: { value: "4", text: "Ziffer 1 ist 4." },
+              },
+              {
+                seat: "B",
+                question: {
+                  ordinal: 2,
+                  type: "single_choice",
+                  prompt: "Sitz B Frage: Was nimmt die Pflanze auf?",
+                  options: ["CO2", "Sand", "Stein"],
+                  correct_index: 0,
+                  explanation: "CO2 wird gebraucht.",
+                },
+                clue: { value: "7", text: "Ziffer 2 ist 7." },
+              },
+            ],
+            door: {
+              label: "Tür zur nächsten Kammer",
+              locked_text: "Die Tür bleibt zu, bis alle Fragen gelöst sind.",
+              open_text: "Ein Klicken, die Tür schwingt auf.",
+              code: "47",
+            },
+            item: {
+              id: "i1",
+              name: "Blattlinse",
+              description: "Eine Linse aus Blattgrün.",
+            },
+          },
+        ],
+      },
+    };
+    vi.mocked(fetch).mockResolvedValue(okResponse(escapeView));
+
+    render(<GamePreview gameId={GAME_ID} />);
+
+    expect(await screen.findByText("Die drei Kammern")).toBeInTheDocument();
+    expect(screen.getByText("1 von 3 Räumen fertig")).toBeInTheDocument();
+    expect(screen.getByText("Die dunkle Kammer")).toBeInTheDocument();
+    expect(screen.getByText("Sitz A Frage: Welcher Teil fängt Licht ein?")).toBeInTheDocument();
+    expect(screen.getByText("Sitz B · Fragment 7")).toBeInTheDocument();
+    expect(screen.getByText("47")).toBeInTheDocument();
+    expect(screen.getByText(/Blattlinse/)).toBeInTheDocument();
+  });
 });

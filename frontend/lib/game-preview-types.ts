@@ -39,6 +39,41 @@ export type PreviewQuestion = {
   hotspot?: HotspotArea | null;
 };
 
+export type PreviewEscapeClue = {
+  value: string;
+  text: string;
+};
+
+export type PreviewEscapeSeat = {
+  seat: string;
+  question: PreviewQuestion;
+  clue: PreviewEscapeClue;
+};
+
+export type PreviewEscapeDoor = {
+  label: string;
+  locked_text: string;
+  open_text: string;
+  code?: string | null;
+};
+
+export type PreviewEscapeItem = {
+  id: string;
+  name: string;
+  description: string;
+};
+
+export type PreviewEscapeRoom = {
+  id: string;
+  ordinal: number;
+  name: string;
+  intro: string;
+  questions?: PreviewQuestion[] | null;
+  seats?: PreviewEscapeSeat[] | null;
+  door: PreviewEscapeDoor;
+  item: PreviewEscapeItem;
+};
+
 export type PreviewGame = {
   schema_version: number;
   game_id: string;
@@ -51,6 +86,11 @@ export type PreviewGame = {
   ui_language: string;
   grade_level: string;
   questions: PreviewQuestion[];
+  // escape_room: Schema v2, siehe docs/escape-room-konzept.md §8
+  mode?: "solo" | "team" | null;
+  team_size?: number | null;
+  rooms?: PreviewEscapeRoom[];
+  exit?: { label: string; finish_text: string } | null;
 };
 
 export type FullGameView = {

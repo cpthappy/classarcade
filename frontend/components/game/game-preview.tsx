@@ -8,7 +8,11 @@ import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import type { FullGameView, PreviewQuestion } from "@/lib/game-preview-types";
+import type {
+  FullGameView,
+  PreviewEscapeRoom,
+  PreviewQuestion,
+} from "@/lib/game-preview-types";
 import { addMyGame } from "@/lib/my-games";
 import type { ApiErrorBody, GameStatus } from "@/lib/play-types";
 import {
@@ -282,6 +286,90 @@ function QuestionAnswers({ question }: { question: PreviewQuestion }) {
   );
 }
 
+function EscapeRooms({
+  rooms,
+  mode,
+}: {
+  rooms: PreviewEscapeRoom[];
+  mode: "solo" | "team" | null | undefined;
+}) {
+  return (
+    <ol className={styles.questions}>
+      {rooms.map((room) => (
+        <li key={room.id} className={styles.questionItem}>
+          <div className={styles.question}>
+            <div className={styles.questionHead}>
+              <div className={styles.questionMeta}>
+                <span className={styles.number}>Raum {room.ordinal}</span>
+                <span className={styles.typeChip}>{room.name}</span>
+              </div>
+              <span className={styles.typeChip}>
+                Gegenstand: {room.item.name}
+              </span>
+            </div>
+
+            <p className={styles.prompt}>{room.intro}</p>
+            <p className={styles.meta}>{room.item.description}</p>
+
+            <div className={styles.explanation}>
+              <span className={styles.explanationLabel}>Tür</span>
+              <p>
+                {room.door.label} · {room.door.locked_text}
+              </p>
+              {mode === "team" && room.door.code ? (
+                <p>
+                  Türcode: <b>{room.door.code}</b>
+                </p>
+              ) : null}
+            </div>
+
+            {mode === "team"
+              ? (room.seats ?? []).map((entry) => (
+                  <div key={entry.seat} className={styles.explanation}>
+                    <span className={styles.explanationLabel}>
+                      Sitz {entry.seat} · Fragment {entry.clue.value}
+                    </span>
+                    <p className={styles.prompt}>
+                      <RichText
+                        text={entry.question.prompt}
+                        format={entry.question.format}
+                        inline
+                      />
+                    </p>
+                    <QuestionAnswers question={entry.question} />
+                    <p className={styles.meta}>{entry.clue.text}</p>
+                    <RichText
+                      text={entry.question.explanation}
+                      format={entry.question.format}
+                    />
+                  </div>
+                ))
+              : (room.questions ?? []).map((question) => (
+                  <div key={question.ordinal} className={styles.explanation}>
+                    <span className={styles.explanationLabel}>
+                      Frage {question.ordinal}
+                    </span>
+                    <p className={styles.prompt}>
+                      <RichText
+                        text={question.prompt}
+                        format={question.format}
+                        inline
+                      />
+                    </p>
+                    <QuestionAnswers question={question} />
+                    <RichText
+                      text={question.explanation}
+                      format={question.format}
+                    />
+                  </div>
+                ))}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function GamePreview({ gameId }: GamePreviewProps) {
   // undefined: noch nicht aus dem Speicher gelesen, null: nicht vorhanden.
   const [token, setToken] = useState<string | null | undefined>(undefined);
@@ -548,8 +636,14 @@ export function GamePreview({ gameId }: GamePreviewProps) {
     );
   }
 
+  const isEscape = view.game?.type === "escape_room";
+  const escapeRooms = view.game?.rooms ?? [];
   const expected = view.expected_question_count;
-  const readyCount = questionsByOrdinal.size;
+  const readyCount = isEscape ? escapeRooms.length : questionsByOrdinal.size;
+  const progressMax = Math.max(isEscape ? 3 : expected, 1);
+  const progressLabel = isEscape
+    ? `${escapeRooms.length} von 3 Räumen fertig`
+    : `${readyCount} von ${expected} Fragen fertig`;
   const status = view.status;
   const title = view.game?.title ?? "Dein Spiel";
 
@@ -563,8 +657,12 @@ export function GamePreview({ gameId }: GamePreviewProps) {
               {title}
             </h2>
             <p className={styles.meta}>
-              {view.game?.grade_level ?? "Klassenstufe offen"} · {readyCount} von {expected}{" "}
-              {expected === 1 ? "Frage" : "Fragen"} fertig
+              {view.game?.grade_level ?? "Klassenstufe offen"} ·{" "}
+              {isEscape
+                ? progressLabel
+                : `${readyCount} von ${expected} ${
+                    expected === 1 ? "Frage" : "Fragen"
+                  } fertig`}
             </p>
           </div>
           <span className={`${styles.status} ${styles[status]}`} role="status">
@@ -574,8 +672,8 @@ export function GamePreview({ gameId }: GamePreviewProps) {
 
         <Progress
           value={readyCount}
-          max={Math.max(expected, 1)}
-          label={`${readyCount} von ${expected} Fragen fertig`}
+          max={progressMax}
+          label={progressLabel}
         />
 
         {status === "generating" ? (
@@ -629,6 +727,9 @@ export function GamePreview({ gameId }: GamePreviewProps) {
         ) : null}
       </div>
 
+      {isEscape ? (
+        <EscapeRooms rooms={escapeRooms} mode={view.game?.mode} />
+      ) : (
       <ol className={styles.questions}>
         {Array.from({ length: expected }, (_, index) => index + 1).map((ordinal) => {
           const question = questionsByOrdinal.get(ordinal);
@@ -734,6 +835,7 @@ export function GamePreview({ gameId }: GamePreviewProps) {
           );
         })}
       </ol>
+      )}
     </section>
   );
 }

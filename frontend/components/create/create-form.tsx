@@ -49,6 +49,14 @@ const QUESTION_TYPES: { value: QuestionType; label: string }[] = [
 const DEFAULT_DIFFICULTY: Difficulty = "medium";
 const DEFAULT_QUESTION_TYPES: QuestionType[] = ["single_choice"];
 
+type EscapeOption = "solo" | "team2" | "team3";
+
+const ESCAPE_OPTIONS: { value: EscapeOption; label: string }[] = [
+  { value: "solo", label: "Allein" },
+  { value: "team2", label: "Team zu 2" },
+  { value: "team3", label: "Team zu 3" },
+];
+
 type CreateFormProps = {
   mode: Mode;
 };
@@ -91,12 +99,22 @@ export function CreateForm({ mode }: CreateFormProps) {
   const [questionTypes, setQuestionTypes] =
     useState<QuestionType[]>(DEFAULT_QUESTION_TYPES);
   const [compact, setCompact] = useState(false);
+  const [escapeOption, setEscapeOption] = useState<EscapeOption>("team2");
   const [sourceUrl, setSourceUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [loading, setLoading] = useState(false);
 
   const isQuiz = mode.id === "quiz";
+  const isEscape = mode.id === "escape_room";
+  const escapeMode = escapeOption === "solo" ? "solo" : "team";
+  const teamSize = escapeOption === "team3" ? 3 : 2;
+  const effectiveCount = isEscape
+    ? escapeMode === "team"
+      ? 3 * teamSize
+      : 6
+    : count;
+  const usesSourceLink = isQuiz || isEscape;
   const parsedPreview = parseSourceLink(sourceUrl);
   const previewSource = file
     ? file.name
@@ -163,7 +181,7 @@ export function CreateForm({ mode }: CreateFormProps) {
         form.append("file", file);
         form.append("topic", cleanTopic);
         form.append("grade_level", `Klasse ${grade}`);
-        form.append("question_count", String(count));
+        form.append("question_count", String(effectiveCount));
         form.append("content_language", "de");
         form.append("ui_language", "de");
         form.append("difficulty", difficulty);
@@ -179,13 +197,20 @@ export function CreateForm({ mode }: CreateFormProps) {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
+            ...(isEscape
+              ? {
+                  type: "escape_room",
+                  mode: escapeMode,
+                  ...(escapeMode === "team" ? { team_size: teamSize } : {}),
+                }
+              : {}),
             topic: cleanTopic,
             grade_level: `Klasse ${grade}`,
-            question_count: count,
+            question_count: effectiveCount,
             content_language: "de",
             ui_language: "de",
             difficulty,
-            compact,
+            compact: isEscape ? false : compact,
             question_types: orderedTypes,
             ...(link?.value ? { source: link.value } : {}),
           }),
@@ -245,6 +270,28 @@ export function CreateForm({ mode }: CreateFormProps) {
 
           <hr className={styles.divider} />
 
+          {isEscape ? (
+            <fieldset className={styles.fieldset}>
+              <legend className={styles.label}>Spielform</legend>
+              <div className={styles.types}>
+                {ESCAPE_OPTIONS.map((entry) => (
+                  <Chip
+                    key={entry.value}
+                    selected={escapeOption === entry.value}
+                    onClick={() => setEscapeOption(entry.value)}
+                  >
+                    {entry.label}
+                  </Chip>
+                ))}
+              </div>
+              <p className={styles.hint}>
+                {escapeMode === "team"
+                  ? `Im Team hat jede Person eigene Fragen und ein Schlüsselfragment, ${3 * teamSize} Fragen auf drei Räume.`
+                  : "Allein: 6 Fragen, die Tür öffnet sich nach allen Fragen eines Raums."}
+              </p>
+            </fieldset>
+          ) : null}
+
           <div className={`${styles.row} ${isQuiz ? "" : styles.rowSingle}`}>
             {isQuiz ? (
               <div className={styles.count}>
@@ -298,30 +345,32 @@ export function CreateForm({ mode }: CreateFormProps) {
             </p>
           </fieldset>
 
-          <div className={styles.switchRow}>
-            <div className={styles.switchText}>
-              <span id="compact-label" className={styles.switchLabel}>
-                Kurzmodus
-              </span>
-              <p className={styles.hint}>
-                Kurze Fragen und Antworten, 10 bis 15 Sekunden pro Frage.
-              </p>
+          {isEscape ? null : (
+            <div className={styles.switchRow}>
+              <div className={styles.switchText}>
+                <span id="compact-label" className={styles.switchLabel}>
+                  Kurzmodus
+                </span>
+                <p className={styles.hint}>
+                  Kurze Fragen und Antworten, 10 bis 15 Sekunden pro Frage.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={compact}
+                aria-labelledby="compact-label"
+                className={styles.switch}
+                onClick={() => setCompact((value) => !value)}
+              >
+                <span className={styles.knob} aria-hidden="true" />
+              </button>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={compact}
-              aria-labelledby="compact-label"
-              className={styles.switch}
-              onClick={() => setCompact((value) => !value)}
-            >
-              <span className={styles.knob} aria-hidden="true" />
-            </button>
-          </div>
+          )}
 
           <hr className={styles.divider} />
 
-          {isQuiz ? (
+          {usesSourceLink ? (
             <div className={styles.fieldWrap}>
               <Input
                 id="source-url"
@@ -390,9 +439,19 @@ export function CreateForm({ mode }: CreateFormProps) {
         <p className={styles.previewTopic}>{topic.trim() || "Noch kein Thema"}</p>
 
         <dl className={styles.summaryList}>
+          {isEscape ? (
+            <div className={styles.summaryRow}>
+              <dt>Spielform</dt>
+              <dd>
+                {escapeOption === "solo"
+                  ? "Einzelspieler"
+                  : `Team von ${teamSize}`}
+              </dd>
+            </div>
+          ) : null}
           <div className={styles.summaryRow}>
             <dt>Fragen</dt>
-            <dd>{count}</dd>
+            <dd>{effectiveCount}</dd>
           </div>
           <div className={styles.summaryRow}>
             <dt>Schwierigkeit</dt>

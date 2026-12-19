@@ -20,6 +20,7 @@ const MODE_ICONS: Record<ModeId, typeof IconQuiz> = {
   quiz: IconQuiz,
   probeklausuren: IconExam,
   hausaufgaben: IconHomework,
+  escape_room: IconDoor,
 };
 
 type AppSidebarProps = {
@@ -82,21 +83,6 @@ export function AppSidebar({ collapsed, mobileOpen }: AppSidebarProps) {
             </Link>
           );
         })}
-
-        <span
-          className={styles.item}
-          aria-disabled="true"
-          title="Escape Room, in Vorbereitung"
-        >
-          <span className={styles.icon}>
-            <IconDoor />
-          </span>
-          <span className={styles.itemText}>
-            <span className={styles.itemName}>Escape Room</span>
-            <span className={styles.itemDescription}>In Vorbereitung.</span>
-          </span>
-          <span className={styles.badge}>Bald</span>
-        </span>
 
         <span className={styles.groupLabel}>Bibliothek</span>
         <Link
