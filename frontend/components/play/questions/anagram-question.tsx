@@ -6,31 +6,52 @@ import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { saveAnswerLabel } from "@/lib/answer-utils";
+import type { AnswerGiven } from "@/lib/play-types";
 import type { RendererProps } from "@/lib/renderers";
 
 import { QuestionFeedback } from "./question-feedback";
 import styles from "./anagram-question.module.css";
 
+function textFromGiven(given: AnswerGiven | null): string {
+  return given && "text" in given ? given.text : "";
+}
+
 export function AnagramQuestion({
   question,
+  given,
   feedback,
+  feedbackMode = "immediate",
   pending,
   error,
   onSubmit,
   onContinue,
+  onDraftChange,
 }: RendererProps) {
   const headingId = useId();
-  const [text, setText] = useState("");
+  const isEnd = feedbackMode === "end";
+  const [text, setText] = useState(() => (isEnd ? textFromGiven(given) : ""));
   const scrambled = question.scrambled ?? "";
 
   useEffect(() => {
-    setText("");
-  }, [question.ordinal]);
+    if (!isEnd) {
+      setText("");
+    }
+  }, [isEnd, question.ordinal]);
+
+  useEffect(() => {
+    if (isEnd) {
+      setText(textFromGiven(given));
+    }
+  }, [given, isEnd, question.ordinal]);
+
+  const savedText = isEnd && given && "text" in given ? given.text : null;
+  const isSaved = savedText !== null && text.trim() === savedText;
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const clean = text.trim();
-    if (pending || feedback || !clean) {
+    if (pending || (!isEnd && feedback) || !clean) {
       return;
     }
     onSubmit({ text: clean });
@@ -63,22 +84,27 @@ export function AnagramQuestion({
           id={`anagram-${question.ordinal}`}
           label="Dein Lösungswort"
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            onDraftChange?.();
+            setText(event.target.value);
+          }}
           maxLength={60}
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
-          disabled={pending || feedback !== null}
+          disabled={pending || (!isEnd && feedback !== null)}
           hint="Bis zu 60 Zeichen."
         />
         {feedback ? null : (
           <Button
-            variant="primary"
+            variant={isEnd ? "ghost" : "primary"}
             type="submit"
             className={styles.submit}
-            disabled={pending || text.trim().length === 0}
+            disabled={pending || text.trim().length === 0 || isSaved}
           >
-            Absenden
+            {isEnd
+              ? saveAnswerLabel(isSaved, savedText !== null)
+              : "Absenden"}
           </Button>
         )}
       </form>
@@ -95,6 +121,7 @@ export function AnagramQuestion({
         error={error}
         hint="Bringe die Buchstaben in die richtige Reihenfolge."
         format={question.format}
+        feedbackMode={feedbackMode}
         onContinue={onContinue}
       />
     </section>

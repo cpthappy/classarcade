@@ -29,6 +29,8 @@ function snapshot(questions: PublicQuestion[]): PlaySnapshot {
   return {
     status: "ready",
     expected_question_count: questions.length,
+    feedback: "immediate",
+    time_limit_seconds: 20,
     created_at: "2026-12-18T10:00:00Z",
     expires_at: "2026-12-25T10:00:00Z",
     game: {
@@ -39,6 +41,7 @@ function snapshot(questions: PublicQuestion[]): PlaySnapshot {
       content_language: "de",
       ui_language: "de",
       grade_level: "Klasse 7",
+      feedback: "immediate",
       questions,
     },
   };

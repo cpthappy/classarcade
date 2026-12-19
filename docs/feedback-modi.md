@@ -1,16 +1,20 @@
 # Class Arcade: Feedbackmodi (Entscheidungsvorlage)
 
-**Stand:** 16.12.2026 · **Status:** Vorschlag zur Abnahme durch Stream A, B und C
+**Stand:** 17.12.2026 · **Status:** umgesetzt im Backend
 **Betrifft:** #41 (Modus Unterschiede brauchen ein Feld im Vertrag),
 #78 (Probeklausuren: Rückmeldung erst am Ende)
 **Grundlage:** `api.md`, `spieltypen.md`, `design.md` §6,
 `backend/schemas/game.py`, `backend/schemas/api.py`,
-`backend/app/routers/answers.py`, `backend/app/routers/results.py`,
-`backend/app/services/generation.py`, `frontend/lib/modes.ts` (nur gelesen)
+`backend/app/routers/answers.py`, `backend/app/routers/players.py`,
+`backend/app/routers/results.py`, `backend/app/services/generation.py`,
+`frontend/lib/modes.ts` (nur gelesen)
 
-> Dieses Dokument ist eine Vorlage. Es ist **keine** Entscheidung und ändert
-> **keinen** Code. Umgesetzt wird erst, wenn Stream A, B und C zugestimmt haben.
-> Bis dahin gilt der Vertrag in `api.md` unverändert.
+> **Umsetzungsstand 17.12.2026:** Feld `feedback` (#41) und Modus `end` (#78)
+> sind im Backend umgesetzt: eigener Antwortbody `AnswerAck`, änderbare
+> Antworten bis `finish`, Sperre mit 409 `answers_locked`, `GET /result` für
+> das Neuladen, `close` schließt offene Teilnahmen automatisch ab, die
+> Auswertung markiert `finished`/`finished_at`. Die Empfehlungen aus §6 sind
+> damit übernommen; das Frontend folgt separat.
 
 ---
 

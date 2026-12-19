@@ -3,84 +3,44 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ThemeToggle } from "@/components/theme-toggle";
+import { IconChevronLeft, IconChevronRight } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import type {
+  AnswerAck,
   AnswerFeedback,
   AnswerGiven,
   ApiErrorBody,
+  FeedbackMode,
+  FinishResult,
   GameStatus,
   PlaySnapshot,
 } from "@/lib/play-types";
+import { formatPoints } from "@/lib/format";
+import {
+  readExamAnswers,
+  readStoredAnswers,
+  writeExamAnswers,
+  writeStoredAnswers,
+  type StoredAnswer,
+} from "@/lib/play-storage";
 import { getRenderer } from "@/lib/renderers";
 import { useGameStream, type GameStreamEvent } from "@/lib/use-game-stream";
 
+import { ExamOverview } from "./exam-overview";
+import { FinishConfirmation } from "./finish-confirmation";
 import styles from "./play-experience.module.css";
+import { ResultView } from "./result-view";
 
 const PLAYER_ID_KEY = "classarcade.player.id";
 const PLAYER_NAME_KEY = "classarcade.player.name";
-
-type StoredAnswer = {
-  given: AnswerGiven;
-  feedback: AnswerFeedback;
-};
 
 type LoadError = {
   message: string;
   terminal: boolean;
 };
-
-function answersKey(gameId: string, playerId: string) {
-  return `classarcade.play.${gameId}.${playerId}`;
-}
-
-function readStoredAnswers(
-  gameId: string,
-  playerId: string,
-): Record<number, StoredAnswer> {
-  try {
-    const raw = localStorage.getItem(answersKey(gameId, playerId));
-    if (!raw) {
-      return {};
-    }
-
-    const parsed = JSON.parse(raw) as Record<string, StoredAnswer>;
-    const clean: Record<number, StoredAnswer> = {};
-
-    for (const [key, value] of Object.entries(parsed)) {
-      const ordinal = Number(key);
-      if (!Number.isInteger(ordinal) || ordinal < 1) {
-        continue;
-      }
-      if (
-        typeof value?.given !== "object" ||
-        value.given === null ||
-        typeof value?.feedback?.points !== "number"
-      ) {
-        continue;
-      }
-      clean[ordinal] = value;
-    }
-
-    return clean;
-  } catch {
-    return {};
-  }
-}
-
-function writeStoredAnswers(
-  gameId: string,
-  playerId: string,
-  answers: Record<number, StoredAnswer>,
-) {
-  try {
-    localStorage.setItem(answersKey(gameId, playerId), JSON.stringify(answers));
-  } catch {
-    // Speicher voll oder gesperrt: das Spiel läuft ohne Wiederaufnahme weiter.
-  }
-}
 
 // Snapshot und SSE liefern dasselbe Format. Beim Zusammenführen gewinnt die
 // neuere Frage; eine leere Snapshot-Sicht darf bereits geladene Fragen nicht
@@ -125,6 +85,17 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
   const [playerName, setPlayerName] = useState("");
   const [nameDraft, setNameDraft] = useState("");
   const [answers, setAnswers] = useState<Record<number, StoredAnswer>>({});
+  const [endAnswers, setEndAnswers] = useState<Record<number, AnswerGiven>>({});
+  const [result, setResult] = useState<FinishResult | null>(null);
+  const [resultCheck, setResultCheck] = useState<
+    "idle" | "checking" | "done" | "error"
+  >("idle");
+  const [examOrdinal, setExamOrdinal] = useState<number | null>(null);
+  const [confirmingFinish, setConfirmingFinish] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [finishError, setFinishError] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [serverAnswered, setServerAnswered] = useState(0);
   const [skipped, setSkipped] = useState<number[]>([]);
   const [viewOrdinal, setViewOrdinal] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
@@ -136,6 +107,8 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
   const snapshotRef = useRef<PlaySnapshot | null>(null);
   const lastActivity = useRef(0);
   const signature = useRef("");
+  const finishActionRef = useRef<HTMLDivElement>(null);
+  const returnFocusToFinish = useRef(false);
 
   snapshotRef.current = snapshot;
 
@@ -151,6 +124,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
     setPlayerName(storedName);
     setNameDraft(storedName);
     setAnswers(readStoredAnswers(gameId, id));
+    setEndAnswers(readExamAnswers(gameId, id));
     setSkipped([]);
   }, [gameId]);
 
@@ -312,6 +286,103 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
     return () => window.clearInterval(timer);
   }, [snapshot?.status]);
 
+  const rawFeedbackMode: FeedbackMode =
+    snapshot?.feedback ?? snapshot?.game?.feedback ?? "immediate";
+  // match_pairs liefert laut Vertrag immer sofortiges Feedback.
+  const feedbackMode: FeedbackMode =
+    rawFeedbackMode === "end" && snapshot?.game?.type !== "match_pairs"
+      ? "end"
+      : "immediate";
+  const isEnd = feedbackMode === "end";
+
+  const loadResult = useCallback(async (): Promise<
+    "finished" | "not_finished" | "error"
+  > => {
+    if (!playerId) {
+      return "error";
+    }
+
+    try {
+      const response = await fetch(
+        `/api/games/${gameId}/result?player_id=${encodeURIComponent(playerId)}`,
+        { cache: "no-store" },
+      );
+
+      if (response.ok) {
+        const data = (await response.json()) as FinishResult;
+        setResult(data);
+        setResultCheck("done");
+        setConfirmingFinish(false);
+        setFinishError(null);
+        return "finished";
+      }
+
+      const body = (await response.json().catch(() => null)) as
+        | ApiErrorBody
+        | null;
+      if (response.status === 409 && body?.error?.code === "not_finished") {
+        return "not_finished";
+      }
+      if (response.status === 404 || response.status === 410) {
+        setLoadError({
+          message:
+            body?.error?.message ?? "Dieses Spiel ist nicht mehr verfügbar.",
+          terminal: true,
+        });
+      }
+      return "error";
+    } catch {
+      return "error";
+    }
+  }, [gameId, playerId]);
+
+  // Nach dem Neuladen zeigt der Modus end das bereits abgegebene Ergebnis.
+  useEffect(() => {
+    if (!playerId || !snapshot || !isEnd || resultCheck !== "idle") {
+      return;
+    }
+    setResultCheck("checking");
+    void loadResult().then((status) => {
+      setResultCheck(status === "error" ? "error" : "done");
+    });
+  }, [isEnd, loadResult, playerId, resultCheck, snapshot]);
+
+  const handleEndFailure = useCallback(
+    async (
+      response: Response,
+      errorBody: ApiErrorBody | null,
+      setError: (message: string) => void,
+      fallbackMessage: string,
+      genericHint: string,
+      lockedHint: string,
+    ) => {
+      const code = errorBody?.error?.code;
+      if (
+        (response.status === 409 && code === "answers_locked") ||
+        (response.status === 410 && code === "game_closed")
+      ) {
+        const status = await loadResult();
+        if (status !== "finished") {
+          const message = errorBody?.error?.message ?? fallbackMessage;
+          setError(`${message} ${lockedHint}`);
+        }
+        return;
+      }
+      if (response.status === 404 || response.status === 410) {
+        setLoadError({
+          message:
+            errorBody?.error?.message ??
+            "Dieses Spiel ist nicht mehr verfügbar.",
+          terminal: true,
+        });
+        return;
+      }
+      const message = errorBody?.error?.message;
+      setError(message ? `${message} ${genericHint}` : fallbackMessage);
+    },
+    [loadResult],
+  );
+
   const questions = useMemo(
     () =>
       [...(snapshot?.game?.questions ?? [])].sort(
@@ -320,12 +391,19 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
     [snapshot],
   );
 
-  const answeredCount = Object.keys(answers).length;
+  const answeredCount = isEnd
+    ? Math.max(Object.keys(endAnswers).length, serverAnswered)
+    : Object.keys(answers).length;
   const score = Object.values(answers).reduce(
     (sum, answer) => sum + answer.feedback.points,
     0,
   );
   const expected = snapshot?.expected_question_count ?? questions.length;
+  const openCount = Math.max(expected - answeredCount, 0);
+  const answeredOrdinals = new Set(
+    Object.keys(endAnswers).map((key) => Number(key)),
+  );
+  const displayScore = isEnd ? (result ? result.total_score : null) : score;
 
   const viewingQuestion =
     viewOrdinal !== null
@@ -337,7 +415,21 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
         answers[question.ordinal] === undefined &&
         !skipped.includes(question.ordinal),
     ) ?? null;
-  const currentQuestion = viewingQuestion ?? nextQuestion;
+  const endQuestion =
+    questions.find((question) => question.ordinal === examOrdinal) ??
+    questions[0] ??
+    null;
+  const currentQuestion = isEnd
+    ? endQuestion
+    : viewingQuestion ?? nextQuestion;
+  const currentIndex = currentQuestion
+    ? questions.findIndex((question) => question.ordinal === currentQuestion.ordinal)
+    : -1;
+  const previousQuestion = currentIndex > 0 ? questions[currentIndex - 1] : null;
+  const nextInExam =
+    currentIndex >= 0 && currentIndex < questions.length - 1
+      ? questions[currentIndex + 1]
+      : null;
 
   const Renderer = snapshot?.game ? getRenderer(snapshot.game.type) : null;
 
@@ -374,6 +466,9 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
 
       setPending(true);
       setAnswerError(null);
+      if (isEnd) {
+        setSavedNotice(null);
+      }
 
       try {
         const response = await fetch("/api/answers", {
@@ -387,6 +482,42 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
             given,
           }),
         });
+
+        if (isEnd) {
+          const body = (await response.json().catch(() => null)) as
+            | AnswerAck
+            | ApiErrorBody
+            | null;
+
+          if (!response.ok) {
+            await handleEndFailure(
+              response,
+              body as ApiErrorBody | null,
+              setAnswerError,
+              "Die Antwort kam nicht an. Bitte tippe nochmal.",
+              "Bitte tippe nochmal.",
+              "Bitte lade die Seite neu, um dein Ergebnis zu sehen.",
+            );
+            return;
+          }
+
+          const ack = body as AnswerAck | null;
+          if (!ack?.accepted) {
+            setAnswerError("Die Antwort kam nicht an. Bitte tippe nochmal.");
+            return;
+          }
+
+          const ordinal = currentQuestion.ordinal;
+          const existed = endAnswers[ordinal] !== undefined;
+          const next = { ...endAnswers, [ordinal]: given };
+          setEndAnswers(next);
+          setServerAnswered(ack.answered);
+          writeExamAnswers(gameId, playerId, next);
+          setSavedNotice(
+            existed ? "Änderung gespeichert." : "Antwort gespeichert.",
+          );
+          return;
+        }
 
         const body = (await response.json().catch(() => null)) as
           | AnswerFeedback
@@ -416,8 +547,83 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
         setPending(false);
       }
     },
-    [answers, currentQuestion, gameId, pending, playerId, playerName],
+    [
+      answers,
+      currentQuestion,
+      endAnswers,
+      gameId,
+      handleEndFailure,
+      isEnd,
+      pending,
+      playerId,
+      playerName,
+    ],
   );
+
+  useEffect(() => {
+    if (!confirmingFinish) {
+      if (returnFocusToFinish.current) {
+        returnFocusToFinish.current = false;
+        finishActionRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+      }
+      return;
+    }
+
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape" && !finishing && !pending) {
+        event.preventDefault();
+        setConfirmingFinish(false);
+        setFinishError(null);
+      }
+    }
+
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirmingFinish, finishing, pending]);
+
+  const finishExam = useCallback(async () => {
+    if (!playerId || !playerName || finishing) {
+      return;
+    }
+
+    setFinishing(true);
+    setFinishError(null);
+    try {
+      const response = await fetch(`/api/games/${gameId}/finish`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          player_id: playerId,
+          player_name: playerName,
+        }),
+      });
+      const body = (await response.json().catch(() => null)) as
+        | FinishResult
+        | ApiErrorBody
+        | null;
+
+      if (!response.ok) {
+        await handleEndFailure(
+          response,
+          body as ApiErrorBody | null,
+          setFinishError,
+          "Die Abgabe hat nicht geklappt. Bitte versuche es nochmal.",
+          "Bitte versuche es nochmal.",
+          "Bitte versuche es nochmal.",
+        );
+        return;
+      }
+
+      setResult(body as FinishResult);
+      setResultCheck("done");
+      setConfirmingFinish(false);
+      setFinishError(null);
+    } catch {
+      setFinishError("Die Verbindung war kurz weg. Bitte versuche es nochmal.");
+    } finally {
+      setFinishing(false);
+    }
+  }, [finishing, gameId, handleEndFailure, playerId, playerName]);
 
   function join(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -433,6 +639,12 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
   function continuePlaying() {
     setViewOrdinal(null);
     setAnswerError(null);
+  }
+
+  function goToOrdinal(ordinal: number) {
+    setExamOrdinal(ordinal);
+    setAnswerError(null);
+    setSavedNotice(null);
   }
 
   const skipQuestion = useCallback(() => {
@@ -460,15 +672,19 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
           Class Arcade
         </span>
         <span className={styles.spacer} />
-        {joined && snapshot && !loadError ? (
+        {joined && snapshot && !loadError && displayScore !== null ? (
           <span className={styles.score} aria-live="polite">
-            {score} {score === 1 ? "Punkt" : "Punkte"}
+            {formatPoints(displayScore)}
           </span>
         ) : null}
         <ThemeToggle />
       </header>
 
-      <main className={styles.main}>
+      <main
+        className={
+          result ? `${styles.main} ${styles.mainWide}` : styles.main
+        }
+      >
         {loadError ? (
           <Card className={styles.card}>
             <h1 className={styles.title}>
@@ -494,6 +710,17 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
               Spiel wird geladen …
             </p>
           </Card>
+        ) : isEnd && result ? (
+          snapshot.game ? (
+            <ResultView game={snapshot.game} result={result} />
+          ) : (
+            <Card className={styles.card}>
+              <h1 className={styles.title}>Ergebnis</h1>
+              <p className={styles.bigScore}>
+                {formatPoints(result.total_score)}
+              </p>
+            </Card>
+          )
         ) : !joined ? (
           <Card className={styles.card}>
             <span className={styles.kicker}>
@@ -518,6 +745,30 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
                 Los geht es
               </Button>
             </form>
+          </Card>
+        ) : isEnd && resultCheck === "error" ? (
+          <Card className={styles.card}>
+            <h1 className={styles.title}>Das hat nicht geklappt</h1>
+            <p className={styles.lead}>
+              Wir konnten dein Ergebnis nicht laden. Prüfe deine Verbindung und
+              versuche es nochmal.
+            </p>
+            <Button
+              variant="primary"
+              className={styles.wide}
+              onClick={() => {
+                setResultCheck("idle");
+                setLoadError(null);
+              }}
+            >
+              Nochmal versuchen
+            </Button>
+          </Card>
+        ) : isEnd && resultCheck !== "done" ? (
+          <Card className={styles.card}>
+            <p className={styles.lead} role="status">
+              Ergebnis wird geladen …
+            </p>
           </Card>
         ) : snapshot.status === "failed" ? (
           <Card className={styles.card}>
@@ -564,7 +815,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
                   {expected}
                 </p>
               </div>
-              <b className={styles.points}>{score}</b>
+              {isEnd ? null : <b className={styles.points}>{score}</b>}
             </div>
 
             <Progress
@@ -573,28 +824,110 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
               label={`${answeredCount} von ${expected} beantwortet`}
             />
 
+            {isEnd ? (
+              <ExamOverview
+                expected={expected}
+                questions={questions}
+                answeredOrdinals={answeredOrdinals}
+                currentOrdinal={currentQuestion.ordinal}
+                onSelect={goToOrdinal}
+              />
+            ) : null}
+
+            {isEnd && savedNotice ? (
+              <p className={styles.saved} role="status">
+                {savedNotice}
+              </p>
+            ) : null}
+
             <div ref={questionFocusRef}>
               <Renderer
                 key={currentQuestion.ordinal}
                 game={snapshot.game}
                 question={currentQuestion}
-                given={answers[currentQuestion.ordinal]?.given ?? null}
-                feedback={answers[currentQuestion.ordinal]?.feedback ?? null}
+                given={
+                  isEnd
+                    ? (endAnswers[currentQuestion.ordinal] ?? null)
+                    : (answers[currentQuestion.ordinal]?.given ?? null)
+                }
+                feedback={
+                  isEnd
+                    ? null
+                    : (answers[currentQuestion.ordinal]?.feedback ?? null)
+                }
+                feedbackMode={feedbackMode}
                 pending={pending}
                 error={answerError}
                 onSubmit={submitAnswer}
                 onContinue={continuePlaying}
+                onDraftChange={() => setSavedNotice(null)}
                 onSkip={skipQuestion}
               />
             </div>
+
+            {isEnd ? (
+              <div className={styles.examFooter}>
+                <div className={styles.navRow}>
+                  <Button
+                    variant="ghost"
+                    className={styles.navButton}
+                    disabled={!previousQuestion || pending}
+                    onClick={() =>
+                      previousQuestion && goToOrdinal(previousQuestion.ordinal)
+                    }
+                  >
+                    <IconChevronLeft />
+                    Zurück
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className={styles.navButton}
+                    disabled={!nextInExam || pending}
+                    onClick={() =>
+                      nextInExam && goToOrdinal(nextInExam.ordinal)
+                    }
+                  >
+                    Weiter
+                    <IconChevronRight />
+                  </Button>
+                </div>
+
+                <div ref={finishActionRef}>
+                  {confirmingFinish ? (
+                    <FinishConfirmation
+                      openCount={openCount}
+                      pending={finishing || pending}
+                      error={finishError}
+                      onConfirm={() => void finishExam()}
+                      onCancel={() => {
+                        setConfirmingFinish(false);
+                        setFinishError(null);
+                      }}
+                    />
+                  ) : (
+                    <Button
+                      variant="primary"
+                      className={styles.wide}
+                      disabled={pending}
+                      onClick={() => {
+                        returnFocusToFinish.current = true;
+                        setConfirmingFinish(true);
+                        setFinishError(null);
+                        setAnswerError(null);
+                      }}
+                    >
+                      Abgeben
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ) : null}
           </Card>
         ) : snapshot.status === "ready" || snapshot.status === "partial" ? (
           <Card className={styles.card}>
             <span className={styles.kicker}>{snapshot.game?.title ?? "Class Arcade"}</span>
             <h1 className={styles.title}>Geschafft!</h1>
-            <p className={styles.bigScore}>
-              {score} {score === 1 ? "Punkt" : "Punkte"}
-            </p>
+            <p className={styles.bigScore}>{formatPoints(score)}</p>
             <p className={styles.lead}>
               Du hast {answeredCount} von {expected} Fragen beantwortet.
               {snapshot.status === "partial"

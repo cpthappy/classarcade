@@ -105,6 +105,9 @@ Spiels geliefert, wenn das Spiel bekannt ist, sonst Deutsch.
 | 404 | `image_not_found` | kein Bild zu dieser Frage hochgeladen |
 | 404 | `template_not_found` | unbekannte `template_id` bei `POST /templates/{id}/copy` |
 | 409 | `answer_already_submitted` | für dieses Item liegt bereits eine **andere** Antwort vor |
+| 409 | `answers_locked` | `feedback="end"`: Person hat bereits abgegeben (`finish`), Antworten sind gesperrt |
+| 409 | `not_finished` | `GET /games/{id}/result`: Person hat noch nicht abgegeben |
+| 409 | `leaderboard_not_available` | Rangliste vor Spielende angefragt, ohne dass die Person selbst fertig ist |
 | 409 | `game_not_ready` | Aktion setzt `status=ready` voraus (z. B. Auswertung, Bild-Upload zu noch nicht erzeugter Frage) |
 | 410 | `game_expired` | `expires_at` überschritten |
 | 410 | `game_closed` | Lehrkraft hat das Spiel beendet (`closed_at`) |
@@ -154,7 +157,10 @@ damit Compose-Healthcheck und Deploy-Skripte nicht angefasst werden müssen.
 | `POST` | `/api/games/{id}/questions/{ordinal}/regenerate` | Lehrkraft 🔒 | eine Frage neu erzeugen |
 | `POST` | `/api/games/{id}/questions/{ordinal}/image` | Lehrkraft 🔒 | eigenes Bild (JPEG/PNG/WebP, ≤ 2 MB) an eine Frage hängen |
 | `GET` | `/api/media/questions/{id}/{ordinal}` | Spieler:in | hochgeladenes Bild, tokenfrei mit Cache-Header |
-| `POST` | `/api/answers` | Spieler:in | Antwort abgeben, sofortiges Feedback |
+| `POST` | `/api/answers` | Spieler:in | Antwort abgeben: sofortiges Feedback oder `AnswerAck` bei `feedback="end"` |
+| `POST` | `/api/games/{id}/finish` | Spieler:in | Probeklausur abgeben (`feedback="end"`), Ergebnis mit Lösungen erhalten |
+| `GET` | `/api/games/{id}/result` | Spieler:in | eigenes Abschlussergebnis nach Neuladen (`?player_id=…`) |
+| `GET` | `/api/games/{id}/leaderboard` | Spieler:in | Rangliste am Spielende (tokenfrei) |
 | `GET` | `/api/results/{token}` | Lehrkraft 🔒 | Auswertung pro Frage und pro Person |
 | `GET` | `/api/results/{token}.csv` | Lehrkraft 🔒 | dasselbe als CSV für Excel (gleichwertig `?format=csv`) |
 | `POST` | `/api/games/{id}/close` | Lehrkraft 🔒 | Spiel beenden; danach 410 `game_closed`, Auswertung bleibt lesbar |
@@ -607,9 +613,102 @@ die gewählte Option stimmte, in `blank_results`; bei `hotspot` der Zielbereich 
 - 404 unbekannte `game_id`/`item_ref`, 410 abgelaufen, 409 `game_not_ready`
   wenn die Frage noch nicht existiert.
 
-**Punkte (v1).** `points = 1` bei richtig, `0` sonst, ohne Zeitbonus. Ein Zeitbonus
-fürs „Rennen" ist eine spätere Änderung an genau dieser Zeile — der Vertrag muss
-dafür nicht brechen, `points` ist bereits serverseitig berechnet.
+**Modus `feedback="end"` (Probeklausuren).** Für `quiz_race` mit `feedback="end"`
+antwortet `POST /answers` ohne jede Lösung:
+
+```json
+{ "accepted": true, "item_ref": "q3", "answered": 3 }
+```
+
+- `answered` ist die Zahl der aktuell gespeicherten Antworten dieser Person.
+- Ein anderer Body für dasselbe Item **überschreibt** die gespeicherte Antwort
+  (gleicher Body bleibt idempotent). Gespeichert wird die zuletzt abgegebene
+  Antwort; `correct`, `points` und `updated_at` werden neu berechnet.
+- Nach `finish` sind Antworten gesperrt: **409 `answers_locked`**.
+- `match_pairs` antwortet immer mit sofortigem Feedback (das Wiederholen falscher
+  Zuordnungen braucht die Rückmeldung); `feedback="end"` wirkt dort nur im Prompt.
+
+**Punkte (v1).** `points = 1` bei richtig, `0` sonst, ohne Zeitbonus. Entscheidung
+vom 17.12.2026 (#16): Es bleibt bei 1 Punkt ohne Zeitbonus; ein Zeitbonus wäre eine
+spätere Änderung an genau dieser Zeile, der Vertrag müsste dafür nicht brechen.
+
+### 4.6a `POST /api/games/{id}/finish` — Abgeben (nur `feedback="end"`)
+
+Schließt die Teilnahme einer Person ab. Request:
+
+```json
+{ "player_id": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e", "player_name": "Anna" }
+```
+
+Antwort 200 mit dem vollständigen Ergebnis der Person:
+
+```json
+{
+  "game_id": "3f2a9c1e-7b4d-4e2f-9a10-5c8d6e7f8a90",
+  "player_id": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e",
+  "player_name": "Anna",
+  "finished_at": "2026-12-17T12:30:00Z",
+  "answered": 3,
+  "expected_question_count": 10,
+  "total_score": 2,
+  "answers": [
+    {
+      "item_ref": "q1",
+      "ordinal": 1,
+      "given": { "index": 2 },
+      "correct": true,
+      "correct_index": 2,
+      "explanation": "Das Blatt enthält Chloroplasten.",
+      "points": 1,
+      "total_score": 2
+    }
+  ]
+}
+```
+
+- `answers[]` enthält dieselben Lösungs- und Feedback-Felder wie `AnswerFeedback`
+  plus `item_ref`, `ordinal` und die gespeicherte `given`-Form.
+- Abgabe ist auch mit offenen Fragen erlaubt (`answered < expected_question_count`).
+- Idempotent: ein zweiter Aufruf liefert dasselbe `finished_at` und Ergebnis.
+- Fehler: 404 `game_not_found`, 410 `game_expired`, 410 `game_closed`,
+  400 `invalid_request` (kein `feedback="end"` bzw. `match_pairs`), 422 bei
+  ungültigem Body.
+
+### 4.6b `GET /api/games/{id}/result?player_id=<uuid>`
+
+Eigenes Abschlussergebnis nach Neuladen, gleiche Form wie §4.6a. Nur wenn die
+Person abgegeben hat; vorher **409 `not_finished`**. Nach `close` bleibt das
+Ergebnis lesbar, nach Ablauf **410 `game_expired`**.
+
+### 4.6c `GET /api/games/{id}/leaderboard`
+
+Tokenfreie Rangliste am Spielende, für `quiz_race` und `match_pairs`.
+
+- Frei für alle, sobald `closed_at` gesetzt ist.
+- Vorher nur mit `?player_id=<uuid>` und nur, wenn die anfragende Person selbst
+  fertig ist: bei `quiz_race` alle Fragen beantwortet bzw. abgegeben (`finish`),
+  bei `match_pairs` alle Paare richtig zugeordnet. Sonst
+  **409 `leaderboard_not_available`**.
+- Sortierung nach `score` absteigend, bei Gleichstand nach `player_name`.
+  Gleichstand teilt sich den Rang (1, 1, 3).
+- Enthält keine Lösungen: `rank`, `player_id`, `player_name`, `score`, `answered`.
+
+```json
+{
+  "game_id": "3f2a9c1e-7b4d-4e2f-9a10-5c8d6e7f8a90",
+  "type": "quiz_race",
+  "title": "Photosynthese",
+  "status": "ready",
+  "closed_at": "2026-12-17T12:30:00Z",
+  "players": [
+    { "rank": 1, "player_id": "…", "player_name": "Anna", "score": 4, "answered": 5 },
+    { "rank": 1, "player_id": "…", "player_name": "Ben", "score": 4, "answered": 5 },
+    { "rank": 3, "player_id": "…", "player_name": "Cara", "score": 2, "answered": 5 }
+  ]
+}
+```
+
+Fehler: 404 `game_not_found`, 410 `game_expired`, 409 `leaderboard_not_available`.
 
 ---
 
@@ -646,6 +745,8 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
       "answered": 5,
       "correct": 4,
       "score": 4,
+      "finished": false,
+      "finished_at": null,
       "answers": [
         { "ordinal": 1, "given_index": 2, "correct": true, "points": 1 },
         { "ordinal": 2, "given_index": 0, "correct": false, "points": 0 }
@@ -691,6 +792,10 @@ Auswertung für die Lehrkraft. Der Token steht im Pfad (er *ist* der Link),
 ```
 
 - `players` ist nach `score` absteigend, dann `player_name` sortiert.
+- Bei `feedback="end"` trägt jede Person `finished` und `finished_at`; Personen,
+  die abgegeben haben, ohne eine Frage zu beantworten, erscheinen mit `answered: 0`.
+  Bei `feedback="immediate"` sind `finished` immer `false` und `finished_at` `null`.
+  Während einer laufenden Probeklausur sind die Zahlen vor Abschluss vorläufig.
 - `answers` je Person enthält nur die tatsächlich abgegebenen Antworten, aufsteigend
   nach `ordinal`. Wer eine Frage übersprungen hat, taucht dort nicht auf. Damit sieht
   die Lehrkraft je Person, welche Frage richtig und welche falsch war.
@@ -789,6 +894,9 @@ Beendet ein Spiel für die Klasse (z. B. nach der Stunde).
 ```
 
 - Idempotent: ein zweiter Aufruf liefert dasselbe `closed_at`.
+- Bei `feedback="end"` gelten offene Teilnahmen mit dem Schließen als abgegeben:
+  `finished_at` wird für alle gesetzt, die noch nicht abgegeben haben (auch für
+  Personen mit Antworten, die noch keinen `game_players`-Eintrag hatten).
 - Neue Verbindungen auf `/play`, `/events`, `/answers`, die Vollansicht und
   `regenerate` antworten mit **410 `game_closed`**; `GET /results/{token}` bleibt
   lesbar und zeigt `closed_at`.
@@ -880,12 +988,13 @@ Fehler: 404 `template_not_found` bei unbekannter `id`.
 | Ort | Änderung |
 |---|---|
 | `answers` | zusätzliche Spalte `player_id uuid not null`, Unique-Index `(game_id, player_id, item_ref)` |
-| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47), `difficulty` (#52), `closed_at` (#54), `compact` (Kurzmodus), `time_limit_seconds` (#55), `stimulus`/`passages` (#63), `pairs`/`extra_right` (#82), `feedback` (#41); Migrationen `0002`–`0012` |
-| `answers` | zusätzlich `attempts int not null default 1` (#82) |
+| `games` | neu: `source_text`/`source_kind` (#33), `question_types` (#47), `difficulty` (#52), `closed_at` (#54), `compact` (Kurzmodus), `time_limit_seconds` (#55), `stimulus`/`passages` (#63), `pairs`/`extra_right` (#82), `feedback` (#41); Migrationen `0002`–`0013` |
+| `answers` | zusätzlich `attempts int not null default 1` (#82), `updated_at timestamptz not null default now()` (#78) |
+| `game_players` | neu: `id`, `game_id`, `player_id`, `player_name`, `finished_at`, `created_at`, Unique `(game_id, player_id)`, Cascade mit dem Spiel (#78) |
 | `question_images` | neu: `game_id`, `ordinal`, `content_type`, `data bytea`, `alt_text`, `updated_at` (#56), Cascade mit dem Spiel |
 | `games_questions` | unverändert |
 | `backend/schemas/api.py` | **neu in M2**: Request/Response-Modelle für alle Endpunkte oben |
-| `backend/app/routers/` | **neu in M2**: `games.py`, `answers.py`, `results.py` — ohne `/api`-Präfix in `main.py` einbinden |
+| `backend/app/routers/` | **neu in M2**: `games.py`, `answers.py`, `results.py`; dazu `players.py` (finish, result, leaderboard) und `templates.py` — ohne `/api`-Präfix in `main.py` einbinden |
 | `backend/app/main.py` | Router registrieren, Exception-Handler für den Fehlerumschlag (§2); Health bleibt wie es ist |
 | `backend/app/config.py` | unverändert; `CORS_ORIGINS` bleibt für lokale Entwicklung |
 | Migrationen | **entschieden:** Alembic. `backend/migrations/`, erste Revision legt `games`, `games_questions`, `answers` an; CI und Container starten mit `alembic upgrade head` |
@@ -908,8 +1017,9 @@ Fehler: 404 `template_not_found` bei unbekannter `id`.
       - **Modellaufrufe:** max. 10 gleichzeitig (`MODEL_MAX_CONCURRENCY`), Semaphore
         im Generator
       Redis/verteilte Limits erst, wenn es mehrere Backend-Instanzen gibt.
-- [ ] Punkte: bleibt es bei 1 pro richtiger Antwort, oder kommt ein Zeitbonus
-      fürs „Rennen"? Entscheidung beeinflusst nur `points`/`score`, nicht die Form.
+- [x] Punkte: **1 Punkt pro richtiger Antwort, kein Zeitbonus** (entschieden
+      17.12.2026, #16). Die Form bleibt gleich; ein Bonus wäre eine spätere
+      Änderung nur an der Punkteberechnung (§4.6).
 - [x] Migrationswerkzeug: **Alembic** (entschieden 15.12.2026). Erste Revision in
       `backend/migrations/versions/0001_initial.py`.
 - [x] `player_id` in `answers`: **ja** (entschieden 15.12.2026), Unique-Index

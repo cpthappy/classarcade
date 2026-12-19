@@ -14,7 +14,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -34,7 +34,7 @@ from app.deps import (
     require_result_token_with_questions,
 )
 from app.errors import ApiError
-from app.models import Game, GameQuestion, QuestionImage
+from app.models import Answer, Game, GamePlayer, GameQuestion, QuestionImage
 from app.ratelimit import DailyBudget, RateLimiter, StreamLimiter
 from app.services.events import EventBus
 from app.services.generation import PASSAGE_MAX_CHARS, GenerationService
@@ -264,6 +264,42 @@ async def close_game(
 ) -> CloseResponse:
     if game.closed_at is None:
         game.closed_at = datetime.now(UTC)
+        if game.feedback == "end":
+            # Offene Probeklausur-Teilnahmen gelten mit dem Schließen als abgegeben.
+            await session.execute(
+                update(GamePlayer)
+                .where(
+                    GamePlayer.game_id == game.id,
+                    GamePlayer.finished_at.is_(None),
+                )
+                .values(finished_at=game.closed_at)
+            )
+            participants = (
+                await session.execute(
+                    select(Answer.player_id, Answer.player_name)
+                    .where(Answer.game_id == game.id)
+                    .distinct()
+                    .order_by(Answer.player_id, Answer.player_name)
+                )
+            ).all()
+            known = set(
+                (
+                    await session.execute(
+                        select(GamePlayer.player_id).where(GamePlayer.game_id == game.id)
+                    )
+                ).scalars()
+            )
+            for player_id, player_name in participants:
+                if player_id not in known:
+                    known.add(player_id)
+                    session.add(
+                        GamePlayer(
+                            game_id=game.id,
+                            player_id=player_id,
+                            player_name=player_name,
+                            finished_at=game.closed_at,
+                        )
+                    )
         await session.commit()
         bus.publish(
             game.id,

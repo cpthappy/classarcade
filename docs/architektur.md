@@ -106,6 +106,12 @@ POST /games  {topic, grade_level, question_count, content_language, ui_language}
    → wenn alle da: status=ready
 ```
 
+**Entscheidung 17.12.2026 (#21):** Fragen 2–n bleiben parallel. Die Eval-Suite
+zeigt Frage 1 in 1,1–2,4 s und das komplette Spiel in 3,0–3,8 s — deutlich unter
+den Zielen (< 3 s / < 12 s); ein Einzelaufruf für 2–n würde die zweite Frage
+verzögern und Fehler nicht mehr pro Frage isolieren. Frage 1 geht weiterhin als
+Kontext in die Prompts der übrigen Fragen mit.
+
 - **Modellwahl pro Aufgabe** ist im Backend eine kleine Tabelle/Config:
   Frageinhalte → stärkstes Textmodell; spätere Aufgaben (z. B. Schwierigkeitsabstufung)
   → ggf. schnelleres, kleineres Modell. Nicht hart codieren.
@@ -115,6 +121,15 @@ POST /games  {topic, grade_level, question_count, content_language, ui_language}
   wenn sie gegen das Spiel-JSON-Schema besteht. Kaputt → ein Retry mit der Fehlermeldung
   im Prompt → kaputt → Frage fehlt, `status` sagt es, Frontend zeigt einen
   „Frage neu erzeugen"-Button. Kein Spiel bricht.
+- **Modellaufruf und Wiederholungen (Umgebung):** `MODEL_RETRY_ATTEMPTS` (Standard 3)
+  ist die Zahl der Versuche pro Aufruf inklusive des ersten, also 3 Versuche heißt 2
+  Wiederholungen. Wiederholt wird bei Timeout, Verbindungsabbruch, 408, 429 und allen
+  5xx. `MODEL_RETRY_BACKOFF_SECONDS` (Standard 0.5) ist die Basiswartezeit; sie
+  verdoppelt sich pro Wiederholung und ist wie ein `Retry-After` (Sekunden oder HTTP
+  Datum) auf 10 s gedeckelt. `MODEL_REASONING_EFFORT` (Standard `none`) wird als
+  `reasoning_effort` mitgeschickt; lehnt ein Modell den Parameter mit 400 ab, wird der
+  Aufruf einmal ohne ihn wiederholt. Leere oder abgeschnittene Antworten werden
+  ebenfalls wiederholt, bei Abschnitt steigt das Tokenbudget bis 8192.
 - **Eval-Mini-Suite:** drei feste Testthemen, die **dieselben Servicefunktionen** wie
   die App aufrufen (`generate_question`, `call_model`) und die Ausgaben gegen das
   Schema prüfen. Läuft manuell mit echtem Key (kostet Tokens), nicht in der CI, und
@@ -178,9 +193,26 @@ answers (
   given       jsonb not null,                -- typabhängig: {"index": 2} oder {"right_id": "r3"}
   attempts    int not null default 1,        -- match_pairs: Fehlversuche zählen (#82)
   created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(), -- letzte Überschreibung bei feedback=end (#78)
   unique (game_id, player_id, item_ref)      -- erste Antwort zählt, Retry ist idempotent
 )
+
+game_players (
+  id          uuid primary key,
+  game_id     uuid references games(id) on delete cascade,
+  player_id   uuid not null,
+  player_name text not null,
+  finished_at timestamptz,                   -- Abgabe (#78); NULL = noch offen
+  created_at  timestamptz not null default now(),
+  unique (game_id, player_id)
+)
 ```
+
+`game_players` hält den Abschluss einer Person fest (`POST /games/{id}/finish`):
+Bei `feedback="end"` werden Antworten bis dahin überschrieben, danach mit
+409 `answers_locked` gesperrt. `close` setzt `finished_at` für alle offenen
+Teilnehmenden. Die Rangliste (`GET /games/{id}/leaderboard`) liest nur
+`answers` und `game_players` und gibt keine Lösungen aus.
 
 - **Spiele als JSONB** wie entschieden: das Spiel-JSON liegt genau so in der DB, wie es
   der Renderer liest. Kein Mapping, keine Migrationen pro Spieltyp.
@@ -282,7 +314,7 @@ als eigene Datei versioniert, bevor irgendein Feature gebaut wird.
 | Fall | Verhalten |
 |---|---|
 | Modell liefert kaputtes JSON | 1 Retry mit Fehlermeldung im Prompt, danach `partial` + Button „Frage neu erzeugen" |
-| ModellTimeout | wie oben, pro Frage isoliert — Frage 1 fehlschlagen darf das Spiel retten |
+| ModellTimeout oder 408/429/5xx | bis zu `MODEL_RETRY_ATTEMPTS` Versuche (Standard 3, also 2 Wiederholungen) mit Backoff (Retry-After wird beachtet), danach wie oben, pro Frage isoliert; Frage 1 darf fehlschlagen, ohne das Spiel zu verlieren |
 | Alle Fragen fehlgeschlagen | `failed`, klare Fehlermeldung, kein QR-Code |
 | Spieler:in öffnet abgelaufenes Spiel | klare Meldung „Dieses Spiel ist nicht mehr verfügbar" |
 | Unbekannter `/results/{token}` | 404, keine Rückmeldung, ob die ID existiert |

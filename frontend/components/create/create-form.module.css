@@ -1,7 +1,12 @@
 .layout {
   display: grid;
   align-items: stretch;
-  gap: var(--s-4);
+  gap: var(--s-6);
+}
+
+.panel,
+.aside {
+  padding: var(--s-7);
 }
 
 .form {
@@ -9,26 +14,12 @@
   gap: var(--s-5);
 }
 
-.label {
-  padding-left: 14px;
-  color: var(--muted);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: var(--s-3);
-}
-
-.submit {
-  width: 100%;
-  max-width: 360px;
+.label,
+.switchLabel {
+  display: block;
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 700;
 }
 
 .fieldset {
@@ -39,8 +30,112 @@
 }
 
 .fieldset > .label {
+  margin-bottom: var(--s-3);
+}
+
+.fieldWrap label,
+.grades legend,
+.count legend {
   display: block;
   margin-bottom: var(--s-2);
+  padding-left: 0;
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.fieldWrap input {
+  min-height: 54px;
+  padding: 14px 18px;
+  border-color: var(--line-strong);
+  border-radius: var(--r-sm);
+  font-size: 1rem;
+}
+
+.fieldWrap input:focus {
+  border-color: var(--primary);
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.grades label span {
+  min-height: 54px;
+  border-color: var(--line);
+  border-radius: var(--r-sm);
+  font-size: 0.95rem;
+}
+
+.divider {
+  height: 0;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.row {
+  display: grid;
+  gap: var(--s-5);
+}
+
+.count fieldset {
+  width: 100%;
+}
+
+.count fieldset > div {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  background: var(--surface-2);
+}
+
+.count button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.count span {
+  min-width: 108px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.segmentTrack {
+  display: flex;
+  width: 100%;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  background: var(--surface-2);
+}
+
+.segmentTrack button {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.segmentTrack button[aria-pressed="true"] {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: var(--shadow);
 }
 
 .types {
@@ -49,82 +144,204 @@
   gap: var(--s-2);
 }
 
-.fieldset .hint {
-  margin-top: var(--s-2);
+.types button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-color: var(--line-strong);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.types button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.check {
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .hint {
+  margin-top: var(--s-2);
   color: var(--muted);
   font-size: 0.84rem;
+}
+
+.switchRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+}
+
+.switchText {
+  display: grid;
+  gap: 2px;
+}
+
+.switchText .hint {
+  margin-top: 0;
+}
+
+/* Trefferfläche 44 px, die sichtbare Spur bleibt 52 x 30 px (design.md §7.3). */
+.switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 60px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pill);
+  background: transparent;
+  cursor: pointer;
+}
+
+.switch::before {
+  content: "";
+  position: absolute;
+  inset: 7px 4px;
+  border-radius: var(--pill);
+  background: var(--line-strong);
+  transition: background-color 160ms ease;
+}
+
+.switch[aria-checked="true"]::before {
+  background: var(--primary);
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.knob {
+  position: absolute;
+  top: 10px;
+  left: 7px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition: transform 160ms ease;
+}
+
+.switch[aria-checked="true"] .knob {
+  transform: translateX(22px);
 }
 
 .upload {
   display: grid;
-  gap: var(--s-2);
+  gap: var(--s-3);
 }
 
 .error {
-  padding: var(--s-3);
+  padding: var(--s-3) var(--s-4);
   border-radius: var(--r-sm);
   background: var(--bad-soft);
   border-left: 3px solid var(--bad);
-  font-size: 0.86rem;
+  font-size: 0.88rem;
 }
 
 .info {
-  padding: var(--s-3);
+  padding: var(--s-3) var(--s-4);
   border-radius: var(--r-sm);
   background: var(--good-soft);
   border-left: 3px solid var(--good);
-  font-size: 0.86rem;
+  font-size: 0.88rem;
 }
 
 .aside {
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: var(--s-2);
+}
+
+.eyebrow {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .previewTitle {
   font-family: var(--font-display);
-  font-size: 1.05rem;
+  font-size: 1.35rem;
   font-weight: 700;
+  line-height: 1.25;
 }
 
 .previewTopic {
-  padding-bottom: var(--s-3);
-  border-bottom: 1px solid var(--line);
+  color: var(--muted);
   font-size: 0.95rem;
 }
 
-.previewMeta {
+.summaryList {
+  display: grid;
+  flex: 1 1 auto;
+  align-content: start;
+  gap: var(--s-3);
+  margin: var(--s-3) 0 var(--s-4);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--line);
+}
+
+.summaryRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-4);
+  font-size: 0.92rem;
+}
+
+.summaryRow dt {
   color: var(--muted);
-  font-size: 0.84rem;
+}
+
+.summaryRow dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
   overflow-wrap: anywhere;
 }
 
-.previewSource {
-  color: var(--muted);
-  font-size: 0.84rem;
-  overflow-wrap: anywhere;
+.submit {
+  width: 100%;
+  margin-top: auto;
+  min-height: 56px;
+  border-radius: var(--r-sm);
+  font-size: 1rem;
+  font-weight: 700;
 }
 
-.asideText {
-  color: var(--muted);
-  font-size: 0.9rem;
+@media (min-width: 720px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+  }
 }
 
-/* Ab 1100 px steht neben der Karte eine kurze Einordnung des Modus. */
-@media (min-width: 1100px) {
+@media (min-width: 1000px) {
   .layout {
     grid-template-columns: minmax(0, 1fr) 380px;
   }
 }
 
-/* Auf sehr breiten Schirmen bleibt das Formular lesbar, das Paar steht mittig. */
-@media (min-width: 1750px) {
-  .layout {
-    grid-template-columns: minmax(0, 860px) 380px;
-    justify-content: center;
+@media (max-width: 600px) {
+  .panel,
+  .aside {
+    padding: var(--s-5);
   }
+}
+
+.rowSingle {
+  grid-template-columns: minmax(0, 1fr);
 }

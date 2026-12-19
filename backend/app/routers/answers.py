@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
@@ -19,9 +20,10 @@ from app.deps import (
     is_expired,
 )
 from app.errors import ApiError
-from app.models import Answer, Game, GameQuestion
+from app.models import Answer, Game, GamePlayer, GameQuestion
 from app.ratelimit import DailyBudget, RateLimiter
 from schemas.api import (
+    AnswerAck,
     AnswerFeedback,
     AnswerSubmit,
     GivenBlanks,
@@ -302,11 +304,13 @@ async def _submit_match_pairs(
             attempts=1,
         )
     )
+    # Nach einem Rollback sind ORM-Objekte abgelaufen; vorher festhalten.
+    game_id = game.id
     try:
         await session.commit()
     except IntegrityError:
         await session.rollback()
-        answers = await _player_answers(session, game.id, payload.player_id)
+        answers = await _player_answers(session, game_id, payload.player_id)
         existing = next(
             (answer for answer in answers if answer.item_ref == payload.item_ref), None
         )
@@ -375,7 +379,111 @@ async def _total_score(
     return sum(answer.points for answer in answers)
 
 
-@router.post("/answers", response_model=AnswerFeedback)
+async def _submit_end_mode(
+    payload: AnswerSubmit,
+    question: QuizQuestion,
+    given: dict,
+    game_id: UUID,
+    session: AsyncSession,
+    answers: list[Answer],
+    answers_budget: DailyBudget,
+    settings: Settings,
+) -> AnswerAck:
+    """Antwort im Modus ``feedback="end"``: ohne Lösung, änderbar bis ``finish``."""
+    player = (
+        await session.execute(
+            select(GamePlayer)
+            .where(
+                GamePlayer.game_id == game_id,
+                GamePlayer.player_id == payload.player_id,
+            )
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if player is not None and player.finished_at is not None:
+        raise ApiError(
+            409,
+            "answers_locked",
+            "Die Antworten sind nach der Abgabe gesperrt.",
+        )
+    existing = next(
+        (answer for answer in answers if answer.item_ref == payload.item_ref), None
+    )
+    if existing is not None and existing.given == given:
+        return AnswerAck(
+            accepted=True, item_ref=payload.item_ref, answered=len(answers)
+        )
+
+    allowed, retry_after = answers_budget.allow(settings.budget_answers_per_day)
+    if not allowed:
+        raise ApiError(
+            429,
+            "rate_limited",
+            "Das Tagesbudget für Antworten ist erreicht.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    correct = question.is_correct_given(given)
+    points = 1 if correct else 0
+    if existing is not None:
+        existing.player_name = payload.player_name
+        existing.given = given
+        existing.correct = correct
+        existing.points = points
+        existing.attempts = (existing.attempts or 1) + 1
+        existing.updated_at = datetime.now(UTC)
+        await session.commit()
+        return AnswerAck(
+            accepted=True, item_ref=payload.item_ref, answered=len(answers)
+        )
+
+    session.add(
+        Answer(
+            game_id=game_id,
+            player_id=payload.player_id,
+            player_name=payload.player_name,
+            item_ref=payload.item_ref,
+            given=given,
+            correct=correct,
+            points=points,
+            attempts=1,
+        )
+    )
+    try:
+        await session.commit()
+    except IntegrityError:
+        # Zwei parallele Requests: die gewonnene Zeile überschreiben oder idempotent ack.
+        await session.rollback()
+        fresh = await _player_answers(session, game_id, payload.player_id)
+        existing = next(
+            (answer for answer in fresh if answer.item_ref == payload.item_ref), None
+        )
+        if existing is None:
+            raise ApiError(
+                409,
+                "answer_already_submitted",
+                "Für diese Frage liegt schon eine Antwort vor.",
+            ) from None
+        if existing.given == given:
+            return AnswerAck(
+                accepted=True, item_ref=payload.item_ref, answered=len(fresh)
+            )
+        existing.player_name = payload.player_name
+        existing.given = given
+        existing.correct = correct
+        existing.points = points
+        existing.attempts = (existing.attempts or 1) + 1
+        existing.updated_at = datetime.now(UTC)
+        await session.commit()
+        return AnswerAck(
+            accepted=True, item_ref=payload.item_ref, answered=len(fresh)
+        )
+    return AnswerAck(
+        accepted=True, item_ref=payload.item_ref, answered=len(answers) + 1
+    )
+
+
+@router.post("/answers", response_model=AnswerFeedback | AnswerAck)
 async def submit_answer(
     payload: AnswerSubmit,
     request: Request,
@@ -383,7 +491,7 @@ async def submit_answer(
     settings: Settings = Depends(get_settings),
     limiter: RateLimiter = Depends(get_rate_limiter),
     answers_budget: DailyBudget = Depends(get_daily_answers_budget),
-) -> AnswerFeedback:
+) -> AnswerFeedback | AnswerAck:
     allowed, retry_after = limiter.allow(
         f"answers:{client_ip(request)}", settings.rate_limit_answers_per_hour
     )
@@ -433,6 +541,17 @@ async def submit_answer(
 
     # Alle Antworten dieser Person (max. 10) — deckt Idempotenz und Punktestand ab.
     answers = await _player_answers(session, game.id, payload.player_id)
+    if game.feedback == "end":
+        return await _submit_end_mode(
+            payload,
+            question,
+            given,
+            game.id,
+            session,
+            answers,
+            answers_budget,
+            settings,
+        )
     existing = next(
         (answer for answer in answers if answer.item_ref == payload.item_ref), None
     )
@@ -471,18 +590,20 @@ async def submit_answer(
             attempts=1,
         )
     )
+    # Nach einem Rollback sind ORM-Objekte abgelaufen; vorher festhalten.
+    game_id = game.id
     try:
         await session.commit()
     except IntegrityError:
         # Zwei parallele Requests: der erste gewinnt.
         await session.rollback()
-        answers = await _player_answers(session, game.id, payload.player_id)
+        answers = await _player_answers(session, game_id, payload.player_id)
         existing = next(
             (answer for answer in answers if answer.item_ref == payload.item_ref), None
         )
         if existing is not None and existing.given == given:
             return _feedback(
-                question, given, sum(answer.points for answer in answers), game.id, ordinal
+                question, given, sum(answer.points for answer in answers), game_id, ordinal
             )
         raise ApiError(
             409,

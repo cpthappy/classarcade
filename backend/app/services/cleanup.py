@@ -10,7 +10,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings
-from app.models import Answer, Game, GameQuestion
+from app.models import Answer, Game, GamePlayer, GameQuestion
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +35,9 @@ class CleanupService:
             questions = await session.execute(
                 delete(GameQuestion).where(GameQuestion.game_id.in_(expired_games))
             )
+            players = await session.execute(
+                delete(GamePlayer).where(GamePlayer.game_id.in_(expired_games))
+            )
             games = await session.execute(
                 delete(Game).where(Game.expires_at < moment)
             )
@@ -42,6 +45,7 @@ class CleanupService:
             return (
                 (answers.rowcount or 0)
                 + (questions.rowcount or 0)
+                + (players.rowcount or 0)
                 + (games.rowcount or 0)
             )
 

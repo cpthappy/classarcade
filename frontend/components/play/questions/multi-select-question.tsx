@@ -6,35 +6,66 @@ import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Answer, type AnswerState } from "@/components/ui/answer";
 import { Button } from "@/components/ui/button";
+import { sameNumberOrder, saveAnswerLabel } from "@/lib/answer-utils";
+import type { AnswerGiven } from "@/lib/play-types";
 import type { RendererProps } from "@/lib/renderers";
 
 import { QuestionFeedback } from "./question-feedback";
 import shared from "./question-feedback.module.css";
 import styles from "./multi-select-question.module.css";
 
+function indicesFromGiven(given: AnswerGiven | null): number[] {
+  return given && "indices" in given ? [...given.indices] : [];
+}
+
 export function MultiSelectQuestion({
   question,
   given,
   feedback,
+  feedbackMode = "immediate",
   pending,
   error,
   onSubmit,
   onContinue,
+  onDraftChange,
 }: RendererProps) {
   const headingId = useId();
-  const [selected, setSelected] = useState<number[]>([]);
+  const isEnd = feedbackMode === "end";
+  const [selected, setSelected] = useState<number[]>(() =>
+    isEnd ? indicesFromGiven(given) : [],
+  );
 
   useEffect(() => {
-    setSelected([]);
-  }, [question.ordinal]);
+    if (!isEnd) {
+      setSelected([]);
+    }
+  }, [isEnd, question.ordinal]);
 
-  const chosen =
-    feedback && given && "indices" in given ? given.indices : selected;
+  useEffect(() => {
+    if (isEnd) {
+      setSelected(indicesFromGiven(given));
+    }
+  }, [given, isEnd, question.ordinal]);
+
+  const chosen = isEnd
+    ? selected
+    : feedback && given && "indices" in given
+      ? given.indices
+      : selected;
+
+  const savedIndices =
+    isEnd && given && "indices" in given ? given.indices : null;
+  const sortedSelected = [...selected].sort((a, b) => a - b);
+  const sortedSaved = savedIndices
+    ? [...savedIndices].sort((a, b) => a - b)
+    : null;
+  const isSaved = isEnd && sameNumberOrder(sortedSelected, sortedSaved);
 
   function toggle(index: number) {
-    if (pending || feedback) {
+    if (pending || (!isEnd && feedback)) {
       return;
     }
+    onDraftChange?.();
     setSelected((current) =>
       current.includes(index)
         ? current.filter((item) => item !== index)
@@ -43,14 +74,19 @@ export function MultiSelectQuestion({
   }
 
   function submit() {
-    if (pending || feedback || selected.length < 2) {
+    if (pending || (!isEnd && feedback) || selected.length < 2) {
       return;
     }
     onSubmit({ indices: [...selected].sort((a, b) => a - b) });
   }
 
-  const hint =
-    selected.length < 2
+  const hint = isEnd
+    ? selected.length < 2
+      ? "Wähle mindestens zwei Antworten aus."
+      : isSaved
+        ? "Deine Auswahl ist gespeichert."
+        : "Tippe auf Antwort speichern, wenn deine Auswahl passt."
+    : selected.length < 2
       ? "Wähle mindestens zwei Antworten aus."
       : "Tippe auf Absenden, wenn deine Auswahl passt.";
 
@@ -86,7 +122,7 @@ export function MultiSelectQuestion({
               key={`${question.ordinal}-${index}`}
               index={index}
               state={state}
-              disabled={pending || feedback !== null}
+              disabled={pending || (!isEnd && feedback !== null)}
               aria-pressed={isChosen}
               onClick={() => toggle(index)}
             >
@@ -108,12 +144,14 @@ export function MultiSelectQuestion({
             {selected.length} ausgewählt
           </span>
           <Button
-            variant="primary"
+            variant={isEnd ? "ghost" : "primary"}
             className={styles.submit}
-            disabled={pending || selected.length < 2}
+            disabled={pending || selected.length < 2 || isSaved}
             onClick={submit}
           >
-            Absenden
+            {isEnd
+              ? saveAnswerLabel(isSaved, savedIndices !== null)
+              : "Absenden"}
           </Button>
         </div>
       )}
@@ -124,6 +162,7 @@ export function MultiSelectQuestion({
         error={error}
         hint={hint}
         format={question.format}
+        feedbackMode={feedbackMode}
         onContinue={onContinue}
       />
     </section>

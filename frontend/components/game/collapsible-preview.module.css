@@ -1,5 +1,9 @@
 .section {
   display: grid;
+}
+
+.tile {
+  display: grid;
   gap: var(--s-4);
 }
 
@@ -32,6 +36,8 @@
 .panel {
   display: grid;
   gap: var(--s-4);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--line);
 }
 
 .panel[hidden] {

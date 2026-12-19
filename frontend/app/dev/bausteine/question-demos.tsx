@@ -283,6 +283,7 @@ function Demo({ sample }: { sample: Sample }) {
     content_language: "de",
     ui_language: "de",
     grade_level: "Klasse 7",
+    feedback: "immediate",
     questions: [sample.question],
   };
 
