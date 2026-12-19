@@ -808,14 +808,14 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
               anzulegen.
             </p>
           </Card>
-        ) : !Renderer ? (
+        ) : snapshot.game && !Renderer ? (
           <Card className={styles.card}>
             <h1 className={styles.title}>Dieser Spieltyp geht hier noch nicht</h1>
             <p className={styles.lead}>
               Bitte deine Lehrkraft, ein Quiz zu wählen.
             </p>
           </Card>
-        ) : currentQuestion && snapshot.game ? (
+        ) : currentQuestion && snapshot.game && Renderer ? (
           <Card className={styles.card}>
             {snapshot.status === "generating" ? (
               <p className={styles.notice} role="status">
@@ -979,13 +979,13 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
             <span className={styles.kicker}>{snapshot.game?.title ?? "Class Arcade"}</span>
             <h1 className={styles.title}>
               {answeredCount === 0
-                ? "Die erste Frage entsteht gerade"
-                : "Die nächsten Fragen entstehen gerade"}
+                ? "Das Spiel entsteht gerade"
+                : "Die nächsten Inhalte entstehen gerade"}
             </h1>
             <p className={styles.lead}>
               {answeredCount === 0
-                ? "Dein Spiel ist angelegt. Die erste Frage erscheint hier, sobald sie fertig ist."
-                : "Du bist mit den bisherigen Fragen durch. Sobald die nächste da ist, geht es hier weiter."}
+                ? "Dein Spiel ist angelegt. Der Inhalt erscheint hier, sobald die Generierung fertig ist."
+                : "Du bist mit dem bisherigen Teil durch. Sobald der nächste da ist, geht es hier weiter."}
             </p>
             <Progress
               value={answeredCount}

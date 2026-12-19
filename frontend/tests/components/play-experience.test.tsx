@@ -112,6 +112,89 @@ describe("PlayExperience", () => {
     ).toBe(false);
   });
 
+  it("zeigt während der Generierung einen Hinweis und danach die Escape Room Lobby", async () => {
+    const user = userEvent.setup();
+    let playCalls = 0;
+    const escapeSnapshot: PlaySnapshot = {
+      status: "ready",
+      expected_question_count: 6,
+      feedback: "immediate",
+      time_limit_seconds: 20,
+      created_at: "2026-12-19T10:00:00Z",
+      expires_at: "2026-12-26T10:00:00Z",
+      game: {
+        schema_version: 2,
+        game_id: GAME_ID,
+        type: "escape_room",
+        title: "Die drei Kammern",
+        content_language: "de",
+        ui_language: "de",
+        grade_level: "Klasse 7",
+        feedback: "immediate",
+        questions: [],
+        mode: "team",
+        team_size: 2,
+        rooms: [],
+        exit: { label: "Ausgang", finish_text: "Du bist draußen!" },
+      },
+    };
+    const lobbyState = {
+      game_id: GAME_ID,
+      player_id: PLAYER_ID,
+      mode: "team",
+      seat: null,
+      team_id: null,
+      team_code: null,
+      team_size: 2,
+      current_room: "r1",
+      unlocked_rooms: ["r1"],
+      solved_items: [],
+      released_seats: [],
+      inventory: [],
+      attempts: {},
+      door_attempts: 0,
+      room_ready: false,
+      finished: false,
+      own_clue: null,
+      members: [],
+      game: escapeSnapshot.game,
+    };
+
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === `/api/games/${GAME_ID}/play`) {
+        playCalls += 1;
+        if (playCalls === 1) {
+          return okResponse({
+            ...escapeSnapshot,
+            status: "generating",
+            game: null,
+          });
+        }
+        return okResponse(escapeSnapshot);
+      }
+      if (url.startsWith(`/api/games/${GAME_ID}/state`)) {
+        return okResponse(lobbyState);
+      }
+      throw new Error(`Unerwartete Anfrage: ${url}`);
+    });
+
+    render(<PlayExperience gameId={GAME_ID} />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Das Spiel entsteht gerade" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Dieser Spieltyp geht hier noch nicht"),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Nochmal verbinden" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Spiel im Team" }),
+    ).toBeInTheDocument();
+  });
+
   it("sendet eine Zahl und zeigt das Feedback", async () => {
     const user = userEvent.setup();
     const numeric = question({
