@@ -385,6 +385,123 @@ describe("ResultsReport mit allen Fragetypen", () => {
     );
   });
 
+  it("zeigt die Escape Room Auswertung mit Teams, Fragmenten und Türen", async () => {
+    const escapeView = {
+      game: {
+        game_id: "123e4567-e89b-12d3-a456-426614174000",
+        type: "escape_room",
+        title: "Die drei Kammern",
+        topic: "Photosynthese",
+        grade_level: "Klasse 7",
+        content_language: "de",
+        ui_language: "de",
+        mode: "team",
+        team_size: 2,
+        status: "ready",
+        created_at: "2026-12-19T10:00:00Z",
+        expires_at: "2026-12-26T10:00:00Z",
+      },
+      players: [
+        {
+          player_id: "223e4567-e89b-12d3-a456-426614174000",
+          player_name: "Anna",
+          answered: 2,
+          correct: 2,
+          score: 3,
+          answers: [],
+          seat: "A",
+          team_code: "K7M2QX",
+          current_room: "r2",
+          inventory: ["i1"],
+        },
+        {
+          player_id: "323e4567-e89b-12d3-a456-426614174000",
+          player_name: "Ben",
+          answered: 2,
+          correct: 2,
+          score: 3,
+          answers: [],
+          seat: "B",
+          team_code: "K7M2QX",
+          current_room: "r2",
+          inventory: ["i1"],
+        },
+      ],
+      questions: [],
+      escape_teams: [
+        {
+          team_id: "423e4567-e89b-12d3-a456-426614174000",
+          code: "K7M2QX",
+          current_room: "r2",
+          unlocked_rooms: ["r1", "r2"],
+          solved_items: ["r1_A", "r1_B"],
+          released_seats: [],
+          inventory: ["i1"],
+          door_attempts: 1,
+          finished: false,
+          members: [
+            { seat: "A", player_id: "223e4567-e89b-12d3-a456-426614174000", player_name: "Anna", occupied: true, solved: 1, score: 3 },
+            { seat: "B", player_id: "323e4567-e89b-12d3-a456-426614174000", player_name: "Ben", occupied: true, solved: 1, score: 3 },
+          ],
+        },
+      ],
+      escape_rooms: [
+        {
+          id: "r1",
+          ordinal: 1,
+          name: "Die dunkle Kammer",
+          intro: "Du erwachst in einem Raum ohne Licht.",
+          door_label: "Tür zur nächsten Kammer",
+          door_code: "47",
+          item_id: "i1",
+          item_name: "Blattlinse",
+          item_description: "Eine Linse aus Blattgrün.",
+          questions: [
+            {
+              item_ref: "r1_A",
+              seat: "A",
+              clue_value: "4",
+              clue_text: "Ziffer 1 ist 4.",
+              question: {
+                ordinal: 1,
+                type: "single_choice",
+                skill: "recall",
+                prompt: "Welcher Teil fängt Licht ein?",
+                options: ["Wurzel", "Stängel", "Blatt", "Blüte"],
+                correct_index: 2,
+                correct_indices: null,
+                correct_order: null,
+                solution: null,
+                text: null,
+                blanks: null,
+                correct_value: null,
+                correct_blanks: null,
+                blank_counts: null,
+                explanation: "Das Blatt enthält Chloroplasten.",
+                answered: 1,
+                correct: 1,
+                correct_rate: 1,
+                given_counts: [0, 0, 1, 0],
+              },
+            },
+          ],
+        },
+      ],
+    };
+    vi.mocked(fetch).mockResolvedValue(okResponse(escapeView));
+
+    render(<ResultsReport token={TOKEN} />);
+
+    expect((await screen.findAllByText("Die drei Kammern")).length).toBeGreaterThan(0);
+    expect(screen.getByText("Teams")).toBeInTheDocument();
+    expect(screen.getByText("Team K7M2QX")).toBeInTheDocument();
+    expect(screen.getByText("Türcode 47")).toBeInTheDocument();
+    expect(screen.getByText("Sitz A · Fragment 4")).toBeInTheDocument();
+    expect(screen.getByText("Ziffer 1 ist 4.")).toBeInTheDocument();
+    expect(screen.getByText("Türversuche: 1")).toBeInTheDocument();
+    expect(screen.getByText("Räume im Detail")).toBeInTheDocument();
+  });
+
   it("rendert ohne Bildfelder kein Bild", async () => {
     vi.mocked(fetch).mockResolvedValue(okResponse(resultsView()));
 
