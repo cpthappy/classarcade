@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { QrCode } from "@/components/share/qr-code";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -110,7 +111,7 @@ export function EscapeRoomExperience({
   const [pending, setPending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [joinCode, setJoinCode] = useState("");
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [feedback, setFeedback] = useState<OpenFeedback | null>(null);
   const [answerError, setAnswerError] = useState<string | null>(null);
   const [doorCode, setDoorCode] = useState("");
@@ -200,26 +201,50 @@ export function EscapeRoomExperience({
     setBusy(false);
   }
 
-  async function joinTeam(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const code = joinCode.trim();
-    if (busy || !code) {
+  const joinWithCode = useCallback(
+    async (rawCode: string) => {
+      const code = rawCode.trim();
+      if (!code) {
+        return;
+      }
+      setBusy(true);
+      setActionError(null);
+      const result = await postJson<TeamView>(
+        `/api/games/${gameId}/teams/join`,
+        { player_id: playerId, player_name: playerName, code },
+      );
+      if (result.ok) {
+        setState(result.data.state);
+        window.history.replaceState(null, "", window.location.pathname);
+      } else {
+        setActionError(result.message);
+      }
+      setBusy(false);
+    },
+    [gameId, playerId, playerName],
+  );
+
+  // Beitritt läuft nur über den Team-Link (?team=CODE) oder QR-Code, nicht
+  // über ein frei eingetipptes Feld. Der Code steckt im geteilten Link.
+  const autoJoinAttempted = useRef(false);
+  useEffect(() => {
+    if (!state || autoJoinAttempted.current) {
       return;
     }
-    setBusy(true);
-    setActionError(null);
-    const result = await postJson<TeamView>(
-      `/api/games/${gameId}/teams/join`,
-      { player_id: playerId, player_name: playerName, code },
-    );
-    if (result.ok) {
-      setState(result.data.state);
-      setJoinCode("");
-    } else {
-      setActionError(result.message);
+    const code = new URLSearchParams(window.location.search).get("team")?.trim();
+    if (!code) {
+      return;
     }
-    setBusy(false);
-  }
+    if (state.mode === "team" && state.team_id) {
+      window.history.replaceState(null, "", window.location.pathname);
+      return;
+    }
+    if (state.mode !== "team") {
+      return;
+    }
+    autoJoinAttempted.current = true;
+    void joinWithCode(code);
+  }, [state, joinWithCode]);
 
   async function releaseSeat(seat: string) {
     if (busy) {
@@ -388,29 +413,10 @@ export function EscapeRoomExperience({
         >
           Team erstellen
         </Button>
-        <div className={styles.divider} aria-hidden="true">
-          <span>oder</span>
-        </div>
-        <form className={styles.form} onSubmit={joinTeam}>
-          <Input
-            id="team-code"
-            label="Teamcode"
-            value={joinCode}
-            onChange={(event) => setJoinCode(event.target.value)}
-            placeholder="z. B. K7M2QX"
-            maxLength={12}
-            autoCapitalize="characters"
-            autoComplete="off"
-          />
-          <Button
-            variant="primary"
-            type="submit"
-            className={styles.wide}
-            disabled={busy || !joinCode.trim()}
-          >
-            Team beitreten
-          </Button>
-        </form>
+        <p className={styles.hint}>
+          Mitspieler:innen kommen über den Team-Link oder QR-Code dazu. Beides
+          erscheint, sobald das Team erstellt ist.
+        </p>
         {actionError ? (
           <p className={styles.error} role="alert">
             {actionError}
@@ -478,6 +484,12 @@ export function EscapeRoomExperience({
       : [];
   const activeFeedback =
     feedback && active && feedback.ref === active.ref ? feedback : null;
+  const joinUrl =
+    state.mode === "team" && state.team_code
+      ? `${typeof window !== "undefined" ? window.location.origin : ""}/play/${gameId}?team=${encodeURIComponent(state.team_code)}`
+      : null;
+  const hasFreeSeat =
+    state.mode === "team" && state.members.some((member) => !member.occupied);
 
   return (
     <div className={styles.stack}>
@@ -501,17 +513,24 @@ export function EscapeRoomExperience({
         {state.mode === "team" ? (
           <section className={styles.team} aria-label="Team">
             <div className={styles.teamHead}>
-              <span>
-                Teamcode <b className={styles.code}>{state.team_code}</b>
-              </span>
-              <Button
-                variant="ghost"
-                className={styles.small}
-                disabled={busy}
-                onClick={() => setShowRelease((value) => !value)}
-              >
-                Sitz freigeben
-              </Button>
+              <span>Team</span>
+              <div className={styles.teamActions}>
+                <Button
+                  variant="ghost"
+                  className={styles.small}
+                  onClick={() => setInviteOpen((value) => !value)}
+                >
+                  {inviteOpen ? "Einladen schließen" : "Team einladen"}
+                </Button>
+                <Button
+                  variant="ghost"
+                  className={styles.small}
+                  disabled={busy}
+                  onClick={() => setShowRelease((value) => !value)}
+                >
+                  Sitz freigeben
+                </Button>
+              </div>
             </div>
             <ul className={styles.members}>
               {state.members.map((member) => (
@@ -534,6 +553,22 @@ export function EscapeRoomExperience({
                 </li>
               ))}
             </ul>
+            {joinUrl && (inviteOpen || hasFreeSeat) ? (
+              <div className={styles.invite}>
+                <p className={styles.hint}>
+                  Mitspielen: QR-Code scannen oder Link öffnen. Der Beitritt
+                  läuft automatisch, ohne Code eintippen.
+                </p>
+                <div className={styles.inviteBody}>
+                  <div className={styles.inviteQr}>
+                    <QrCode value={joinUrl} label="QR-Code zum Teambeitritt" />
+                  </div>
+                  <a className={styles.inviteLink} href={joinUrl}>
+                    {joinUrl}
+                  </a>
+                </div>
+              </div>
+            ) : null}
             {showRelease ? (
               <div className={styles.release}>
                 <p className={styles.hint}>

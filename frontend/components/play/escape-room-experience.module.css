@@ -140,6 +140,41 @@
   font-size: 0.86rem;
 }
 
+.teamActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.invite {
+  display: grid;
+  gap: var(--s-3);
+  padding-top: var(--s-2);
+  border-top: 1px solid var(--line);
+}
+
+.inviteBody {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+}
+
+.inviteQr {
+  width: min(100%, 240px);
+}
+
+.inviteQr > div {
+  width: 100%;
+}
+
+.inviteLink {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
 .code {
   padding: 2px 8px;
   border-radius: var(--r-xs);

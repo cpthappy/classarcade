@@ -55,10 +55,13 @@ localStorage.setItem(
 
 ### Team zu 2
 
-1. Spiel-Link in Browser A öffnen, Namen eingeben, **Team erstellen**. Der
-   Teamcode erscheint in der Raumansicht.
-2. Spiel-Link in Browser B (anderes Profil, Inkognito oder anderes Gerät)
-   öffnen, Namen eingeben, **Team beitreten** mit dem Code.
+1. Spiel-Link in Browser A öffnen, Namen eingeben, **Team erstellen**. In der
+   Raumansicht erscheinen ein QR-Code und der Team-Link
+   (`/play/{id}?team=CODE`), solange ein Sitz frei ist. Einen Code tippt
+   niemand ein.
+2. Team-Link in Browser B (anderes Profil, Inkognito oder anderes Gerät)
+   öffnen oder den QR-Code mit dem Handy scannen, Namen eingeben. Der Beitritt
+   läuft automatisch, der Link wird danach aus der Adressleiste entfernt.
 3. Jede Person sieht nur die eigene Frage. Die eigene Frage richtig beantworten
    (Sitz A in Raum 1: Blatt; Sitz B: CO2). Danach erscheint die Fragmentkarte
    mit dem Hinweis, das Fragment dem Team zu sagen.
@@ -76,8 +79,11 @@ localStorage.setItem(
 
 ### Team zu 3
 
-Wie Team zu 2, mit drei Browsern. Die vierte Person bekommt „Dieses Team ist
-schon voll“. Alle drei Fragmente ergeben zusammen den dreistelligen Code.
+Wie Team zu 2, mit drei Browsern oder Handys über denselben Team-Link. Die
+vierte Person, die den Link öffnet, bekommt „Dieses Team ist schon voll“ und
+kann ein eigenes Team erstellen. Alle drei Fragmente ergeben zusammen den
+dreistelligen Code. Ist das Team voll, blendet sich der Einladen-Bereich aus;
+über **Team einladen** lässt er sich wieder öffnen.
 
 ### Einzelspieler
 
@@ -104,7 +110,8 @@ automatisch nach der letzten richtigen Frage des Raums. Türcode gibt es hier ni
 
 ## Fehlerfälle, die sichtbar sein sollen
 
-- Falscher Teamcode beim Beitritt: „Diesen Teamcode gibt es nicht.“
+- Team-Link mit unbekanntem Code: „Diesen Teamcode gibt es nicht.“ Die Person
+  kann danach ein eigenes Team erstellen.
 - Team voll, Antwort auf fremde Frage (kommt nur per Konsole vor) und Tür vor
   allen gelösten Fragen: klare Fehlermeldung, kein Absturz.
 - Abgelaufenes oder beendetes Spiel: „Dieses Spiel ist nicht mehr verfügbar.“

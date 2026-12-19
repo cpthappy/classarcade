@@ -214,9 +214,65 @@ describe("EscapeRoomExperience", () => {
     await user.click(screen.getByRole("button", { name: "Team erstellen" }));
 
     expect(await screen.findByText("Die dunkle Kammer")).toBeInTheDocument();
-    expect(screen.getByText("K7M2QX")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Team einladen" }));
+    expect(
+      screen.getByRole("link", { name: /\?team=K7M2QX/ }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Sitz A in Die dunkle Kammer")).toBeInTheDocument();
     expect(screen.queryByText("Sitz B in Die dunkle Kammer")).not.toBeInTheDocument();
+  });
+
+  it("tritt über den Team-Link automatisch bei und zeigt keinen Codeeingabe-Kasten", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", `/play/${GAME_ID}?team=K7M2QX`);
+    const lobby = teamState({
+      seat: null,
+      team_id: null,
+      team_code: null,
+      members: [],
+      game: { ...game("team"), rooms: [] },
+    });
+    const inRoom = teamState();
+    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+    const joinBodies: unknown[] = [];
+    fetchMock.mockImplementation(async (input: RequestInfo, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/state")) {
+        return jsonResponse(lobby);
+      }
+      if (url.includes("/teams/join") && init?.method === "POST") {
+        joinBodies.push(JSON.parse(String(init.body)));
+        return jsonResponse({
+          game_id: GAME_ID,
+          team_id: TEAM_ID,
+          code: "K7M2QX",
+          seat: "B",
+          team_size: 2,
+          state: inRoom,
+        });
+      }
+      throw new Error(`Unerwarteter Aufruf: ${url}`);
+    });
+
+    try {
+      renderExperience();
+
+      expect(await screen.findByText("Die dunkle Kammer")).toBeInTheDocument();
+      expect(joinBodies).toHaveLength(1);
+      expect(joinBodies[0]).toMatchObject({
+        player_id: PLAYER_ID,
+        player_name: "Mia",
+        code: "K7M2QX",
+      });
+      expect(window.location.search).toBe("");
+      expect(screen.queryByLabelText("Teamcode")).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Team einladen" }));
+      expect(
+        screen.getByRole("link", { name: /\?team=K7M2QX/ }),
+      ).toBeInTheDocument();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
   });
 
   it("zeigt nach richtiger Antwort das Fragment und wartet auf das Team", async () => {
