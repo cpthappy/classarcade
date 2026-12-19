@@ -392,10 +392,12 @@ async def _submit_end_mode(
     """Antwort im Modus ``feedback="end"``: ohne Lösung, änderbar bis ``finish``."""
     player = (
         await session.execute(
-            select(GamePlayer).where(
+            select(GamePlayer)
+            .where(
                 GamePlayer.game_id == game_id,
                 GamePlayer.player_id == payload.player_id,
             )
+            .with_for_update()
         )
     ).scalar_one_or_none()
     if player is not None and player.finished_at is not None:

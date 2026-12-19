@@ -1,0 +1,149 @@
+.quiz {
+  display: grid;
+  gap: var(--s-4);
+  touch-action: manipulation;
+}
+
+.prompt {
+  font-size: 1.2rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  scroll-margin-top: var(--s-4);
+}
+
+.instruction {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.fallback {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.diagramFrame {
+  padding: var(--s-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.diagram {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xs);
+  background: var(--surface);
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+.diagram[data-disabled="true"] {
+  cursor: default;
+}
+
+.svg {
+  line-height: 0;
+}
+
+.svg :global(svg) {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.marker {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.marker[data-state="correct"] {
+  background: var(--good);
+  box-shadow: 0 0 0 2px var(--good);
+}
+
+.marker[data-state="wrong"] {
+  background: var(--bad);
+  box-shadow: 0 0 0 2px var(--bad);
+}
+
+.target {
+  position: absolute;
+  border: 2px solid var(--good);
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 0 0 2px var(--good-soft);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.sliders {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.sliderField {
+  display: grid;
+  gap: var(--s-1);
+}
+
+.sliderLabel {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-2);
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.sliderValue {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.range {
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.range:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.submit {
+  width: 100%;
+}
+
+@media (max-width: 860px) {
+  .submit {
+    position: sticky;
+    bottom: calc(var(--s-4) + env(safe-area-inset-bottom, 0px));
+    z-index: 2;
+  }
+}
+
+.solution {
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.solutionLabel {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}

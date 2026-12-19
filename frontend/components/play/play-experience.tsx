@@ -98,6 +98,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
   const [finishError, setFinishError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [serverAnswered, setServerAnswered] = useState(0);
+  const [skipped, setSkipped] = useState<number[]>([]);
   const [viewOrdinal, setViewOrdinal] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
   const [answerError, setAnswerError] = useState<string | null>(null);
@@ -126,6 +127,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
     setNameDraft(storedName);
     setAnswers(readStoredAnswers(gameId, id));
     setEndAnswers(readExamAnswers(gameId, id));
+    setSkipped([]);
   }, [gameId]);
 
   const loadSnapshot = useCallback(async () => {
@@ -411,7 +413,11 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       ? (questions.find((question) => question.ordinal === viewOrdinal) ?? null)
       : null;
   const nextQuestion =
-    questions.find((question) => answers[question.ordinal] === undefined) ?? null;
+    questions.find(
+      (question) =>
+        answers[question.ordinal] === undefined &&
+        !skipped.includes(question.ordinal),
+    ) ?? null;
   const endQuestion =
     questions.find((question) => question.ordinal === examOrdinal) ??
     questions[0] ??
@@ -653,6 +659,19 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
     setSavedNotice(null);
   }
 
+  const skipQuestion = useCallback(() => {
+    if (!currentQuestion) {
+      return;
+    }
+    setSkipped((current) =>
+      current.includes(currentQuestion.ordinal)
+        ? current
+        : [...current, currentQuestion.ordinal],
+    );
+    setViewOrdinal(null);
+    setAnswerError(null);
+  }, [currentQuestion]);
+
   return (
     <div className={styles.shell}>
       <header className={styles.bar}>
@@ -854,6 +873,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
                 onSubmit={submitAnswer}
                 onContinue={continuePlaying}
                 onDraftChange={() => setSavedNotice(null)}
+                onSkip={skipQuestion}
               />
             </div>
 

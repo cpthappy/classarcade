@@ -15,6 +15,9 @@ describe("question-display", () => {
     expect(questionTypeLabel("anagram")).toBe("Anagramm");
     expect(questionTypeLabel("true_false")).toBe("Richtig oder falsch");
     expect(questionTypeLabel("cloze")).toBe("Lückentext");
+    expect(questionTypeLabel("short_answer")).toBe("Kurzantwort");
+    expect(questionTypeLabel("numeric")).toBe("Zahl");
+    expect(questionTypeLabel("hotspot")).toBe("Hotspot");
   });
 
   it("fällt bei unbekanntem Typ auf eine Antwort zurück", () => {

@@ -197,12 +197,15 @@ def test_service_schreibt_nicht_in_waehrend_generierung_beendetes_spiel(
         status="generating", count=1, with_questions=False
     )
 
+    closed = asyncio.Event()
+
     async def fake_call(settings, messages, ordinal):
         async with test_app.factory() as session:
             game = await session.get(Game, game_id)
             assert game is not None
             game.closed_at = datetime.now(UTC)
             await session.commit()
+        closed.set()
         return _valid_json(f"Frage {ordinal}?")
 
     monkeypatch.setattr(generation, "call_model", fake_call)
@@ -210,7 +213,9 @@ def test_service_schreibt_nicht_in_waehrend_generierung_beendetes_spiel(
 
     async def run() -> Game:
         service.start(game_id)
-        await asyncio.sleep(0.05)
+        # Feste Wartezeit war in CI zu knapp: erst beenden, wenn das Schliessen
+        # tatsaechlich passiert ist, sonst beendet shutdown das Spiel als failed.
+        await asyncio.wait_for(closed.wait(), timeout=5)
         await service.shutdown()
         async with test_app.factory() as session:
             game = await session.get(Game, game_id)

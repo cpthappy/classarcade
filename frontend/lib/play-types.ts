@@ -13,7 +13,10 @@ export type QuestionType =
   | "ordering"
   | "anagram"
   | "true_false"
-  | "cloze";
+  | "cloze"
+  | "short_answer"
+  | "numeric"
+  | "hotspot";
 
 export type Skill = "recall" | "understand" | "apply" | "analyze";
 
@@ -67,8 +70,10 @@ export type AnswerGiven =
   | { indices: number[] }
   | { order: number[] }
   | { value: boolean }
+  | { value: number }
   | { blanks: number[] }
-  | { text: string };
+  | { text: string }
+  | { x: number; y: number };
 
 export type HotspotArea = {
   x: number;

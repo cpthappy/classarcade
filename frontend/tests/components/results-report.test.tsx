@@ -22,9 +22,9 @@ function resultsView() {
       {
         player_id: "223e4567-e89b-12d3-a456-426614174000",
         player_name: "Mia",
-        answered: 5,
-        correct: 3,
-        score: 3,
+        answered: 8,
+        correct: 6,
+        score: 6,
         answers: [
           {
             ordinal: 1,
@@ -78,6 +78,42 @@ function resultsView() {
             given_text: null,
             given_value: null,
             given_blanks: [0, 0],
+            correct: true,
+            points: 1,
+          },
+          {
+            ordinal: 6,
+            given_index: null,
+            given_indices: null,
+            given_order: null,
+            given_text: "sauerstoff",
+            given_value: null,
+            given_blanks: null,
+            correct: true,
+            points: 1,
+          },
+          {
+            ordinal: 7,
+            given_index: null,
+            given_indices: null,
+            given_order: null,
+            given_text: null,
+            given_value: null,
+            given_number: 42,
+            given_blanks: null,
+            correct: true,
+            points: 1,
+          },
+          {
+            ordinal: 8,
+            given_index: null,
+            given_indices: null,
+            given_order: null,
+            given_text: null,
+            given_value: null,
+            given_blanks: null,
+            given_x: 0.52,
+            given_y: 0.5,
             correct: true,
             points: 1,
           },
@@ -196,6 +232,78 @@ function resultsView() {
         correct_rate: 1,
         given_counts: [],
       },
+      {
+        ordinal: 6,
+        type: "short_answer",
+        skill: "recall",
+        prompt: "Nenne das Gas.",
+        options: [],
+        correct_index: null,
+        correct_indices: null,
+        correct_order: null,
+        solution: null,
+        text: null,
+        blanks: null,
+        correct_value: null,
+        accepted_answers: ["Sauerstoff", "O2"],
+        tolerance: null,
+        correct_blanks: null,
+        blank_counts: null,
+        hotspot: null,
+        explanation: "Sauerstoff entsteht dabei.",
+        answered: 1,
+        correct: 1,
+        correct_rate: 1,
+        given_counts: [],
+      },
+      {
+        ordinal: 7,
+        type: "numeric",
+        skill: "apply",
+        prompt: "Berechne 6 mal 7.",
+        options: [],
+        correct_index: null,
+        correct_indices: null,
+        correct_order: null,
+        solution: null,
+        text: null,
+        blanks: null,
+        correct_value: 42,
+        accepted_answers: null,
+        tolerance: 0.5,
+        correct_blanks: null,
+        blank_counts: null,
+        hotspot: null,
+        explanation: "Das Produkt ist 42.",
+        answered: 1,
+        correct: 1,
+        correct_rate: 1,
+        given_counts: [],
+      },
+      {
+        ordinal: 8,
+        type: "hotspot",
+        skill: "apply",
+        prompt: "Tippe auf das Blatt.",
+        options: [],
+        correct_index: null,
+        correct_indices: null,
+        correct_order: null,
+        solution: null,
+        text: null,
+        blanks: null,
+        correct_value: null,
+        accepted_answers: null,
+        tolerance: null,
+        correct_blanks: null,
+        blank_counts: null,
+        hotspot: { x: 0.5, y: 0.5, radius: 0.1 },
+        explanation: "Der Zielbereich ist markiert.",
+        answered: 1,
+        correct: 1,
+        correct_rate: 1,
+        given_counts: [],
+      },
     ],
   };
 }
@@ -229,6 +337,9 @@ describe("ResultsReport mit allen Fragetypen", () => {
     expect(screen.getByText("Anagramm")).toBeInTheDocument();
     expect(screen.getByText("Richtig oder falsch")).toBeInTheDocument();
     expect(screen.getByText("Lückentext")).toBeInTheDocument();
+    expect(screen.getByText("Kurzantwort")).toBeInTheDocument();
+    expect(screen.getByText("Zahl")).toBeInTheDocument();
+    expect(screen.getByText("Hotspot")).toBeInTheDocument();
 
     expect(
       screen.getByText("So oft wurde jede Option gewählt (Mehrfachauswahl)"),
@@ -249,5 +360,11 @@ describe("ResultsReport mit allen Fragetypen", () => {
     expect(screen.getByText("Gegebene Antworten")).toBeInTheDocument();
     expect(screen.getByText("Lücke 1")).toBeInTheDocument();
     expect(screen.getByText("Lücke 2")).toBeInTheDocument();
+    expect(screen.getByText("Sauerstoff oder O2")).toBeInTheDocument();
+    expect(screen.getAllByText("42 ± 0,5").length).toBeGreaterThan(0);
+    expect(
+      screen.getByText("x 50 %, y 50 %, Radius 10 %"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("x 52 %, y 50 %")).toBeInTheDocument();
   });
 });
