@@ -12,6 +12,7 @@ cd backend
 python -m eval.run                  # 3 Fragen pro Thema, mit Judge
 python -m eval.run --questions 5    # mehr Fragen, mehr Kosten
 python -m eval.run --no-judge       # Judge überspringen, nur deterministische Kennzahlen
+python -m eval.run --escape-room    # Escape Room Gruppenmodus prüfen
 ```
 
 Der Key kommt aus `FIREWORKS_API_KEY` (lokal z. B. aus dem Vault). Die Eval läuft
@@ -38,6 +39,24 @@ keine Judge Werte vorliegen.
 Die vier Themen stehen in `run.py`: Photosynthese (7), Französische Revolution (9),
 La familia y la casa (8, Spanisch), Lineare Gleichungen (8). Sie sind bewusst fest —
 nur so sind Läufe vergleichbar.
+
+## Escape Room Gruppenmodus (`--escape-room`)
+
+Zwei feste Themen (`ESCAPE_TOPICS`): Photosynthese (7) im Team zu 2 und
+Französische Revolution (9) im Team zu 3. Pro Thema läuft `generate_escape_room`
+mit derselben Validierung wie die App und misst:
+
+| Kennzahl | Bedeutung |
+|---|---|
+| gültig | der ganze Escape Room besteht das Schema (Räume, Sitze, Fragmente, Code) |
+| Versuche | Modellaufrufe inklusive Retry |
+| Gesamt | Sekunden bis der Raum steht |
+| eigenes Fragment | Sitze, deren eigenes Fragment wörtlich in der eigenen Frage, Option oder Erklärung steht (Ziel 0) |
+| fremdes Fragment | Sitze, deren Prompt ein Fragment eines anderen Sitzes im selben Raum nennt (Ziel 0) |
+| Fragment im Clue-Text | Sitze, deren `clue.text` das eigene Fragment nennt (so gedacht, daher nur Kennzahl) |
+
+Mit Judge wird jede Sitzfrage zusätzlich nach derselben Rubrik wie Quizfragen
+bewertet. Ein Lauf schreibt `eval/results/eval-escape-<zeitstempel>.json`.
 
 ## Judge und Rubrik
 

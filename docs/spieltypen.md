@@ -19,7 +19,7 @@
 | **Kurzantwort** (`short_answer`) | **implementiert als Fragetyp** im Quiz-Rennen (#70); Renderer umgesetzt (#102) | — | klein | hoch (Vokabeln) |
 | **Zahl** (`numeric`) | **implementiert als Fragetyp** im Quiz-Rennen (#70); Renderer umgesetzt (#102) | — | klein | hoch (Rechnen) |
 | **Hotspot** (`hotspot`) | **implementiert als Fragetyp** im Quiz-Rennen (#70); Renderer umgesetzt (#102) | — | mittel | hoch (Diagramme) |
-| **Escape Room** (`escape_room`) | in Arbeit (#83, Branch `feat/escape-room-gruppenmodus`): Schema v2, Gruppenmodus, Teams, Zustand und Generierung im Backend; Renderer offen | groß | groß | Teaser |
+| **Escape Room** (`escape_room`) | **implementiert** (#83, Branch `feat/escape-room-gruppenmodus`): Schema v2, Gruppenmodus 2 bis 3 Personen, Teams, Zustand, Generierung, Renderer, Anlegen, Auswertung und Eval-Fall | groß | groß | hoch |
 
 Empfehlung am Ende: Quiz fertigstellen, dann `match_pairs` als zweiter Spieltyp;
 `cloze` ist als Fragetyp bereits umgesetzt, Escape Room parken.
