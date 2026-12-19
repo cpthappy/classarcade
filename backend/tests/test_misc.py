@@ -127,6 +127,8 @@ def test_export_schreibt_sechs_schemata(tmp_path, monkeypatch: pytest.MonkeyPatc
         "game.v1.match_pairs.json",
         "game.v1.match_pairs.public.json",
         "game.v1.public.json",
+        "game.v2.escape_room.json",
+        "game.v2.escape_room.public.json",
         "question.v1.json",
     ]
     question_schema = json.loads((tmp_path / "question.v1.json").read_text(encoding="utf-8"))
@@ -157,6 +159,7 @@ def test_export_schreibt_sechs_schemata(tmp_path, monkeypatch: pytest.MonkeyPatc
         "#/$defs/GivenBlanks",
         "#/$defs/GivenRight",
         "#/$defs/GivenPoint",
+        "#/$defs/GivenCode",
     }
     assert "correct_index" in defs["ResultQuestion"]["properties"]
     assert "correct_index" not in defs["PublicQuestion"]["properties"]
@@ -181,6 +184,8 @@ ERWARTETE_API_MODELLE = {
     "CloseResponse",
     "ErrorBody",
     "ErrorEnvelope",
+    "EscapeState",
+    "EscapeTeamMember",
     "FinishAnswer",
     "FinishRequest",
     "FinishResult",
@@ -189,6 +194,7 @@ ERWARTETE_API_MODELLE = {
     "GameCreated",
     "GameView",
     "GivenBlanks",
+    "GivenCode",
     "GivenIndex",
     "GivenIndices",
     "GivenNumber",
@@ -204,6 +210,7 @@ ERWARTETE_API_MODELLE = {
     "PlayerAnswer",
     "QuestionImageResponse",
     "RegenerateResponse",
+    "ReleaseSeat",
     "ResultGame",
     "ResultPair",
     "ResultPlayer",
@@ -211,6 +218,9 @@ ERWARTETE_API_MODELLE = {
     "ResultsView",
     "SkillSummary",
     "SourceInput",
+    "TeamCreate",
+    "TeamJoin",
+    "TeamView",
     "TemplateListResponse",
     "TemplateSummary",
 }

@@ -49,6 +49,10 @@ class Game(Base):
     passages: Mapped[list | None] = mapped_column(JSONType, nullable=True)
     pairs: Mapped[list | None] = mapped_column(JSONType, nullable=True)
     extra_right: Mapped[list | None] = mapped_column(JSONType, nullable=True)
+    escape_mode: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    team_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rooms: Mapped[list | None] = mapped_column(JSONType, nullable=True)
+    escape_exit: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     time_limit_seconds: Mapped[int] = mapped_column(
         Integer, nullable=False, default=20, server_default="20"
     )
@@ -119,6 +123,80 @@ class Answer(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+
+class Team(Base):
+    """Team im Escape Room Gruppenmodus; der Code ist die Beitrittshürde."""
+
+    __tablename__ = "teams"
+    __table_args__ = (UniqueConstraint("game_id", "code", name="uq_teams_code"),)
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    game_id: Mapped[UUID] = mapped_column(
+        ForeignKey("games.id", ondelete="CASCADE"), nullable=False
+    )
+    code: Mapped[str] = mapped_column(String(6), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class TeamProgress(Base):
+    """Fortschritt eines Teams: Raum, gelöste Rätsel, Inventar, Türversuche."""
+
+    __tablename__ = "team_progress"
+
+    game_id: Mapped[UUID] = mapped_column(
+        ForeignKey("games.id", ondelete="CASCADE"), primary_key=True
+    )
+    team_id: Mapped[UUID] = mapped_column(
+        ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True
+    )
+    current_room: Mapped[str] = mapped_column(String(10), nullable=False, default="r1")
+    unlocked_rooms: Mapped[list] = mapped_column(
+        JSONType, nullable=False, default=lambda: ["r1"]
+    )
+    solved_items: Mapped[list] = mapped_column(JSONType, nullable=False, default=list)
+    released_seats: Mapped[list] = mapped_column(JSONType, nullable=False, default=list)
+    inventory: Mapped[list] = mapped_column(JSONType, nullable=False, default=list)
+    door_attempts: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+
+class PlayerState(Base):
+    """Escape Room Zustand pro Person: Sitz, Team, Raum, gelöste Rätsel, Inventar."""
+
+    __tablename__ = "player_state"
+
+    game_id: Mapped[UUID] = mapped_column(
+        ForeignKey("games.id", ondelete="CASCADE"), primary_key=True
+    )
+    player_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    player_name: Mapped[str] = mapped_column(String(40), nullable=False)
+    team_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("teams.id", ondelete="SET NULL"), nullable=True
+    )
+    seat: Mapped[str | None] = mapped_column(String(1), nullable=True)
+    current_room: Mapped[str] = mapped_column(String(10), nullable=False, default="r1")
+    unlocked_rooms: Mapped[list] = mapped_column(
+        JSONType, nullable=False, default=lambda: ["r1"]
+    )
+    solved_items: Mapped[list] = mapped_column(JSONType, nullable=False, default=list)
+    inventory: Mapped[list] = mapped_column(JSONType, nullable=False, default=list)
+    attempts: Mapped[dict] = mapped_column(JSONType, nullable=False, default=dict)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

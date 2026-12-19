@@ -1,0 +1,439 @@
+{
+  "$defs": {
+    "EscapeExit": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "maxLength": 60,
+          "minLength": 3,
+          "title": "Label",
+          "type": "string"
+        },
+        "finish_text": {
+          "maxLength": 200,
+          "minLength": 10,
+          "title": "Finish Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "finish_text"
+      ],
+      "title": "EscapeExit",
+      "type": "object"
+    },
+    "EscapeItem": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 10,
+          "pattern": "^i[1-9]\\d*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 40,
+          "minLength": 2,
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 200,
+          "minLength": 10,
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description"
+      ],
+      "title": "EscapeItem",
+      "type": "object"
+    },
+    "PublicBlank": {
+      "additionalProperties": false,
+      "description": "Lücke ohne Lösung — die Sicht für ``/play/{id}``.",
+      "properties": {
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Options",
+          "type": "array"
+        }
+      },
+      "required": [
+        "options"
+      ],
+      "title": "PublicBlank",
+      "type": "object"
+    },
+    "PublicEscapeDoor": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "locked_text": {
+          "title": "Locked Text",
+          "type": "string"
+        },
+        "open_text": {
+          "title": "Open Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "locked_text",
+        "open_text"
+      ],
+      "title": "PublicEscapeDoor",
+      "type": "object"
+    },
+    "PublicEscapeRoom": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "intro": {
+          "title": "Intro",
+          "type": "string"
+        },
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/PublicQuestion"
+          },
+          "title": "Questions",
+          "type": "array"
+        },
+        "seats": {
+          "items": {
+            "$ref": "#/$defs/PublicEscapeSeat"
+          },
+          "title": "Seats",
+          "type": "array"
+        },
+        "door": {
+          "$ref": "#/$defs/PublicEscapeDoor"
+        },
+        "item": {
+          "$ref": "#/$defs/EscapeItem"
+        }
+      },
+      "required": [
+        "id",
+        "ordinal",
+        "name",
+        "intro",
+        "door",
+        "item"
+      ],
+      "title": "PublicEscapeRoom",
+      "type": "object"
+    },
+    "PublicEscapeSeat": {
+      "additionalProperties": false,
+      "properties": {
+        "seat": {
+          "enum": [
+            "A",
+            "B",
+            "C"
+          ],
+          "title": "Seat",
+          "type": "string"
+        },
+        "question": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicQuestion"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "seat"
+      ],
+      "title": "PublicEscapeSeat",
+      "type": "object"
+    },
+    "PublicQuestion": {
+      "additionalProperties": false,
+      "description": "Frage ohne Lösungsfelder — die Sicht für ``/play/{id}``.",
+      "properties": {
+        "ordinal": {
+          "minimum": 1,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "type": {
+          "default": "single_choice",
+          "enum": [
+            "single_choice",
+            "multi_select",
+            "ordering",
+            "anagram",
+            "true_false",
+            "cloze",
+            "short_answer",
+            "numeric",
+            "hotspot"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "prompt": {
+          "title": "Prompt",
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Options",
+          "type": "array"
+        },
+        "scrambled": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scrambled"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
+        },
+        "blanks": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/PublicBlank"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blanks"
+        },
+        "passage_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Passage Id"
+        },
+        "time_limit_seconds": {
+          "title": "Time Limit Seconds",
+          "type": "integer"
+        },
+        "skill": {
+          "default": "understand",
+          "enum": [
+            "recall",
+            "understand",
+            "apply",
+            "analyze"
+          ],
+          "title": "Skill",
+          "type": "string"
+        },
+        "format": {
+          "default": "markdown",
+          "enum": [
+            "plain",
+            "markdown"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "diagram_svg": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Diagram Svg"
+        },
+        "alt_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alt Text"
+        },
+        "image_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image Url"
+        },
+        "image_alt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image Alt"
+        }
+      },
+      "required": [
+        "ordinal",
+        "prompt",
+        "time_limit_seconds"
+      ],
+      "title": "PublicQuestion",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Spieler-Sicht des Escape Rooms — ohne Lösungen, Code und Fragmente.",
+  "properties": {
+    "schema_version": {
+      "const": 2,
+      "default": 2,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "game_id": {
+      "format": "uuid",
+      "title": "Game Id",
+      "type": "string"
+    },
+    "type": {
+      "const": "escape_room",
+      "default": "escape_room",
+      "title": "Type",
+      "type": "string"
+    },
+    "mode": {
+      "default": "solo",
+      "enum": [
+        "solo",
+        "team"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "team_size": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Team Size"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "content_language": {
+      "examples": [
+        "de",
+        "en",
+        "fr-CA"
+      ],
+      "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+      "title": "Content Language",
+      "type": "string"
+    },
+    "ui_language": {
+      "examples": [
+        "de",
+        "en",
+        "fr-CA"
+      ],
+      "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+      "title": "Ui Language",
+      "type": "string"
+    },
+    "grade_level": {
+      "title": "Grade Level",
+      "type": "string"
+    },
+    "rooms": {
+      "items": {
+        "$ref": "#/$defs/PublicEscapeRoom"
+      },
+      "title": "Rooms",
+      "type": "array"
+    },
+    "exit": {
+      "$ref": "#/$defs/EscapeExit"
+    }
+  },
+  "required": [
+    "game_id",
+    "title",
+    "content_language",
+    "ui_language",
+    "grade_level",
+    "rooms",
+    "exit"
+  ],
+  "title": "PublicEscapeRoomGame",
+  "type": "object"
+}

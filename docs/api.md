@@ -945,6 +945,52 @@ ausgewertet. Kein Modellaufruf, kein Tagesbudget; die DoS-Middleware gilt.
 
 Fehler: 404 `template_not_found` bei unbekannter `id`.
 
+### 4.10 Escape Room (`type: "escape_room"`) — §4.1, §4.2 und §4.6 ergänzt
+
+Siehe [`escape-room-konzept.md`](escape-room-konzept.md) §8.
+
+**Anlegen (§4.1):** `type: "escape_room"` mit `mode: "solo" | "team"` (Default
+`solo`) und im Gruppenmodus `team_size: 2 | 3`. `question_count` ist bei `team`
+3 × `team_size` und bei `solo` 6, 9 oder 12; `stimulus` ist nicht erlaubt.
+Das Spiel-JSON hat `schema_version: 2` (`docs/schema/game.v2.escape_room.json`).
+
+**Spieler-Sicht (§4.2):** `GET /api/games/{id}/play` liefert Räume, Türen und
+Gegenstände, im Gruppenmodus ohne jede Frage (`seats[].question = null`), ohne
+`door.code` und ohne Fragmente. Die Sicht pro Sitz samt eigener Frage kommt aus
+`GET /api/games/{id}/state`.
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| `POST` | `/api/games/{id}/teams` | Team anlegen, Sitz A belegen (`TeamCreate` → 201 `TeamView`) |
+| `POST` | `/api/games/{id}/teams/join` | Mit Code beitreten (`TeamJoin` → 200 `TeamView`) |
+| `POST` | `/api/games/{id}/teams/release-seat` | Sitz freigeben (`ReleaseSeat` → `EscapeState`) |
+| `GET` | `/api/games/{id}/state?player_id=<uuid>&player_name=<optional>` | Zustand laden oder anlegen (`EscapeState`) |
+
+- `TeamView` enthält `team_id`, sechsstelligen `code`, `seat` (`A`/`B`/`C`) und
+  den vollständigen `EscapeState`.
+- `EscapeState` enthält `mode`, `seat`, `team_id`, `team_code`, `team_size`,
+  `current_room`, `unlocked_rooms`, `solved_items`, `released_seats`,
+  `inventory`, `attempts`, `door_attempts`, `room_ready`, `finished`,
+  `members` (Sitz, Name, besetzt, gelöste Fragen) und `game` (Sicht des Sitzes).
+- Fehler: 409 `mode_not_supported` (kein Gruppenmodus), 409 `game_not_ready`,
+  404 `team_not_found`, 409 `team_full`, 409 `already_in_team`, 409
+  `team_required`, 409 `own_seat`, 404 `seat_not_found`, 400
+  `state_not_supported` (kein Escape Room), 410 `game_expired`/`game_closed`.
+- Sitz freigeben: ein noch freier oder besetzter Sitz (nie der eigene); seine
+  Fragen erscheinen danach bei allen Mitgliedern, das Fragment gibt es erst
+  nach richtiger Antwort.
+
+**Antworten (§4.6):** `item_ref` ist `r<raum>_<sitz>` (`r1_A`) im
+Gruppenmodus, `r<raum>_q<n>` (`r1_q1`) im Einzelspieler und `r<raum>_door`
+für das Türschloss mit `given: {"code": "<code>"}` (`GivenCode`). Falsche
+Antworten dürfen wiederholt werden (`attempts` zählt Fehlversuche). Die
+Antwort enthält zusätzlich `clue` (nur bei richtiger eigener Antwort),
+`door_opened`, `item_gained`, `room_ready`, `finished` und `state`
+(ohne `game`). Punkte: 1 je eigene Frage, 2 Teambonus je geöffneter Tür für
+jedes Mitglied. Fehler: 409 `team_required`, 409 `room_locked`, 409
+`game_finished`, 409 `answer_already_submitted`, 404 `question_not_found`
+(auch für Fragen fremder Sitze).
+
 ---
 
 ## 5. Querschnitt: Verfall

@@ -157,6 +157,107 @@ def match_pairs_payload() -> list[dict[str, Any]]:
     ]
 
 
+ESCAPE_DIGITS = {
+    (1, "A"): "4",
+    (1, "B"): "7",
+    (1, "C"): "3",
+    (2, "A"): "1",
+    (2, "B"): "9",
+    (2, "C"): "6",
+    (3, "A"): "2",
+    (3, "B"): "5",
+    (3, "C"): "8",
+}
+
+
+def escape_exit_payload() -> dict[str, Any]:
+    return {
+        "label": "Ausgang",
+        "finish_text": "Frischer Sauerstoff strömt herein. Du bist draußen!",
+    }
+
+
+def escape_team_rooms(team_size: int = 2) -> list[dict[str, Any]]:
+    rooms: list[dict[str, Any]] = []
+    for ordinal in (1, 2, 3):
+        seats = []
+        for position, seat in enumerate(["A", "B", "C"][:team_size], start=1):
+            value = ESCAPE_DIGITS[(ordinal, seat)]
+            seats.append(
+                {
+                    "seat": seat,
+                    "question": {
+                        "ordinal": position,
+                        "type": "single_choice",
+                        "prompt": (
+                            f"Raum {ordinal} Sitz {seat}: Welcher Teil fängt Licht ein?"
+                        ),
+                        "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
+                        "correct_index": 2,
+                        "explanation": f"Erklärung Raum {ordinal} Sitz {seat}.",
+                    },
+                    "clue": {"value": value, "text": f"Ziffer {position} ist {value}."},
+                }
+            )
+        rooms.append(
+            {
+                "id": f"r{ordinal}",
+                "ordinal": ordinal,
+                "name": f"Kammer {ordinal}",
+                "intro": f"Du betrittst Kammer {ordinal} und siehst eine Pflanze.",
+                "seats": seats,
+                "door": {
+                    "label": f"Tür aus Kammer {ordinal}",
+                    "locked_text": "Die Tür bleibt zu, bis alle Fragen gelöst sind.",
+                    "open_text": "Ein Klicken, die Tür schwingt auf.",
+                    "code": "".join(entry["clue"]["value"] for entry in seats),
+                },
+                "item": {
+                    "id": f"i{ordinal}",
+                    "name": f"Gegenstand {ordinal}",
+                    "description": f"Ein Fundstück aus Kammer {ordinal}.",
+                },
+            }
+        )
+    return rooms
+
+
+def escape_solo_rooms() -> list[dict[str, Any]]:
+    rooms: list[dict[str, Any]] = []
+    for ordinal in (1, 2, 3):
+        questions = [
+            {
+                "ordinal": position,
+                "type": "single_choice",
+                "prompt": f"Raum {ordinal} Frage {position}: Welcher Teil fängt Licht ein?",
+                "options": ["Wurzel", "Stängel", "Blatt", "Blüte"],
+                "correct_index": 2,
+                "explanation": f"Erklärung Raum {ordinal} Frage {position}.",
+            }
+            for position in (1, 2)
+        ]
+        rooms.append(
+            {
+                "id": f"r{ordinal}",
+                "ordinal": ordinal,
+                "name": f"Kammer {ordinal}",
+                "intro": f"Du betrittst Kammer {ordinal} und siehst eine Pflanze.",
+                "questions": questions,
+                "door": {
+                    "label": f"Tür aus Kammer {ordinal}",
+                    "locked_text": "Die Tür bleibt zu, bis alle Fragen gelöst sind.",
+                    "open_text": "Ein Klicken, die Tür schwingt auf.",
+                },
+                "item": {
+                    "id": f"i{ordinal}",
+                    "name": f"Gegenstand {ordinal}",
+                    "description": f"Ein Fundstück aus Kammer {ordinal}.",
+                },
+            }
+        )
+    return rooms
+
+
 def payload_for(ordinal: int, question_type: str) -> dict[str, Any]:
     if question_type == "multi_select":
         return multi_question_payload(ordinal)
@@ -203,6 +304,16 @@ class FakeGenerator:
             if game.type == "match_pairs":
                 game.pairs = match_pairs_payload()
                 game.extra_right = ["Zellkern"]
+                game.status = "ready"
+                await session.commit()
+                return
+            if game.type == "escape_room":
+                game.rooms = (
+                    escape_team_rooms(game.team_size or 2)
+                    if (game.escape_mode or "solo") == "team"
+                    else escape_solo_rooms()
+                )
+                game.escape_exit = escape_exit_payload()
                 game.status = "ready"
                 await session.commit()
                 return
@@ -289,6 +400,9 @@ class TestApp:
         pairs: list[dict[str, Any]] | None = None,
         extra_right: list[str] | None = None,
         closed: bool = False,
+        escape_mode: str = "team",
+        team_size: int = 2,
+        rooms: list[dict[str, Any]] | None = None,
     ) -> tuple[UUID, str]:
         from datetime import datetime, timedelta
 
@@ -296,6 +410,16 @@ class TestApp:
         token = f"token-{game_id}"
         now = datetime.now(UTC)
         types = question_types or ["single_choice"]
+        if game_type == "escape_room":
+            if rooms is None:
+                rooms = (
+                    escape_team_rooms(team_size)
+                    if escape_mode == "team"
+                    else escape_solo_rooms()
+                )
+            count = sum(
+                len(room.get("seats") or room.get("questions") or []) for room in rooms
+            )
 
         async def insert() -> None:
             async with self.factory() as session:
@@ -335,6 +459,18 @@ class TestApp:
                             else None
                         ),
                         question_types=types if game_type == "quiz_race" else None,
+                        escape_mode=escape_mode if game_type == "escape_room" else None,
+                        team_size=(
+                            team_size
+                            if game_type == "escape_room" and escape_mode == "team"
+                            else None
+                        ),
+                        rooms=rooms if game_type == "escape_room" else None,
+                        escape_exit=(
+                            escape_exit_payload()
+                            if game_type == "escape_room"
+                            else None
+                        ),
                         closed_at=now if closed else None,
                         created_at=now,
                         expires_at=now + timedelta(days=expires_days),

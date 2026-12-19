@@ -14,12 +14,16 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from schemas.game import (
+    EscapeClue,
+    EscapeMode,
+    EscapeRoom,
     FeedbackMode,
     GameType,
     HotspotArea,
     LanguageCode,
     MatchPair,
     Passage,
+    PublicEscapeRoomGame,
     PublicMatchPairsGame,
     PublicQuizRaceGame,
     QuestionType,
@@ -73,6 +77,16 @@ class GameCreate(_ApiModel):
         le=120,
         description="Zeitlimit pro Frage in Sekunden; Vorgabe für den Prompt",
     )
+    mode: EscapeMode = Field(
+        default="solo",
+        description="Nur escape_room: solo oder team (Gruppenmodus)",
+    )
+    team_size: int | None = Field(
+        default=None,
+        ge=2,
+        le=3,
+        description="Nur escape_room im Gruppenmodus: 2 oder 3 Sitze",
+    )
     source: SourceInput | None = None
     question_types: list[QuestionType] = Field(
         default_factory=lambda: ["single_choice"],
@@ -94,6 +108,21 @@ class GameCreate(_ApiModel):
             raise ValueError("match_pairs braucht 3 bis 6 Paare (question_count)")
         if self.type == "match_pairs" and self.stimulus:
             raise ValueError("match_pairs unterstützt keinen stimulus")
+        if self.type != "escape_room":
+            if self.mode != "solo" or self.team_size is not None:
+                raise ValueError("mode und team_size gehören nur zu escape_room")
+        elif self.mode == "team":
+            if self.team_size is None:
+                raise ValueError("escape_room team braucht team_size 2 oder 3")
+            if self.stimulus:
+                raise ValueError("escape_room unterstützt keinen stimulus")
+        else:
+            if self.team_size is not None:
+                raise ValueError("team_size gehört nur zum Gruppenmodus")
+            if self.question_count not in {6, 9, 12}:
+                raise ValueError("escape_room solo braucht question_count 6, 9 oder 12")
+            if self.stimulus:
+                raise ValueError("escape_room unterstützt keinen stimulus")
         return self
 
 
@@ -135,7 +164,7 @@ class PlaySnapshot(_ApiModel):
     time_limit_seconds: int = 20
     created_at: datetime
     expires_at: datetime
-    game: PublicQuizRaceGame | PublicMatchPairsGame | None
+    game: PublicQuizRaceGame | PublicMatchPairsGame | PublicEscapeRoomGame | None
 
 
 class GameView(_ApiModel):
@@ -158,6 +187,9 @@ class GameView(_ApiModel):
     questions: list[QuizQuestion] = Field(default_factory=list)
     pairs: list[MatchPair] = Field(default_factory=list)
     extra_right: list[str] = Field(default_factory=list)
+    mode: EscapeMode | None = None
+    team_size: int | None = None
+    rooms: list[EscapeRoom] = Field(default_factory=list)
     time_limit_seconds: int = 20
 
 
@@ -228,6 +260,12 @@ class GivenPoint(_ApiModel):
         return value
 
 
+class GivenCode(_ApiModel):
+    """Türcode im Escape Room Gruppenmodus."""
+
+    code: str = Field(min_length=1, max_length=12)
+
+
 GivenAnswer = (
     GivenIndex
     | GivenIndices
@@ -238,6 +276,7 @@ GivenAnswer = (
     | GivenBlanks
     | GivenRight
     | GivenPoint
+    | GivenCode
 )
 
 
@@ -245,8 +284,67 @@ class AnswerSubmit(_ApiModel):
     game_id: UUID
     player_id: UUID
     player_name: str = Field(min_length=1, max_length=40)
-    item_ref: str = Field(pattern=r"^[qp][1-9][0-9]*$", max_length=10)
+    item_ref: str = Field(
+        pattern=r"^(?:[qp][1-9][0-9]*|r[1-9]_(?:door|[ABC]|q[1-9][0-9]*))$",
+        max_length=10,
+    )
     given: GivenAnswer
+
+
+class EscapeTeamMember(_ApiModel):
+    seat: str
+    player_name: str | None = None
+    occupied: bool = False
+    solved_count: int = 0
+    current_room: str | None = None
+
+
+class EscapeState(_ApiModel):
+    """Zustand einer Person im Escape Room — inklusive Teamstatus, ohne fremde Inhalte."""
+
+    game_id: UUID
+    player_id: UUID
+    mode: EscapeMode = "solo"
+    seat: str | None = None
+    team_id: UUID | None = None
+    team_code: str | None = None
+    team_size: int | None = None
+    current_room: str = "r1"
+    unlocked_rooms: list[str] = Field(default_factory=lambda: ["r1"])
+    solved_items: list[str] = Field(default_factory=list)
+    released_seats: list[str] = Field(default_factory=list)
+    inventory: list[str] = Field(default_factory=list)
+    attempts: dict[str, int] = Field(default_factory=dict)
+    door_attempts: int = 0
+    room_ready: bool = False
+    finished: bool = False
+    members: list[EscapeTeamMember] = Field(default_factory=list)
+    game: PublicEscapeRoomGame | None = None
+
+
+class TeamCreate(_ApiModel):
+    player_id: UUID
+    player_name: str = Field(min_length=1, max_length=40)
+
+
+class TeamJoin(_ApiModel):
+    player_id: UUID
+    player_name: str = Field(min_length=1, max_length=40)
+    code: str = Field(min_length=4, max_length=12)
+
+
+class TeamView(_ApiModel):
+    game_id: UUID
+    team_id: UUID
+    code: str
+    seat: str
+    team_size: int
+    state: EscapeState
+
+
+class ReleaseSeat(_ApiModel):
+    player_id: UUID
+    seat: str = Field(pattern=r"^[ABC]$")
 
 
 class AnswerFeedback(_ApiModel):
@@ -265,6 +363,12 @@ class AnswerFeedback(_ApiModel):
     explanation: str
     points: int
     total_score: int
+    clue: EscapeClue | None = None
+    door_opened: bool = False
+    item_gained: str | None = None
+    room_ready: bool = False
+    finished: bool = False
+    state: EscapeState | None = None
 
 
 class AnswerAck(_ApiModel):
