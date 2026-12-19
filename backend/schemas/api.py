@@ -318,6 +318,7 @@ class EscapeState(_ApiModel):
     door_attempts: int = 0
     room_ready: bool = False
     finished: bool = False
+    own_clue: EscapeClue | None = None
     members: list[EscapeTeamMember] = Field(default_factory=list)
     game: PublicEscapeRoomGame | None = None
 

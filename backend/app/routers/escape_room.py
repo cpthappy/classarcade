@@ -178,6 +178,16 @@ async def build_escape_state(
             if current_room == "exit"
             else bool(room) and room_ready_team(room, list(progress.solved_items or []))
         )
+        own_clue = None
+        if (
+            room is not None
+            and state.seat
+            and f"r{room.ordinal}_{state.seat}" in (progress.solved_items or [])
+        ):
+            seat_entry = next(
+                (item for item in (room.seats or []) if item.seat == state.seat), None
+            )
+            own_clue = seat_entry.clue if seat_entry else None
         return EscapeState(
             game_id=game.id,
             player_id=state.player_id,
@@ -195,6 +205,7 @@ async def build_escape_state(
             door_attempts=progress.door_attempts,
             room_ready=ready,
             finished=current_room == "exit",
+            own_clue=own_clue,
             members=_members_view(escape, progress, members),
             game=(
                 escape.to_public(

@@ -785,6 +785,17 @@
           "title": "Finished",
           "type": "boolean"
         },
+        "own_clue": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EscapeClue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "members": {
           "items": {
             "$ref": "#/$defs/EscapeTeamMember"

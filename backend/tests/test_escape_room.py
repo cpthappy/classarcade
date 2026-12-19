@@ -309,6 +309,19 @@ def test_fragen_fragmente_und_tuer_im_gruppenmodus(test_app) -> None:
     assert ben_state["current_room"] == "r2"
     assert ben_state["members"][0]["solved_count"] == 1
     assert ben_state["members"][1]["solved_count"] == 1
+    assert ben_state["own_clue"] is None
+
+    # Nach dem Neuladen bleibt das eigene Fragment von Raum 1 sichtbar.
+    anna_state = client.get(
+        f"/games/{game_id}/state", params={"player_id": str(anna)}
+    ).json()
+    assert anna_state["own_clue"] is None  # Raum 2 ist noch nicht gelöst
+    solved_r2 = _answer(client, game_id, anna, "r2_A", {"index": 2})
+    assert solved_r2.status_code == 200
+    anna_state = client.get(
+        f"/games/{game_id}/state", params={"player_id": str(anna)}
+    ).json()
+    assert anna_state["own_clue"]["value"] == "1"
 
     # Raum 2 ist jetzt offen, Raum 3 noch gesperrt.
     room3 = _answer(client, game_id, anna, "r3_A", {"index": 2})
