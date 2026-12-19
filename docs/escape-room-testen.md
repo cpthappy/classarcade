@@ -100,7 +100,7 @@ automatisch nach der letzten richtigen Frage des Raums.
 ### Anlegen und Vorschau
 
 1. `/escape-room` öffnen, Thema eingeben, Spielform wählen (Allein, Team zu 2,
-   Team zu 3), **Spiel erzeugen**.
+   Team zu 3), Anzahl Räume wählen (3 bis 6), **Spiel erzeugen**.
 2. Die Vorschau `/game/{id}` zeigt die drei Räume mit Rätsel, Hinweisen je Sitz
    und Lösung. Dieser Schritt ruft Fireworks auf und kostet Tokens.
 

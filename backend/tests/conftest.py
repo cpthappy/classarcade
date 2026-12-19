@@ -164,8 +164,8 @@ def escape_exit_payload() -> dict[str, Any]:
     }
 
 
-def escape_team_rooms(team_size: int = 2) -> list[dict[str, Any]]:
-    """Drei Räume mit gemeinsamem Rätsel und verteilten Hinweisen."""
+def escape_team_rooms(team_size: int = 2, room_count: int = 3) -> list[dict[str, Any]]:
+    """Räume mit gemeinsamem Rätsel und verteilten Hinweisen."""
     rooms = [
         {
             "id": "r1",
@@ -274,12 +274,52 @@ def escape_team_rooms(team_size: int = 2) -> list[dict[str, Any]]:
             },
         },
     ]
-    return rooms
+    for ordinal in range(4, room_count + 1):
+        answer = f"{ordinal}{ordinal}"
+        rooms.append(
+            {
+                "id": f"r{ordinal}",
+                "ordinal": ordinal,
+                "name": f"Kammer {ordinal}",
+                "intro": f"Du betrittst Kammer {ordinal} und siehst eine Pflanze.",
+                "puzzle": {
+                    "kind": "code",
+                    "prompt": f"Findet den Code für Raum {ordinal}.",
+                    "answer": answer,
+                    "explanation": f"Die Nummer des Raums zweimal ergibt {answer}.",
+                    "clues": [
+                        {
+                            "seat": "A",
+                            "lines": ["Die erste Ziffer ist die Nummer dieses Raums."],
+                        },
+                        {
+                            "seat": "B",
+                            "lines": ["Die zweite Ziffer ist dieselbe wie die erste."],
+                        },
+                        {
+                            "seat": "C",
+                            "lines": ["Die beiden Ziffern sind gleich."],
+                        },
+                    ][:team_size],
+                },
+                "door": {
+                    "label": f"Tür aus Kammer {ordinal}",
+                    "locked_text": "Die Tür bleibt zu, bis das Rätsel gelöst ist.",
+                    "open_text": "Ein Klicken, die Tür schwingt auf.",
+                },
+                "item": {
+                    "id": f"i{ordinal}",
+                    "name": f"Gegenstand {ordinal}",
+                    "description": f"Ein Fundstück aus Kammer {ordinal}.",
+                },
+            }
+        )
+    return rooms[:room_count]
 
 
-def escape_solo_rooms() -> list[dict[str, Any]]:
+def escape_solo_rooms(room_count: int = 3) -> list[dict[str, Any]]:
     rooms: list[dict[str, Any]] = []
-    for ordinal in (1, 2, 3):
+    for ordinal in range(1, room_count + 1):
         questions = [
             {
                 "ordinal": position,
@@ -363,10 +403,11 @@ class FakeGenerator:
                 await session.commit()
                 return
             if game.type == "escape_room":
+                room_count = game.room_count or 3
                 game.rooms = (
-                    escape_team_rooms(game.team_size or 2)
+                    escape_team_rooms(game.team_size or 2, room_count)
                     if (game.escape_mode or "solo") == "team"
-                    else escape_solo_rooms()
+                    else escape_solo_rooms(room_count)
                 )
                 game.escape_exit = escape_exit_payload()
                 game.status = "ready"
@@ -457,6 +498,7 @@ class TestApp:
         closed: bool = False,
         escape_mode: str = "team",
         team_size: int = 2,
+        room_count: int = 3,
         rooms: list[dict[str, Any]] | None = None,
     ) -> tuple[UUID, str]:
         from datetime import datetime, timedelta
@@ -468,12 +510,12 @@ class TestApp:
         if game_type == "escape_room":
             if rooms is None:
                 rooms = (
-                    escape_team_rooms(team_size)
+                    escape_team_rooms(team_size, room_count)
                     if escape_mode == "team"
-                    else escape_solo_rooms()
+                    else escape_solo_rooms(room_count)
                 )
             count = (
-                3 * team_size
+                len(rooms) * team_size
                 if escape_mode == "team"
                 else sum(len(room.get("questions") or []) for room in rooms)
             )
@@ -521,6 +563,11 @@ class TestApp:
                             team_size
                             if game_type == "escape_room" and escape_mode == "team"
                             else None
+                        ),
+                        room_count=(
+                            len(rooms)
+                            if game_type == "escape_room" and rooms is not None
+                            else (room_count if game_type == "escape_room" else None)
                         ),
                         rooms=rooms if game_type == "escape_room" else None,
                         escape_exit=(

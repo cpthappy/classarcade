@@ -621,7 +621,7 @@ async def _submit_escape_solo_question(
         and state.current_room == room.id
         and room_ready_solo(room, list(state.solved_items or []))
     ):
-        nxt = next_room(room)
+        nxt = next_room(room, len(escape.rooms))
         state.current_room = nxt
         if nxt != "exit":
             unlocked = list(state.unlocked_rooms or [])
@@ -778,7 +778,7 @@ async def _submit_escape_team_puzzle(
     if payload.item_ref not in solved:
         solved.append(payload.item_ref)
         progress.solved_items = solved
-    nxt = next_room(room)
+    nxt = next_room(room, len(escape.rooms))
     progress.current_room = nxt
     if nxt != "exit":
         unlocked = list(progress.unlocked_rooms or [])

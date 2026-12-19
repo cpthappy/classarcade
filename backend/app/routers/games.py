@@ -201,7 +201,7 @@ async def _create_game_record(
         ]
     question_count = payload.question_count
     if payload.type == "escape_room" and payload.mode == "team":
-        question_count = 3 * (payload.team_size or 2)
+        question_count = payload.room_count * (payload.team_size or 2)
     game = Game(
         id=uuid4(),
         result_token=secrets.token_urlsafe(32),
@@ -230,6 +230,7 @@ async def _create_game_record(
             if payload.type == "escape_room" and payload.mode == "team"
             else None
         ),
+        room_count=payload.room_count if payload.type == "escape_room" else None,
         source_text=source.text if source else None,
         source_kind=source.kind if source else None,
         created_at=now,

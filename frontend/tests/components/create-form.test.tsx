@@ -135,6 +135,7 @@ describe("CreateForm Optionen", () => {
       type: "escape_room",
       mode: "team",
       team_size: 3,
+      room_count: 3,
       topic: "Photosynthese",
       grade_level: "Klasse 7",
       question_count: 9,
@@ -159,7 +160,11 @@ describe("CreateForm Optionen", () => {
       "/create",
     );
     expect(screen.queryByText("Fragetypen")).not.toBeInTheDocument();
-    expect(screen.getByText("Rätsel")).toBeInTheDocument();
+    expect(screen.getByText("Räume")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "3 Räume" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(screen.getByText(/jede Person kennt nur ihre eigenen Hinweise/)).toBeInTheDocument();
   });
 
@@ -180,7 +185,27 @@ describe("CreateForm Optionen", () => {
     const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
     expect(body.type).toBe("escape_room");
     expect(body.mode).toBe("solo");
+    expect(body.room_count).toBe(3);
     expect(body.question_count).toBe(6);
     expect(body).not.toHaveProperty("team_size");
+  });
+
+  it("erlaubt im Escape Room 3 bis 6 Räume und rechnet die Fragen mit", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetch).mockResolvedValue(
+      okResponse({ game_id: "g4", result_token: "t4" }),
+    );
+
+    render(<CreateForm mode={getMode("escape_room")} />);
+
+    await user.type(screen.getByLabelText("Thema"), "Photosynthese");
+    await user.click(screen.getByRole("button", { name: "5 Räume" }));
+    await user.click(screen.getByRole("button", { name: "Spiel erzeugen" }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    const [, init] = vi.mocked(fetch).mock.calls[0];
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    expect(body.room_count).toBe(5);
+    expect(body.question_count).toBe(10);
   });
 });

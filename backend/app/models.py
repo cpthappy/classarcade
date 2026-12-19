@@ -51,6 +51,7 @@ class Game(Base):
     extra_right: Mapped[list | None] = mapped_column(JSONType, nullable=True)
     escape_mode: Mapped[str | None] = mapped_column(String(10), nullable=True)
     team_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    room_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rooms: Mapped[list | None] = mapped_column(JSONType, nullable=True)
     escape_exit: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     time_limit_seconds: Mapped[int] = mapped_column(

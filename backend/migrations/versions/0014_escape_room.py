@@ -19,6 +19,7 @@ depends_on = None
 def upgrade() -> None:
     op.add_column("games", sa.Column("escape_mode", sa.String(length=10), nullable=True))
     op.add_column("games", sa.Column("team_size", sa.Integer(), nullable=True))
+    op.add_column("games", sa.Column("room_count", sa.Integer(), nullable=True))
     op.add_column(
         "games",
         sa.Column("rooms", postgresql.JSONB(astext_type=sa.Text()), nullable=True),
@@ -109,5 +110,6 @@ def downgrade() -> None:
     op.drop_table("teams")
     op.drop_column("games", "escape_exit")
     op.drop_column("games", "rooms")
+    op.drop_column("games", "room_count")
     op.drop_column("games", "team_size")
     op.drop_column("games", "escape_mode")

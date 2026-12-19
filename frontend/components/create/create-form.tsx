@@ -58,6 +58,8 @@ const ESCAPE_OPTIONS: { value: EscapeOption; label: string }[] = [
   { value: "team3", label: "Team zu 3" },
 ];
 
+const ROOM_COUNTS = [3, 4, 5, 6];
+
 type CreateFormProps = {
   mode: Mode;
 };
@@ -101,6 +103,7 @@ export function CreateForm({ mode }: CreateFormProps) {
     useState<QuestionType[]>(DEFAULT_QUESTION_TYPES);
   const [compact, setCompact] = useState(false);
   const [escapeOption, setEscapeOption] = useState<EscapeOption>("team2");
+  const [roomCount, setRoomCount] = useState(3);
   const [sourceUrl, setSourceUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
@@ -112,8 +115,8 @@ export function CreateForm({ mode }: CreateFormProps) {
   const teamSize = escapeOption === "team3" ? 3 : 2;
   const effectiveCount = isEscape
     ? escapeMode === "team"
-      ? 3 * teamSize
-      : 6
+      ? roomCount * teamSize
+      : roomCount * 2
     : count;
   const usesSourceLink = isQuiz || isEscape;
   const parsedPreview = parseSourceLink(sourceUrl);
@@ -202,6 +205,7 @@ export function CreateForm({ mode }: CreateFormProps) {
               ? {
                   type: "escape_room",
                   mode: escapeMode,
+                  room_count: roomCount,
                   ...(escapeMode === "team" ? { team_size: teamSize } : {}),
                 }
               : {}),
@@ -301,7 +305,28 @@ export function CreateForm({ mode }: CreateFormProps) {
               <p className={styles.hint}>
                 {escapeMode === "team"
                   ? "Im Team: jedes Rätsel sehen alle, aber jede Person kennt nur ihre eigenen Hinweise. Erst zusammen ergibt sich die Lösung."
-                  : "Allein: sechs Fragen, die Tür öffnet sich nach allen Fragen eines Raums."}
+                  : "Allein: zwei Fragen je Raum, die Tür öffnet sich nach allen Fragen eines Raums."}
+              </p>
+            </fieldset>
+          ) : null}
+
+          {isEscape ? (
+            <fieldset className={styles.fieldset}>
+              <legend className={styles.label}>Anzahl Räume</legend>
+              <div className={styles.types}>
+                {ROOM_COUNTS.map((value) => (
+                  <Chip
+                    key={value}
+                    selected={roomCount === value}
+                    onClick={() => setRoomCount(value)}
+                  >
+                    {value} Räume
+                  </Chip>
+                ))}
+              </div>
+              <p className={styles.hint}>
+                Jeder Raum hat ein eigenes Rätsel. Mehr Räume heißt länger
+                spielen.
               </p>
             </fieldset>
           ) : null}
@@ -465,10 +490,18 @@ export function CreateForm({ mode }: CreateFormProps) {
               </dd>
             </div>
           ) : null}
-          <div className={styles.summaryRow}>
-            <dt>{isEscape && escapeMode === "team" ? "Rätsel" : "Fragen"}</dt>
-            <dd>{isEscape && escapeMode === "team" ? 3 : effectiveCount}</dd>
-          </div>
+          {isEscape ? (
+            <div className={styles.summaryRow}>
+              <dt>Räume</dt>
+              <dd>{roomCount}</dd>
+            </div>
+          ) : null}
+          {isEscape && escapeMode === "team" ? null : (
+            <div className={styles.summaryRow}>
+              <dt>Fragen</dt>
+              <dd>{effectiveCount}</dd>
+            </div>
+          )}
           <div className={styles.summaryRow}>
             <dt>Schwierigkeit</dt>
             <dd>{difficultyLabel}</dd>

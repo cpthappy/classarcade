@@ -430,7 +430,8 @@ Team. Niemand kann ein Rätsel allein lösen, die Gruppe muss sich absprechen.
 
 ### 8.1 Ablauf
 
-1. Die Lehrkraft wählt beim Anlegen `mode: "team"` und `team_size` (2 oder 3).
+1. Die Lehrkraft wählt beim Anlegen `mode: "team"`, `team_size` (2 oder 3) und
+   die Anzahl der Räume (`room_count`, 3 bis 6, Standard 3).
    `mode: "solo"` ist der bisherige Ablauf aus §2 und bleibt unverändert.
 2. `/play/{id}` zeigt zuerst die Teamauswahl. Die erste Person legt ein Team an
    und bekommt einen Beitrittscode (6 Zeichen, eindeutig je Spiel) sowie einen
@@ -493,8 +494,8 @@ Regeln, die der Validator prüft:
    Klartextwort selbst darf in keiner Hinweiszeile stehen.
 4. `kind: "code"`: `cipher_shift` bleibt leer. Die Hinweise zusammen müssen die
    Lösung eindeutig bestimmen, ein Sitz allein reicht nicht.
-5. Die Räume sind `r1` bis `r3`, Namen eindeutig, keine zwei Rätsel mit
-   demselben Prompt.
+5. Die Räume sind `r1` bis `r{room_count}` (3 bis 6), Namen eindeutig, keine
+   zwei Rätsel mit demselben Prompt.
 
 ### 8.3 Sichtbarkeit pro Sitz
 
@@ -523,7 +524,7 @@ und `seat` wie bisher.
 
 ### 8.6 Generierung
 
-Der Prompt erzeugt alle drei Räume mit gemeinsamen Rätseln, verteilten
+Der Prompt erzeugt `room_count` Räume mit gemeinsamen Rätseln, verteilten
 Hinweisen und mindestens einem `cipher` und einem `code`. Der Validator prüft
 die Regeln aus §8.2; schlägt das fehl, greift der Retry. Der Eval-Fall
 (`python -m eval.run --escape-room`) misst Gültigkeit, Hinweise pro Sitz,

@@ -950,8 +950,9 @@ Fehler: 404 `template_not_found` bei unbekannter `id`.
 Siehe [`escape-room-konzept.md`](escape-room-konzept.md) §8.
 
 **Anlegen (§4.1):** `type: "escape_room"` mit `mode: "solo" | "team"` (Default
-`solo`) und im Gruppenmodus `team_size: 2 | 3`. `question_count` ist bei `team`
-3 × `team_size` und bei `solo` 6, 9 oder 12; `stimulus` ist nicht erlaubt.
+`solo`), `room_count: 3 | 4 | 5 | 6` (Default 3) und im Gruppenmodus
+`team_size: 2 | 3`. `question_count` ist bei `team` `room_count` × `team_size`
+und bei `solo` 2 bis 4 × `room_count`; `stimulus` ist nicht erlaubt.
 Das Spiel-JSON hat `schema_version: 2` (`docs/schema/game.v2.escape_room.json`).
 
 **Spieler-Sicht (§4.2):** `GET /api/games/{id}/play` liefert Räume, Türen und

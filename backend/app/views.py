@@ -195,6 +195,11 @@ def full_view(game: Game, questions: list[QuizQuestion]) -> dict:
     view = FullGameView(
         status=game.status,
         expected_question_count=game.question_count,
+        expected_room_count=(
+            len(game.rooms or []) or game.room_count
+            if game.type == "escape_room"
+            else None
+        ),
         stimulus=bool(game.stimulus) or bool(game.passages),
         feedback=game.feedback or "immediate",
         time_limit_seconds=game.time_limit_seconds or 20,

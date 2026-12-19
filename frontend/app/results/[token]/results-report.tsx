@@ -628,15 +628,18 @@ function statusTone(status: string): string {
   return styles.statusLive;
 }
 
-function roomsOpened(currentRoom: string | null | undefined): number {
+function roomsOpened(
+  currentRoom: string | null | undefined,
+  totalRooms: number,
+): number {
   if (!currentRoom) {
     return 0;
   }
   if (currentRoom === "exit") {
-    return 3;
+    return totalRooms;
   }
   const match = /^r(\d+)$/.exec(currentRoom);
-  return match ? Number(match[1]) - 1 : 0;
+  return match ? Math.min(Number(match[1]) - 1, totalRooms) : 0;
 }
 
 function roomLabel(currentRoom: string | null | undefined): string {
@@ -662,8 +665,10 @@ function EscapeReport({
   const teams = results.escape_teams ?? [];
   const isTeam = game.mode === "team";
   const itemNames = new Map(rooms.map((room) => [room.item_id, room.item_name]));
+  const totalRooms = rooms.length;
   const totalQuestions = rooms.reduce(
-    (sum, room) => sum + room.questions.length,
+    (sum, room) =>
+      sum + (room.puzzle ? 1 : room.questions.length),
     0,
   );
   const averageScore =
@@ -672,8 +677,14 @@ function EscapeReport({
       : null;
   const groups = isTeam ? teams.length : players.length;
   const openedTotal = isTeam
-    ? teams.reduce((sum, team) => sum + roomsOpened(team.current_room), 0)
-    : players.reduce((sum, player) => sum + roomsOpened(player.current_room), 0);
+    ? teams.reduce(
+        (sum, team) => sum + roomsOpened(team.current_room, totalRooms),
+        0,
+      )
+    : players.reduce(
+        (sum, player) => sum + roomsOpened(player.current_room, totalRooms),
+        0,
+      );
 
   return (
     <div className={styles.page}>
@@ -724,13 +735,13 @@ function EscapeReport({
         <Tile
           label="Türen geöffnet"
           value={formatDecimal(openedTotal)}
-          unit={`von ${groups * 3}`}
+          unit={`von ${groups * Math.max(totalRooms, 1)}`}
           note={isTeam ? "über alle Teams" : "über alle Spielenden"}
         />
         <Tile
-          label="Fragen"
+          label="Rätsel"
           value={formatDecimal(totalQuestions)}
-          note="auf drei Räume"
+          note={`auf ${totalRooms} ${totalRooms === 1 ? "Raum" : "Räumen"}`}
         />
       </section>
 
@@ -768,7 +779,8 @@ function EscapeReport({
                       </span>
                     </div>
                     <span className={styles.rate}>
-                      {roomsOpened(team.current_room)} von 3 Türen
+                      {roomsOpened(team.current_room, totalRooms)} von{" "}
+                      {totalRooms} Türen
                     </span>
                   </div>
 
@@ -860,7 +872,8 @@ function EscapeReport({
                       <b>{formatDecimal(player.score)}</b>
                     </td>
                     <td data-label="Türen">
-                      {roomsOpened(player.current_room)} von 3
+                      {roomsOpened(player.current_room, totalRooms)} von{" "}
+                      {totalRooms}
                     </td>
                     <td data-label="Inventar">
                       {(player.inventory ?? []).length > 0

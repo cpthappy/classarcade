@@ -636,11 +636,12 @@ export function GamePreview({ gameId }: GamePreviewProps) {
 
   const isEscape = view.game?.type === "escape_room";
   const escapeRooms = view.game?.rooms ?? [];
+  const expectedRooms = view.expected_room_count ?? 3;
   const expected = view.expected_question_count;
   const readyCount = isEscape ? escapeRooms.length : questionsByOrdinal.size;
-  const progressMax = Math.max(isEscape ? 3 : expected, 1);
+  const progressMax = Math.max(isEscape ? expectedRooms : expected, 1);
   const progressLabel = isEscape
-    ? `${escapeRooms.length} von 3 Räumen fertig`
+    ? `${escapeRooms.length} von ${expectedRooms} Räumen fertig`
     : `${readyCount} von ${expected} Fragen fertig`;
   const status = view.status;
   const title = view.game?.title ?? "Dein Spiel";

@@ -97,6 +97,7 @@ export type PreviewGame = {
 export type FullGameView = {
   status: GameStatus;
   expected_question_count: number;
+  expected_room_count?: number | null;
   missing_ordinals: number[];
   created_at: string;
   expires_at: string;

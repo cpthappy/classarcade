@@ -415,6 +415,7 @@ async def ensure_schema(engine) -> None:
             additions = (
                 ("escape_mode", "VARCHAR(10)"),
                 ("team_size", "INTEGER"),
+                ("room_count", "INTEGER"),
                 ("rooms", "JSON"),
                 ("escape_exit", "JSON"),
             )
@@ -449,6 +450,7 @@ def _game_row(
         time_limit_seconds=20,
         escape_mode=model.mode,
         team_size=model.team_size,
+        room_count=len(model.rooms),
         rooms=[room.model_dump(mode="json") for room in model.rooms],
         escape_exit=model.exit.model_dump(mode="json"),
         created_at=now,

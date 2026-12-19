@@ -86,6 +86,12 @@ class GameCreate(_ApiModel):
         le=3,
         description="Nur escape_room im Gruppenmodus: 2 oder 3 Sitze",
     )
+    room_count: int = Field(
+        default=3,
+        ge=3,
+        le=6,
+        description="Nur escape_room: Anzahl der Räume, 3 bis 6",
+    )
     source: SourceInput | None = None
     question_types: list[QuestionType] = Field(
         default_factory=lambda: ["single_choice"],
@@ -110,6 +116,8 @@ class GameCreate(_ApiModel):
         if self.type != "escape_room":
             if self.mode != "solo" or self.team_size is not None:
                 raise ValueError("mode und team_size gehören nur zu escape_room")
+            if self.room_count != 3:
+                raise ValueError("room_count gehört nur zu escape_room")
         elif self.mode == "team":
             if self.team_size is None:
                 raise ValueError("escape_room team braucht team_size 2 oder 3")
@@ -118,8 +126,14 @@ class GameCreate(_ApiModel):
         else:
             if self.team_size is not None:
                 raise ValueError("team_size gehört nur zum Gruppenmodus")
-            if self.question_count not in {6, 9, 12}:
-                raise ValueError("escape_room solo braucht question_count 6, 9 oder 12")
+            if (
+                self.question_count % self.room_count != 0
+                or not 2 <= self.question_count // self.room_count <= 4
+            ):
+                raise ValueError(
+                    "escape_room solo braucht 2 bis 4 Fragen je Raum "
+                    "(question_count = 2, 3 oder 4 mal room_count)"
+                )
             if self.stimulus:
                 raise ValueError("escape_room unterstützt keinen stimulus")
         return self
@@ -195,6 +209,7 @@ class GameView(_ApiModel):
 class FullGameView(_ApiModel):
     status: str
     expected_question_count: int
+    expected_room_count: int | None = None
     stimulus: bool = False
     feedback: FeedbackMode = "immediate"
     time_limit_seconds: int = 20

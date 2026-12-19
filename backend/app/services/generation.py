@@ -77,6 +77,7 @@ class GameContext:
     feedback: str = "immediate"
     escape_mode: str = "solo"
     team_size: int | None = None
+    room_count: int = 3
 
 
 DIFFICULTY_HINTS = {
@@ -113,6 +114,7 @@ def context_from_game(game: Game) -> GameContext:
         feedback=game.feedback or "immediate",
         escape_mode=game.escape_mode or "solo",
         team_size=game.team_size,
+        room_count=game.room_count or 3,
     )
 
 
@@ -420,18 +422,23 @@ async def generate_match_pairs(
 def build_escape_room_prompt(context: GameContext) -> str:
     team = context.escape_mode == "team"
     team_size = context.team_size or 2
-    per_room = context.question_count // 3 if not team else team_size
+    room_count = context.room_count or 3
+    per_room = context.question_count // room_count if not team else team_size
+    room_ids = ", ".join(f"r{i}" for i in range(1, room_count + 1))
+    room_ordinals = ", ".join(str(i) for i in range(1, room_count + 1))
+    item_ids = ", ".join(f"i{i}" for i in range(1, room_count + 1))
     lines = [
         f"Thema: {context.topic}",
         f"Klassenstufe: {context.grade_level}",
         f"Sprache: {context.content_language}",
-        "Erzeuge einen linearen Escape Room mit genau 3 Räumen in fester "
-        "Reihenfolge: ids r1, r2, r3 und ordinal 1, 2, 3. Die drei Räume erzählen "
-        "eine kleine Geschichte mit Anfang, Mitte und Ende.",
+        f"Erzeuge einen linearen Escape Room mit genau {room_count} Räumen in "
+        f"fester Reihenfolge: ids {room_ids} und ordinal {room_ordinals}. Die "
+        "Räume erzählen eine kleine Geschichte mit Anfang, Mitte und Ende.",
         "Jeder Raum hat einen eindeutigen Namen (3–60 Zeichen), eine kurze Szene "
         "als intro (20–300 Zeichen), eine Tür mit label (3–60), locked_text "
-        "(10–200) und open_text (10–200), sowie genau einen Gegenstand: id i1, "
-        "i2, i3 passend zum Raum, name (2–40 Zeichen), description (10–200 Zeichen).",
+        "(10–200) und open_text (10–200), sowie genau einen Gegenstand: id "
+        f"{item_ids} passend zum Raum, name (2–40 Zeichen), description "
+        "(10–200 Zeichen).",
         "Die exit-Texte label (3–60) und finish_text (10–200) schließen das Spiel ab.",
         f"Schwierigkeit: {DIFFICULTY_HINTS.get(context.difficulty, DIFFICULTY_HINTS['medium'])}",
     ]
@@ -454,7 +461,7 @@ def build_escape_room_prompt(context: GameContext) -> str:
                 "wörtlich vorkommen. puzzle.explanation erklärt in 2 bis 3 Sätzen, "
                 "warum die Lösung stimmt, und erscheint erst nach dem Lösen.",
                 "puzzle.kind ist entweder \"code\" oder \"cipher\". Nutze über die "
-                "drei Räume beide Arten mindestens einmal.",
+                "Räume beide Arten mindestens einmal.",
                 "kind \"code\": ein Denk- oder Logikrätsel, dessen Hinweise zusammen "
                 "einen Code oder ein Wort ergeben, zum Beispiel eine Reihenfolge, ein "
                 "Logikgitter oder eine Rechenkette. Die Hinweise werden sinnvoll auf "
@@ -468,7 +475,7 @@ def build_escape_room_prompt(context: GameContext) -> str:
                 "bekommen den Schlüssel als Text (zum Beispiel \"Verschiebe jeden "
                 "Buchstaben um 3 Stellen zurück.\") oder Teilhinweise zum Wort. Das "
                 "Klartextwort selbst darf in keiner Hinweiszeile stehen.",
-                "Die drei Räume bauen aufeinander auf und passen fachlich zum Thema "
+                "Die Räume bauen aufeinander auf und passen fachlich zum Thema "
                 f"{context.topic} und zur Klassenstufe.",
             ]
         )
@@ -522,6 +529,10 @@ async def generate_escape_room(
         )
         try:
             generated = GeneratedEscapeRoomGame.model_validate(json.loads(content))
+            if len(generated.rooms) != (context.room_count or 3):
+                raise ValueError(
+                    f"{len(generated.rooms)} Räume statt {context.room_count or 3} geliefert"
+                )
             assembled = assemble_escape_room_game(
                 game_id,
                 title=title,

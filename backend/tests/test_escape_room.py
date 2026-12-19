@@ -601,3 +601,77 @@ def test_solo_escape_room_oeffnet_tueren_automatisch(test_app) -> None:
     assert locked.json()["error"]["code"] == "room_locked"
     no_puzzle = _answer(client, game_id, player_id, "r2_puzzle", {"text": "19"})
     assert no_puzzle.status_code == 404
+
+
+def test_escape_room_mit_gewaehlter_raumzahl(test_app) -> None:
+    client = test_app.client
+    created = client.post(
+        "/games",
+        json={
+            "type": "escape_room",
+            "mode": "team",
+            "team_size": 2,
+            "room_count": 4,
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "content_language": "de",
+            "ui_language": "de",
+        },
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["expected_question_count"] == 8
+    game_id = body["game_id"]
+    snapshot = test_app.wait_status(game_id)
+    assert [room["id"] for room in snapshot["game"]["rooms"]] == [
+        "r1",
+        "r2",
+        "r3",
+        "r4",
+    ]
+
+    anna, team = _create_team(client, game_id)
+    _join_team(client, game_id, team["code"])
+    for ordinal, answer in ((1, "47"), (2, "MOND"), (3, "25"), (4, "44")):
+        response = _answer(
+            client, game_id, anna, f"r{ordinal}_puzzle", {"text": answer}
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["correct"] is True
+    final = response.json()
+    assert final["finished"] is True
+    assert final["state"]["current_room"] == "exit"
+    assert final["state"]["inventory"] == ["i1", "i2", "i3", "i4"]
+
+    too_many = client.post(
+        "/games",
+        json={
+            "type": "escape_room",
+            "mode": "team",
+            "team_size": 2,
+            "room_count": 7,
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "content_language": "de",
+            "ui_language": "de",
+        },
+    )
+    assert too_many.status_code == 422
+
+    quiz_rooms = client.post(
+        "/games",
+        json={
+            "type": "quiz_race",
+            "room_count": 4,
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "content_language": "de",
+            "ui_language": "de",
+        },
+    )
+    assert quiz_rooms.status_code == 422
+
+    data = _team_game_dict(2)
+    data["rooms"] = data["rooms"][:2]
+    with pytest.raises(ValidationError):
+        EscapeRoomGame.model_validate(data)

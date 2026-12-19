@@ -974,7 +974,7 @@ class EscapeItem(_BaseModel):
 
 class EscapeRoom(_BaseModel):
     id: str = Field(pattern=r"^r[1-9]\d*$", max_length=10)
-    ordinal: int = Field(ge=1, le=3)
+    ordinal: int = Field(ge=1, le=6)
     name: str = Field(min_length=3, max_length=60)
     intro: str = Field(min_length=20, max_length=300)
     questions: list[QuizQuestion] | None = Field(
@@ -1008,15 +1008,16 @@ class EscapeRoomGame(_BaseModel):
     content_language: LanguageCode = Field(description="Sprache des Spiels")
     ui_language: LanguageCode = Field(description="Sprache der Oberfläche")
     grade_level: str = Field(min_length=1, max_length=50, examples=["Klasse 7"])
-    rooms: list[EscapeRoom] = Field(min_length=3, max_length=3)
+    rooms: list[EscapeRoom] = Field(min_length=3, max_length=6)
     exit: EscapeExit
 
     @model_validator(mode="after")
     def escape_room_is_valid(self) -> EscapeRoomGame:
-        if [room.ordinal for room in self.rooms] != [1, 2, 3]:
-            raise ValueError("Räume müssen ordinal 1 bis 3 lückenlos sein")
-        if [room.id for room in self.rooms] != ["r1", "r2", "r3"]:
-            raise ValueError("Raum ids müssen r1 bis r3 in Reihenfolge sein")
+        count = len(self.rooms)
+        if [room.ordinal for room in self.rooms] != list(range(1, count + 1)):
+            raise ValueError(f"Räume müssen ordinal 1 bis {count} lückenlos sein")
+        if [room.id for room in self.rooms] != [f"r{i}" for i in range(1, count + 1)]:
+            raise ValueError(f"Raum ids müssen r1 bis r{count} in Reihenfolge sein")
         names = [room.name.casefold() for room in self.rooms]
         if len(set(names)) != len(names):
             raise ValueError("Raumnamen müssen eindeutig sein")
@@ -1225,7 +1226,7 @@ class GeneratedEscapePuzzle(_BaseModel):
 
 class GeneratedEscapeRoom(_BaseModel):
     id: str = Field(pattern=r"^r[1-9]\d*$", max_length=10)
-    ordinal: int = Field(ge=1, le=3)
+    ordinal: int = Field(ge=1, le=6)
     name: str = Field(min_length=3, max_length=60)
     intro: str = Field(min_length=20, max_length=300)
     puzzle: GeneratedEscapePuzzle | None = None
@@ -1237,7 +1238,7 @@ class GeneratedEscapeRoom(_BaseModel):
 class GeneratedEscapeRoomGame(_BaseModel):
     """Was das Modell für einen Escape Room liefert."""
 
-    rooms: list[GeneratedEscapeRoom] = Field(min_length=3, max_length=3)
+    rooms: list[GeneratedEscapeRoom] = Field(min_length=3, max_length=6)
     exit: EscapeExit
 
 

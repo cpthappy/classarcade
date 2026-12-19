@@ -21,6 +21,7 @@ def test_migration_0014_erzeugt_escape_room_tabellen(capsys) -> None:
     assert "CREATE TABLE player_state" in sql
     assert "ADD COLUMN escape_mode VARCHAR(10)" in sql
     assert "ADD COLUMN team_size INTEGER" in sql
+    assert "ADD COLUMN room_count INTEGER" in sql
     assert "ADD COLUMN rooms JSONB" in sql
     assert "ADD COLUMN escape_exit JSONB" in sql
     assert "version_num='0014'" in sql

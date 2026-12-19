@@ -56,8 +56,8 @@ def puzzle_solved(room: EscapeRoom, solved: list[str]) -> bool:
     return f"r{room.ordinal}_puzzle" in solved
 
 
-def next_room(room: EscapeRoom) -> str:
-    return "exit" if room.ordinal >= 3 else f"r{room.ordinal + 1}"
+def next_room(room: EscapeRoom, room_count: int) -> str:
+    return "exit" if room.ordinal >= room_count else f"r{room.ordinal + 1}"
 
 
 async def ensure_player_state(

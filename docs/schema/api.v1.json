@@ -605,7 +605,7 @@
           "type": "string"
         },
         "ordinal": {
-          "maximum": 3,
+          "maximum": 6,
           "minimum": 1,
           "title": "Ordinal",
           "type": "integer"
@@ -1194,6 +1194,18 @@
           "title": "Expected Question Count",
           "type": "integer"
         },
+        "expected_room_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Room Count"
+        },
         "stimulus": {
           "default": false,
           "title": "Stimulus",
@@ -1369,6 +1381,14 @@
           "default": null,
           "description": "Nur escape_room im Gruppenmodus: 2 oder 3 Sitze",
           "title": "Team Size"
+        },
+        "room_count": {
+          "default": 3,
+          "description": "Nur escape_room: Anzahl der Räume, 3 bis 6",
+          "maximum": 6,
+          "minimum": 3,
+          "title": "Room Count",
+          "type": "integer"
         },
         "source": {
           "anyOf": [

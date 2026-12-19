@@ -213,7 +213,7 @@
           "type": "string"
         },
         "ordinal": {
-          "maximum": 3,
+          "maximum": 6,
           "minimum": 1,
           "title": "Ordinal",
           "type": "integer"
@@ -702,7 +702,7 @@
       "items": {
         "$ref": "#/$defs/EscapeRoom"
       },
-      "maxItems": 3,
+      "maxItems": 6,
       "minItems": 3,
       "title": "Rooms",
       "type": "array"
