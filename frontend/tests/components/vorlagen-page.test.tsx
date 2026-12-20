@@ -74,7 +74,13 @@ describe("VorlagenPage", () => {
     expect(screen.getAllByText("5 Fragen")).toHaveLength(2);
     expect(screen.getByText("Wie Pflanzen aus Licht Glucose herstellen.")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Quiz nutzen" })).toHaveLength(2);
-    expect(vi.mocked(fetch)).toHaveBeenCalledWith("/api/templates", { cache: "no-store" });
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+      "/api/templates",
+      expect.objectContaining({
+        cache: "no-store",
+        headers: expect.any(Headers),
+      }),
+    );
   });
 
   it("übernimmt eine Vorlage und leitet zum Spiel weiter", async () => {
@@ -98,9 +104,13 @@ describe("VorlagenPage", () => {
     await userEvent.click(buttons[0]);
 
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith(`/game/${GAME_ID}`));
-    expect(fetchMock).toHaveBeenLastCalledWith("/api/templates/photosynthese_klasse_7/copy", {
-      method: "POST",
-    });
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/templates/photosynthese_klasse_7/copy",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.any(Headers),
+      }),
+    );
     expect(readResultToken(GAME_ID)).toBe(TOKEN);
   });
 

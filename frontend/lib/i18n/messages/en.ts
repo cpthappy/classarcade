@@ -20,6 +20,8 @@ export const en: Record<TranslationKey, string> = {
   "nav.closeNavigation": "Close navigation",
   "nav.brandLabel": "Class Arcade, home",
 
+  "stream.interrupted": "Generation was interrupted.",
+
   "common.questions_one": "{count} question",
   "common.questions_other": "{count} questions",
 };

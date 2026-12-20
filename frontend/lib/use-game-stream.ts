@@ -2,6 +2,9 @@
 
 import { useEffect, useRef } from "react";
 
+import { useI18n } from "./i18n/context";
+import type { Locale } from "./i18n/locale";
+import { translate } from "./i18n/translate";
 import type { PlaySnapshot, PublicQuestion } from "./play-types";
 
 export type GameStreamEvent =
@@ -10,6 +13,10 @@ export type GameStreamEvent =
   | { kind: "status"; status: string }
   | { kind: "done"; status: string }
   | { kind: "error"; message: string };
+
+export function gameEventsUrl(gameId: string, locale: Locale): string {
+  return `/api/games/${encodeURIComponent(gameId)}/events?locale=${locale}`;
+}
 
 // Verbindet den Event-Stream aus docs/api.md §4.3. Der Stream ist immer die
 // Spieler-Sicht. Ein Transportfehler beendet nur die Verbindung; den Abgleich
@@ -20,6 +27,7 @@ export function useGameStream(
   onEvent: (event: GameStreamEvent) => void,
   nonce = 0,
 ) {
+  const { locale } = useI18n();
   const handler = useRef(onEvent);
   handler.current = onEvent;
 
@@ -30,7 +38,7 @@ export function useGameStream(
 
     let source: EventSource;
     try {
-      source = new EventSource(`/api/games/${gameId}/events`);
+      source = new EventSource(gameEventsUrl(gameId, locale));
     } catch {
       return;
     }
@@ -83,7 +91,8 @@ export function useGameStream(
       const body = parse<{ error?: { message?: string } }>(event);
       handler.current({
         kind: "error",
-        message: body?.error?.message ?? "Die Generierung wurde unterbrochen.",
+        message:
+          body?.error?.message ?? translate(locale, "stream.interrupted"),
       });
     });
 
@@ -92,5 +101,5 @@ export function useGameStream(
     };
 
     return () => source.close();
-  }, [active, gameId, nonce]);
+  }, [active, gameId, locale, nonce]);
 }

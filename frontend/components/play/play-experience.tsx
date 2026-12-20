@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { apiFetch } from "@/lib/api";
 import type {
   AnswerAck,
   AnswerFeedback,
@@ -132,7 +133,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
 
   const loadSnapshot = useCallback(async () => {
     try {
-      const response = await fetch(`/api/games/${gameId}/play`, {
+      const response = await apiFetch(`/api/games/${gameId}/play`, {
         cache: "no-store",
       });
 
@@ -306,7 +307,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
     }
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/games/${gameId}/result?player_id=${encodeURIComponent(playerId)}`,
         { cache: "no-store" },
       );
@@ -483,7 +484,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       }
 
       try {
-        const response = await fetch("/api/answers", {
+        const response = await apiFetch("/api/answers", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
@@ -601,7 +602,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
     setFinishing(true);
     setFinishError(null);
     try {
-      const response = await fetch(`/api/games/${gameId}/finish`, {
+      const response = await apiFetch(`/api/games/${gameId}/finish`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({

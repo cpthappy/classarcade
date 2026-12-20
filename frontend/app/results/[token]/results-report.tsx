@@ -8,6 +8,7 @@ import { PageHead } from "@/components/page-head";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tile } from "@/components/ui/tile";
+import { apiFetch } from "@/lib/api";
 import type { QuestionType, Skill } from "@/lib/play-types";
 import {
   fillCloze,
@@ -132,7 +133,7 @@ const ERROR_COPY: Record<
 };
 
 async function loadResults(token: string): Promise<ResultsView> {
-  const response = await fetch(`/api/results/${encodeURIComponent(token)}`, {
+  const response = await apiFetch(`/api/results/${encodeURIComponent(token)}`, {
     cache: "no-store",
   });
 

@@ -10,6 +10,7 @@ import { Chip } from "@/components/ui/chip";
 import { CountPicker } from "@/components/ui/count-picker";
 import { FileDrop } from "@/components/ui/file-drop";
 import { Input } from "@/components/ui/input";
+import { apiFetch } from "@/lib/api";
 import { formatBytes } from "@/lib/format-bytes";
 import type { Mode } from "@/lib/modes";
 import { saveResultToken } from "@/lib/share";
@@ -170,12 +171,12 @@ export function CreateForm({ mode }: CreateFormProps) {
         form.append("compact", String(compact));
         form.append("question_types", orderedTypes.join(","));
 
-        response = await fetch("/api/games/upload", {
+        response = await apiFetch("/api/games/upload", {
           method: "POST",
           body: form,
         });
       } else {
-        response = await fetch("/api/games", {
+        response = await apiFetch("/api/games", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({

@@ -376,7 +376,10 @@ describe("PlayExperience im Modus end", () => {
     ).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       `/api/games/${GAME_ID}/result?player_id=${PLAYER_ID}`,
-      { cache: "no-store" },
+      expect.objectContaining({
+        cache: "no-store",
+        headers: expect.any(Headers),
+      }),
     );
     expect(
       screen.queryByRole("navigation", { name: "Fragenübersicht" }),

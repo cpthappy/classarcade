@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { PageHead } from "@/components/page-head";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { apiFetch } from "@/lib/api";
 import { saveResultToken } from "@/lib/share";
 
 import styles from "./page.module.css";
@@ -54,7 +55,7 @@ export default function VorlagenPage() {
 
     async function load() {
       try {
-        const response = await fetch("/api/templates", { cache: "no-store" });
+        const response = await apiFetch("/api/templates", { cache: "no-store" });
         if (!response.ok) {
           throw new Error(LOAD_ERROR);
         }
@@ -94,7 +95,7 @@ export default function VorlagenPage() {
     setCopyError(null);
     let message = COPY_ERROR;
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/templates/${encodeURIComponent(template.id)}/copy`,
         { method: "POST" },
       );

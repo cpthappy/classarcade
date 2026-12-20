@@ -8,6 +8,7 @@ import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { apiFetch } from "@/lib/api";
 import type { FullGameView, PreviewQuestion } from "@/lib/game-preview-types";
 import { addMyGame } from "@/lib/my-games";
 import type { ApiErrorBody, GameStatus } from "@/lib/play-types";
@@ -323,7 +324,7 @@ export function GamePreview({ gameId }: GamePreviewProps) {
     setLoading(true);
 
     try {
-      const response = await fetch(`/api/games/${gameId}`, {
+      const response = await apiFetch(`/api/games/${gameId}`, {
         cache: "no-store",
         headers: { authorization: `Bearer ${token}` },
       });
@@ -466,7 +467,7 @@ export function GamePreview({ gameId }: GamePreviewProps) {
     setRegenerating((current) => [...current, ordinal]);
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/games/${gameId}/questions/${ordinal}/regenerate`,
         {
           method: "POST",

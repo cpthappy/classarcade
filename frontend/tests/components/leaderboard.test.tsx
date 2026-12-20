@@ -89,8 +89,13 @@ describe("Leaderboard", () => {
     const table = await screen.findByRole("table", { name: "Rangliste" });
     expect(fetchMock).toHaveBeenCalledWith(
       `/api/games/${GAME_ID}/leaderboard?player_id=${PLAYER_ID}`,
-      { cache: "no-store" },
+      expect.objectContaining({
+        cache: "no-store",
+        headers: expect.any(Headers),
+      }),
     );
+    const init = fetchMock.mock.calls[0][1];
+    expect((init?.headers as Headers).get("Accept-Language")).toBe("de");
     expect(
       screen.getByRole("columnheader", { name: "Rang" }),
     ).toBeInTheDocument();

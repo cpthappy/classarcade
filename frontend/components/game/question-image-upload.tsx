@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { FileDrop } from "@/components/ui/file-drop";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { acceptLanguageHeader } from "@/lib/api";
 import { formatBytes } from "@/lib/format-bytes";
 import type { ApiErrorBody } from "@/lib/play-types";
 
@@ -173,6 +174,7 @@ export function QuestionImageUpload({
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `/api/games/${gameId}/questions/${ordinal}/image`);
     xhr.setRequestHeader("authorization", `Bearer ${token}`);
+    xhr.setRequestHeader("Accept-Language", acceptLanguageHeader());
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total > 0) {

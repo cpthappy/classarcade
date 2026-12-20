@@ -133,9 +133,14 @@ describe("GamePreview", () => {
     expect(fetchMock).toHaveBeenCalledWith(
       `/api/games/${GAME_ID}`,
       expect.objectContaining({
-        headers: { authorization: `Bearer ${TOKEN}` },
+        headers: expect.any(Headers),
       }),
     );
+    const loadInit = fetchMock.mock.calls[0][1];
+    expect((loadInit?.headers as Headers).get("authorization")).toBe(
+      `Bearer ${TOKEN}`,
+    );
+    expect((loadInit?.headers as Headers).get("Accept-Language")).toBe("de");
   });
 
   it("merkt sich das Spiel nach dem Laden unter Meine Spiele", async () => {
@@ -213,10 +218,16 @@ describe("GamePreview", () => {
         `/api/games/${GAME_ID}/questions/1/regenerate`,
         expect.objectContaining({
           method: "POST",
-          headers: { authorization: `Bearer ${TOKEN}` },
+          headers: expect.any(Headers),
         }),
       ),
     );
+    const regenerateCall = fetchMock.mock.calls.find(([url]) =>
+      String(url).endsWith("/regenerate"),
+    );
+    expect(
+      (regenerateCall?.[1]?.headers as Headers).get("authorization"),
+    ).toBe(`Bearer ${TOKEN}`);
   });
 
   it("zeigt ein hochgeladenes Bild in der Vorschau", async () => {
@@ -255,6 +266,7 @@ describe("GamePreview", () => {
     expect(xhr.url).toBe(`/api/games/${GAME_ID}/questions/1/image`);
     expect(xhr.url).not.toContain(TOKEN);
     expect(xhr.headers.authorization).toBe(`Bearer ${TOKEN}`);
+    expect(xhr.headers["accept-language"]).toBe("de");
     const form = xhr.body as FormData;
     expect(form.get("alt_text")).toBe("Skizze eines Blattes");
     expect((form.get("file") as File).name).toBe("blatt.png");

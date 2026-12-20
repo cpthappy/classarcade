@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { IconRefresh } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { apiFetch } from "@/lib/api";
 import type { ApiErrorBody, LeaderboardView } from "@/lib/play-types";
 
 import styles from "./leaderboard.module.css";
@@ -31,7 +32,7 @@ export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
 
     async function load() {
       try {
-        const response = await fetch(
+        const response = await apiFetch(
           `/api/games/${gameId}/leaderboard?player_id=${encodeURIComponent(playerId)}`,
           { cache: "no-store" },
         );

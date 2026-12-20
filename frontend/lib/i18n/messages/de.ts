@@ -18,6 +18,8 @@ export const de = {
   "nav.closeNavigation": "Navigation schließen",
   "nav.brandLabel": "Class Arcade, Startseite",
 
+  "stream.interrupted": "Die Generierung wurde unterbrochen.",
+
   "common.questions_one": "{count} Frage",
   "common.questions_other": "{count} Fragen",
 } as const;
