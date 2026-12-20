@@ -4,6 +4,8 @@ import { useState } from "react";
 
 import { QuizRaceRenderer } from "@/components/play/quiz-race-renderer";
 import { Card } from "@/components/ui/card";
+import { useI18n } from "@/lib/i18n/context";
+import type { MessageKey } from "@/lib/i18n/translate";
 import type {
   AnswerFeedback,
   AnswerGiven,
@@ -15,7 +17,8 @@ import styles from "./question-demos.module.css";
 
 type Sample = {
   id: string;
-  label: string;
+  label?: string;
+  labelKey?: MessageKey;
   question: PublicQuestion;
   evaluate: (given: AnswerGiven) => AnswerFeedback;
 };
@@ -260,7 +263,7 @@ const SAMPLES: Sample[] = [
   },
   {
     id: "unknown",
-    label: "unbekannter Typ (Fallback)",
+    labelKey: "dev.unknownTypeFallback",
     question: question({
       ordinal: 10,
       type: "unbekannt" as unknown as PublicQuestion["type"],
@@ -271,6 +274,7 @@ const SAMPLES: Sample[] = [
 ];
 
 function Demo({ sample }: { sample: Sample }) {
+  const { t } = useI18n();
   const [given, setGiven] = useState<AnswerGiven | null>(null);
   const [answerFeedback, setAnswerFeedback] = useState<AnswerFeedback | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -300,7 +304,9 @@ function Demo({ sample }: { sample: Sample }) {
 
   return (
     <Card className={styles.demoCard}>
-      <span className={styles.demoLabel}>{sample.label}</span>
+      <span className={styles.demoLabel}>
+        {sample.labelKey ? t(sample.labelKey) : sample.label}
+      </span>
       <QuizRaceRenderer
         key={attempt}
         game={game}

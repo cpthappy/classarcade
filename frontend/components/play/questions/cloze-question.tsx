@@ -7,6 +7,7 @@ import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { sameNumberOrder, saveAnswerLabel } from "@/lib/answer-utils";
+import { useI18n } from "@/lib/i18n/context";
 import type { AnswerGiven } from "@/lib/play-types";
 import type { RendererProps } from "@/lib/renderers";
 
@@ -64,6 +65,7 @@ export function ClozeQuestion({
   onContinue,
   onDraftChange,
 }: RendererProps) {
+  const { t } = useI18n();
   const headingId = useId();
   const blanks = question.blanks ?? [];
   const isEnd = feedbackMode === "end";
@@ -118,9 +120,7 @@ export function ClozeQuestion({
           <RichText text={question.prompt} format={question.format} inline />
         </h2>
         <QuestionImage src={question.image_url} alt={question.image_alt} />
-        <p className={styles.fallback}>
-          Diese Lückentext-Frage konnte nicht dargestellt werden.
-        </p>
+        <p className={styles.fallback}>{t("question.cloze.fallback")}</p>
       </section>
     );
   }
@@ -158,7 +158,7 @@ export function ClozeQuestion({
         {value !== null ? (
           <RichText text={value} format={question.format} inline />
         ) : (
-          `Lücke ${segment.number}`
+          t("question.cloze.blank", { number: segment.number })
         )}
       </span>
     );
@@ -185,7 +185,7 @@ export function ClozeQuestion({
               className={styles.blankGroup}
             >
               <legend className={styles.blankLabel}>
-                Lücke {blankIndex + 1}
+                {t("question.cloze.blank", { number: blankIndex + 1 })}
               </legend>
               <div className={styles.options}>
                 {blank.options.map((option, optionIndex) => {
@@ -213,12 +213,12 @@ export function ClozeQuestion({
                       <RichText text={option} format={question.format} inline />
                       {state === "correct" ? (
                         <span className={`${shared.mark} ${shared.markGood}`}>
-                          Richtig
+                          {t("common.correct")}
                         </span>
                       ) : null}
                       {state === "wrong" ? (
                         <span className={`${shared.mark} ${shared.markBad}`}>
-                          Falsch
+                          {t("common.incorrect")}
                         </span>
                       ) : null}
                     </Chip>
@@ -238,8 +238,8 @@ export function ClozeQuestion({
           onClick={submit}
         >
           {isEnd
-            ? saveAnswerLabel(isSaved, savedBlanks !== null)
-            : "Absenden"}
+            ? saveAnswerLabel(isSaved, savedBlanks !== null, t)
+            : t("common.submitAnswer")}
         </Button>
       )}
 
@@ -250,9 +250,9 @@ export function ClozeQuestion({
         hint={
           isEnd
             ? isSaved
-              ? "Deine Antwort ist gespeichert."
-              : "Fülle alle Lücken aus und tippe dann auf Antwort speichern."
-            : "Fülle alle Lücken aus und tippe dann auf Absenden."
+              ? t("question.cloze.saved")
+              : t("question.cloze.saveHint")
+            : t("question.cloze.submitHint")
         }
         format={question.format}
         feedbackMode={feedbackMode}

@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 
 import { IconChevronRight, IconExam, IconPlus, IconQuiz } from "@/components/icons";
+import { useI18n } from "@/lib/i18n/context";
 import { getMode } from "@/lib/modes";
 
 import styles from "./page.module.css";
@@ -9,31 +12,27 @@ const quiz = getMode("quiz");
 const exam = getMode("probeklausuren");
 
 export default function Home() {
+  const { t } = useI18n();
+
   return (
     <div className={styles.page}>
       <section className={styles.hero} aria-labelledby="start-title">
-        <span className={styles.eyebrow}>Für Lehrkräfte</span>
-        <h1 id="start-title">Ein Thema rein, ein Spiel raus.</h1>
-        <p className={styles.lead}>
-          Thema und Klassenstufe eingeben, in Sekunden steht ein spielbares Quiz für deine
-          Klasse. Die Klasse kommt per Link oder QR Code hinein, ohne Konto und ohne
-          Vorbereitung.
-        </p>
+        <span className={styles.eyebrow}>{t("home.eyebrow")}</span>
+        <h1 id="start-title">{t("home.title")}</h1>
+        <p className={styles.lead}>{t("home.lead")}</p>
         <div className={styles.actions}>
           <Link className={styles.primary} href="/create">
             <IconPlus />
-            Neues Spiel erzeugen
+            {t("home.primary")}
           </Link>
-          <span className={styles.hint}>Erste Frage in unter 3 Sekunden.</span>
+          <span className={styles.hint}>{t("home.hint")}</span>
         </div>
       </section>
 
       <section className={styles.modes} aria-labelledby="modes-title">
         <div className={styles.modesHead}>
-          <h2 id="modes-title">Welcher Modus passt zur Stunde?</h2>
-          <p className={styles.modesLead}>
-            Beide Modi laufen am Handy und liefern dir danach eine Auswertung für die Klasse.
-          </p>
+          <h2 id="modes-title">{t("home.modesTitle")}</h2>
+          <p className={styles.modesLead}>{t("home.modesLead")}</p>
         </div>
 
         <div className={styles.grid}>
@@ -42,9 +41,11 @@ export default function Home() {
               <IconQuiz />
             </span>
             <span className={styles.modeText}>
-              <span className={styles.modeName}>{quiz.name}</span>
-              <span className={styles.modeDescription}>{quiz.description}</span>
-              <span className={styles.modeDetail}>{quiz.detail}</span>
+              <span className={styles.modeName}>{t(quiz.nameKey)}</span>
+              <span className={styles.modeDescription}>
+                {t(quiz.descriptionKey)}
+              </span>
+              <span className={styles.modeDetail}>{t(quiz.detailKey)}</span>
             </span>
             <span className={styles.modeArrow} aria-hidden="true">
               <IconChevronRight />
@@ -56,9 +57,11 @@ export default function Home() {
               <IconExam />
             </span>
             <span className={styles.modeText}>
-              <span className={styles.modeName}>{exam.name}</span>
-              <span className={styles.modeDescription}>{exam.description}</span>
-              <span className={styles.modeDetail}>{exam.detail}</span>
+              <span className={styles.modeName}>{t(exam.nameKey)}</span>
+              <span className={styles.modeDescription}>
+                {t(exam.descriptionKey)}
+              </span>
+              <span className={styles.modeDetail}>{t(exam.detailKey)}</span>
             </span>
             <span className={styles.modeArrow} aria-hidden="true">
               <IconChevronRight />

@@ -376,7 +376,10 @@ describe("PlayExperience im Modus end", () => {
     ).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       `/api/games/${GAME_ID}/result?player_id=${PLAYER_ID}`,
-      { cache: "no-store" },
+      expect.objectContaining({
+        cache: "no-store",
+        headers: expect.any(Headers),
+      }),
     );
     expect(
       screen.queryByRole("navigation", { name: "Fragenübersicht" }),
@@ -497,7 +500,7 @@ describe("PlayExperience im Modus end", () => {
     await user.click(screen.getByRole("button", { name: "Blatt" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Die Antwort kam nicht an. Bitte tippe nochmal.",
+      "Die Antwort kam nicht an.",
     );
     expect(screen.getByText("0 von 2 beantwortet")).toBeInTheDocument();
     expect(

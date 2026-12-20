@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { Inter, Manrope } from "next/font/google";
 
 import { AppShell } from "@/components/app-shell";
+import { I18nProvider } from "@/lib/i18n/context";
+import { LOCALE_STORAGE_KEY } from "@/lib/i18n/locale";
+import { getServerLocale } from "@/lib/i18n/server";
+import { translate } from "@/lib/i18n/translate";
 import { THEME_STORAGE_KEY } from "@/lib/theme";
 
 import "katex/dist/katex.min.css";
@@ -22,26 +26,39 @@ const inter = Inter({
 });
 
 // Vor dem ersten Zeichnen setzen, sonst blitzt kurz die falsche Fassung auf.
-const themeScript = `(function(){try{var t=localStorage.getItem(${JSON.stringify(
+const bootScript = `(function(){try{var t=localStorage.getItem(${JSON.stringify(
   THEME_STORAGE_KEY,
-)});if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t}}catch(e){}})();`;
+)});if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t}var l=localStorage.getItem(${JSON.stringify(
+  LOCALE_STORAGE_KEY,
+)});if(l==="de"||l==="en"){document.documentElement.lang=l}}catch(e){}})();`;
 
-export const metadata: Metadata = {
-  title: "Class Arcade",
-  description: "Ein Thema rein, ein Spiel raus.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getServerLocale();
+  return {
+    title: "Class Arcade",
+    description: translate(locale, "meta.description"),
+  };
+}
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const locale = await getServerLocale();
+
   return (
     <html
-      lang="de"
+      lang={locale}
       className={`${manrope.variable} ${inter.variable}`}
-      // Das Vorabskript setzt data-theme vor der Hydration, das ist gewollt.
+      // Das Vorabskript setzt data-theme und lang vor der Hydration, das ist gewollt.
       suppressHydrationWarning
     >
       <body>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-        <AppShell>{children}</AppShell>
+        <script dangerouslySetInnerHTML={{ __html: bootScript }} />
+        <I18nProvider initialLocale={locale}>
+          <AppShell>{children}</AppShell>
+        </I18nProvider>
       </body>
     </html>
   );

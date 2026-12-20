@@ -393,4 +393,64 @@ describe("ResultsReport mit allen Fragetypen", () => {
     await screen.findAllByText("Photosynthese Quiz");
     expect(document.querySelector("img")).toBeNull();
   });
+
+  it("zeigt bei 404 den lokalisierten Titel, die Backend-Meldung und den Hinweis", async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({
+        error: {
+          code: "game_not_found",
+          message: "Backend: Auswertung nicht gefunden.",
+        },
+      }),
+    } as unknown as Response);
+
+    render(<ResultsReport token={TOKEN} />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Diese Auswertung gibt es nicht." }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Backend: Auswertung nicht gefunden."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Der Link enthält einen geheimen Schlüssel/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Frage die Person, die das Spiel angelegt hat, nach dem vollständigen Link.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("zeigt bei 410 den lokalisierten Titel und die Backend-Meldung", async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: false,
+      status: 410,
+      json: async () => ({
+        error: {
+          code: "game_expired",
+          message: "Backend: Spiel abgelaufen.",
+        },
+      }),
+    } as unknown as Response);
+
+    render(<ResultsReport token={TOKEN} />);
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Dieses Spiel ist nicht mehr verfügbar.",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Backend: Spiel abgelaufen.")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Auswertungen bleiben sieben Tage nach dem Anlegen abrufbar. Danach werden die Antworten gelöscht.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Erneut versuchen" }),
+    ).not.toBeInTheDocument();
+  });
 });

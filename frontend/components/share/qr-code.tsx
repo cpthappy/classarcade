@@ -3,6 +3,8 @@
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 
+import { useI18n } from "@/lib/i18n/context";
+
 import styles from "./qr-code.module.css";
 
 type QrCodeProps = {
@@ -11,6 +13,7 @@ type QrCodeProps = {
 };
 
 export function QrCode({ value, label }: QrCodeProps) {
+  const { t } = useI18n();
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -44,7 +47,7 @@ export function QrCode({ value, label }: QrCodeProps) {
   if (failed) {
     return (
       <p className={styles.failed} role="status">
-        Der QR Code ließ sich nicht erzeugen. Nutze bitte den Link daneben.
+        {t("share.qrFailed")}
       </p>
     );
   }
@@ -55,7 +58,7 @@ export function QrCode({ value, label }: QrCodeProps) {
         <img className={styles.image} src={src} alt={label} width={1024} height={1024} />
       ) : (
         <span className={styles.pending} role="status">
-          QR Code wird erzeugt
+          {t("share.qrPending")}
         </span>
       )}
     </div>

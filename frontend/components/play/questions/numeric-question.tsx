@@ -6,6 +6,9 @@ import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { formatTolerance } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/context";
+import type { MessageKey } from "@/lib/i18n/translate";
 import { formatDecimal } from "@/lib/question-display";
 import type { RendererProps } from "@/lib/renderers";
 
@@ -31,10 +34,11 @@ export function NumericQuestion({
   onSubmit,
   onContinue,
 }: RendererProps) {
+  const { locale, t } = useI18n();
   const headingId = useId();
   const inputId = useId();
   const [text, setText] = useState("");
-  const [inputError, setInputError] = useState<string | null>(null);
+  const [inputError, setInputError] = useState<MessageKey | null>(null);
 
   useEffect(() => {
     setText("");
@@ -43,7 +47,7 @@ export function NumericQuestion({
 
   const shownText =
     feedback && given && "value" in given && typeof given.value === "number"
-      ? String(given.value)
+      ? formatDecimal(given.value, 10, locale)
       : text;
   const correctValue =
     feedback && typeof feedback.correct_value === "number"
@@ -58,7 +62,7 @@ export function NumericQuestion({
     }
     const value = parseNumber(text);
     if (value === null) {
-      setInputError("Bitte gib eine Zahl ein, z. B. 42 oder 3,5.");
+      setInputError("question.numeric.invalid");
       return;
     }
     setInputError(null);
@@ -76,7 +80,7 @@ export function NumericQuestion({
       <form className={styles.form} onSubmit={submit}>
         <Input
           id={inputId}
-          label="Deine Zahl"
+          label={t("question.numeric.label")}
           value={shownText}
           onChange={(event) => {
             setText(event.target.value);
@@ -87,11 +91,11 @@ export function NumericQuestion({
           spellCheck={false}
           disabled={pending || feedback !== null}
           aria-invalid={inputError ? true : undefined}
-          hint="Komma oder Punkt sind erlaubt, z. B. 3,5 oder 3.5."
+          hint={t("question.numeric.hint")}
         />
         {inputError ? (
           <p className={shared.error} role="alert">
-            {inputError}
+            {t(inputError)}
           </p>
         ) : null}
         {feedback ? null : (
@@ -101,20 +105,15 @@ export function NumericQuestion({
             className={styles.submit}
             disabled={pending || text.trim().length === 0}
           >
-            Absenden
+            {t("common.submitAnswer")}
           </Button>
         )}
       </form>
 
       {feedback && correctValue !== null ? (
         <p className={styles.solution}>
-          <span className={styles.solutionLabel}>Lösung:</span>{" "}
-          <b>
-            {formatDecimal(correctValue)}
-            {tolerance !== null && tolerance > 0
-              ? ` ± ${formatDecimal(tolerance)}`
-              : ""}
-          </b>
+          <span className={styles.solutionLabel}>{t("question.solution")}</span>{" "}
+          <b>{formatTolerance(correctValue, tolerance, locale)}</b>
         </p>
       ) : null}
 
@@ -122,7 +121,7 @@ export function NumericQuestion({
         feedback={feedback}
         pending={pending}
         error={error}
-        hint="Gib die Zahl ein und tippe dann auf Absenden."
+        hint={t("question.numeric.feedbackHint")}
         format={question.format}
         onContinue={onContinue}
       />

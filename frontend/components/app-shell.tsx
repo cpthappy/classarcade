@@ -3,6 +3,8 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { useI18n } from "@/lib/i18n/context";
+
 import { AppSidebar } from "./app-sidebar";
 import { AppTopbar } from "./app-topbar";
 
@@ -16,6 +18,7 @@ type AppShellProps = {
 
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
+  const { t } = useI18n();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
@@ -81,7 +84,7 @@ export function AppShell({ children }: AppShellProps) {
           <button
             type="button"
             className={styles.backdrop}
-            aria-label="Navigation schließen"
+            aria-label={t("nav.closeNavigation")}
             onClick={() => setMobileOpen(false)}
           />
         ) : null}

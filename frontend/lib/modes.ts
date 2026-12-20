@@ -1,12 +1,14 @@
+import type { MessageKey } from "./i18n/translate";
+
 export type ModeId = "quiz" | "probeklausuren" | "hausaufgaben";
 
 export type Mode = {
   id: ModeId;
   href: string;
-  name: string;
-  description: string;
+  nameKey: MessageKey;
+  descriptionKey: MessageKey;
+  detailKey: MessageKey;
   questionCount: number;
-  detail: string;
   available: boolean;
 };
 
@@ -14,31 +16,28 @@ export const MODES: Mode[] = [
   {
     id: "quiz",
     href: "/create",
-    name: "Quiz",
-    description: "Fünf Fragen, alle Fragetypen.",
+    nameKey: "modes.quiz.name",
+    descriptionKey: "modes.quiz.description",
+    detailKey: "modes.quiz.detail",
     questionCount: 5,
-    detail:
-      "Kurze Einheit für den Einstieg. Die Klasse spielt am Handy, nach jeder Antwort gibt es sofort eine Rückmeldung.",
     available: true,
   },
   {
     id: "probeklausuren",
     href: "/probeklausuren",
-    name: "Probeklausuren",
-    description: "Zehn Fragen, Rückmeldung am Ende.",
+    nameKey: "modes.probeklausuren.name",
+    descriptionKey: "modes.probeklausuren.description",
+    detailKey: "modes.probeklausuren.detail",
     questionCount: 10,
-    detail:
-      "Für die Vorbereitung auf eine Arbeit. Mehr Fragen am Stück, die Auswertung zeigt, wo es noch hakt.",
     available: true,
   },
   {
     id: "hausaufgaben",
     href: "/hausaufgaben",
-    name: "Hausaufgaben",
-    description: "Drei Fragen, sofortige Rückmeldung.",
+    nameKey: "modes.hausaufgaben.name",
+    descriptionKey: "modes.hausaufgaben.description",
+    detailKey: "modes.hausaufgaben.detail",
     questionCount: 3,
-    detail:
-      "Für den Abschluss der Stunde. Kurz gehalten, mit sofortiger Rückmeldung zu jeder Antwort.",
     available: true,
   },
 ];
@@ -47,7 +46,7 @@ export function getMode(id: ModeId): Mode {
   const mode = MODES.find((entry) => entry.id === id);
 
   if (!mode) {
-    throw new Error(`Unbekannter Modus: ${id}`);
+    throw new Error(`Unknown mode: ${id}`);
   }
 
   return mode;

@@ -6,6 +6,7 @@ import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/lib/i18n/context";
 import type { RendererProps } from "@/lib/renderers";
 
 import { QuestionFeedback } from "./question-feedback";
@@ -20,6 +21,7 @@ export function ShortAnswerQuestion({
   onSubmit,
   onContinue,
 }: RendererProps) {
+  const { t } = useI18n();
   const headingId = useId();
   const inputId = useId();
   const [text, setText] = useState("");
@@ -52,7 +54,7 @@ export function ShortAnswerQuestion({
       <form className={styles.form} onSubmit={submit}>
         <Input
           id={inputId}
-          label="Deine Antwort"
+          label={t("question.shortAnswer.label")}
           value={shownText}
           onChange={(event) => setText(event.target.value)}
           maxLength={60}
@@ -60,7 +62,7 @@ export function ShortAnswerQuestion({
           autoCapitalize="none"
           spellCheck={false}
           disabled={pending || feedback !== null}
-          hint="Bis zu 60 Zeichen. Groß- und Kleinschreibung spielt keine Rolle."
+          hint={t("question.shortAnswer.hint")}
         />
         {feedback ? null : (
           <Button
@@ -69,17 +71,17 @@ export function ShortAnswerQuestion({
             className={styles.submit}
             disabled={pending || text.trim().length === 0}
           >
-            Absenden
+            {t("common.submitAnswer")}
           </Button>
         )}
       </form>
 
       {feedback && accepted.length > 0 ? (
         <p className={styles.solution}>
-          <span className={styles.solutionLabel}>Lösung:</span>{" "}
+          <span className={styles.solutionLabel}>{t("question.solution")}</span>{" "}
           {accepted.map((answer, index) => (
             <Fragment key={answer}>
-              {index > 0 ? " oder " : null}
+              {index > 0 ? t("question.or") : null}
               <b>{answer}</b>
             </Fragment>
           ))}
@@ -90,7 +92,7 @@ export function ShortAnswerQuestion({
         feedback={feedback}
         pending={pending}
         error={error}
-        hint="Tippe deine Antwort ein und tippe dann auf Absenden."
+        hint={t("question.shortAnswer.feedbackHint")}
         format={question.format}
         onContinue={onContinue}
       />

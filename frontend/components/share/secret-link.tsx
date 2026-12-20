@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n/context";
 
 import styles from "./secret-link.module.css";
 
@@ -13,6 +14,7 @@ type SecretLinkProps = {
 // Der Auswertungslink ist geheim: Er bleibt geblurrt, bis die Lehrkraft ihn
 // bewusst anzeigt. Kopieren und Öffnen gehen auch ohne Anzeigen.
 export function SecretLink({ url }: SecretLinkProps) {
+  const { t } = useI18n();
   const [revealed, setRevealed] = useState(false);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const copyTimer = useRef<number | null>(null);
@@ -66,15 +68,17 @@ export function SecretLink({ url }: SecretLinkProps) {
           aria-pressed={revealed}
           onClick={() => setRevealed((current) => !current)}
         >
-          {revealed ? "Verbergen" : "Anzeigen"}
+          {revealed ? t("share.hide") : t("share.show")}
         </Button>
-        <Button onClick={copy}>{copyState === "copied" ? "Kopiert" : "Kopieren"}</Button>
-        <Button onClick={openInNewTab}>In neuem Tab öffnen</Button>
+        <Button onClick={copy}>
+          {copyState === "copied" ? t("share.copied") : t("share.copy")}
+        </Button>
+        <Button onClick={openInNewTab}>{t("share.openNewTab")}</Button>
       </div>
 
       {copyState === "failed" ? (
         <p className={styles.failed} role="status">
-          Kopieren ging nicht. Zeige den Link an und kopiere ihn von Hand.
+          {t("share.copyFailedSecret")}
         </p>
       ) : null}
     </div>
