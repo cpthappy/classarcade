@@ -186,8 +186,22 @@ def photosynthese_rooms_team2() -> list[dict]:
                 "47",
                 "Vier Himmelsrichtungen und sieben Wochentage ergeben zusammen 47.",
                 [
-                    ("A", ["Die erste Ziffer ist die Zahl der Himmelsrichtungen."]),
-                    ("B", ["Die zweite Ziffer ist die Zahl der Wochentage."]),
+                    (
+                        "A",
+                        [
+                            "Die erste Ziffer ist die Zahl der Himmelsrichtungen.",
+                            "Die erste Ziffer ist gerade.",
+                            "Sie ist kleiner als fünf.",
+                        ],
+                    ),
+                    (
+                        "B",
+                        [
+                            "Die zweite Ziffer ist die Zahl der Wochentage.",
+                            "Die zweite Ziffer ist ungerade.",
+                            "Sie liegt zwischen sechs und acht.",
+                        ],
+                    ),
                 ],
             ),
         ),
@@ -204,8 +218,22 @@ def photosynthese_rooms_team2() -> list[dict]:
                 "LICHT",
                 "OLFKW um drei Stellen im Alphabet zurück verschoben ergibt LICHT.",
                 [
-                    ("A", ["Die verschlüsselte Botschaft lautet: OLFKW"]),
-                    ("B", ["Verschiebe jeden Buchstaben um drei Stellen zurück."]),
+                    (
+                        "A",
+                        [
+                            "Die verschlüsselte Botschaft lautet: OLFKW",
+                            "Die Botschaft hat fünf Buchstaben.",
+                            "Es ist kein Name.",
+                        ],
+                    ),
+                    (
+                        "B",
+                        [
+                            "Verschiebe jeden Buchstaben um drei Stellen zurück.",
+                            "Das Alphabet beginnt bei A.",
+                            "Ziffern bleiben unverändert.",
+                        ],
+                    ),
                 ],
                 shift=3,
             ),
@@ -223,8 +251,22 @@ def photosynthese_rooms_team2() -> list[dict]:
                 "25",
                 "Zwei Augen und fünf Finger an einer Hand ergeben zusammen 25.",
                 [
-                    ("A", ["Die erste Ziffer ist die Zahl der Augen eines Menschen."]),
-                    ("B", ["Die zweite Ziffer ist die Zahl der Finger an einer Hand."]),
+                    (
+                        "A",
+                        [
+                            "Die erste Ziffer ist die Zahl der Augen eines Menschen.",
+                            "Die erste Ziffer ist gerade.",
+                            "Sie ist die kleinste gerade Ziffer.",
+                        ],
+                    ),
+                    (
+                        "B",
+                        [
+                            "Die zweite Ziffer ist die Zahl der Finger an einer Hand.",
+                            "Die zweite Ziffer ist ungerade.",
+                            "Sie ist größer als drei.",
+                        ],
+                    ),
                 ],
             ),
         ),
@@ -246,11 +288,29 @@ def revolution_rooms_team3() -> list[dict]:
                 "381",
                 "Drei Stände, acht Buchstaben in BASTILLE und die erste Ziffer von 1789 ergeben 381.",
                 [
-                    ("A", ["Die erste Ziffer ist die Zahl der Stände im alten Frankreich."]),
-                    ("B", ["Die zweite Ziffer ist die Zahl der Buchstaben von BASTILLE."]),
+                    (
+                        "A",
+                        [
+                            "Die erste Ziffer ist die Zahl der Stände im alten Frankreich.",
+                            "Die erste Ziffer ist ungerade.",
+                            "Sie ist kleiner als fünf.",
+                        ],
+                    ),
+                    (
+                        "B",
+                        [
+                            "Die zweite Ziffer ist die Zahl der Buchstaben von BASTILLE.",
+                            "Die zweite Ziffer ist gerade.",
+                            "Sie ist größer als sechs.",
+                        ],
+                    ),
                     (
                         "C",
-                        ["Die letzte Ziffer ist die erste Ziffer der Jahreszahl 1789."],
+                        [
+                            "Die letzte Ziffer ist die erste Ziffer der Jahreszahl 1789.",
+                            "Die letzte Ziffer ist gerade.",
+                            "Sie ist kleiner als drei.",
+                        ],
                     ),
                 ],
             ),
@@ -268,12 +328,28 @@ def revolution_rooms_team3() -> list[dict]:
                 "ADEL",
                 "EHIP um vier Stellen im Alphabet zurück verschoben ergibt ADEL.",
                 [
-                    ("A", ["Die Botschaft lautet: EHIP"]),
-                    ("B", ["Verschiebe jeden Buchstaben um vier Stellen zurück."]),
+                    (
+                        "A",
+                        [
+                            "Die Botschaft lautet: EHIP",
+                            "Die Botschaft hat vier Buchstaben.",
+                            "Es ist kein Name.",
+                        ],
+                    ),
+                    (
+                        "B",
+                        [
+                            "Verschiebe jeden Buchstaben um vier Stellen zurück.",
+                            "Das Alphabet beginnt bei A.",
+                            "Ziffern bleiben unverändert.",
+                        ],
+                    ),
                     (
                         "C",
                         [
-                            "Das Wort bezeichnet den zweiten Stand und hat vier Buchstaben."
+                            "Das Wort bezeichnet den zweiten Stand und hat vier Buchstaben.",
+                            "Es beginnt mit A.",
+                            "Es endet mit L.",
                         ],
                     ),
                 ],
@@ -293,9 +369,30 @@ def revolution_rooms_team3() -> list[dict]:
                 "542",
                 "Fünf Finger, vier Himmelsrichtungen und zwei Augen ergeben 542.",
                 [
-                    ("A", ["Die erste Ziffer ist die Zahl der Finger an einer Hand."]),
-                    ("B", ["Die zweite Ziffer ist die Zahl der Himmelsrichtungen."]),
-                    ("C", ["Die letzte Ziffer ist die Zahl der Augen eines Menschen."]),
+                    (
+                        "A",
+                        [
+                            "Die erste Ziffer ist die Zahl der Finger an einer Hand.",
+                            "Die erste Ziffer ist ungerade.",
+                            "Sie ist größer als drei.",
+                        ],
+                    ),
+                    (
+                        "B",
+                        [
+                            "Die zweite Ziffer ist die Zahl der Himmelsrichtungen.",
+                            "Die zweite Ziffer ist gerade.",
+                            "Sie ist die kleinste gerade Ziffer.",
+                        ],
+                    ),
+                    (
+                        "C",
+                        [
+                            "Die letzte Ziffer ist die Zahl der Augen eines Menschen.",
+                            "Die letzte Ziffer ist gerade.",
+                            "Sie ist kleiner als drei.",
+                        ],
+                    ),
                 ],
             ),
         ),

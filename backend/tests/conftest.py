@@ -180,15 +180,27 @@ def escape_team_rooms(team_size: int = 2, room_count: int = 3) -> list[dict[str,
                 "clues": [
                     {
                         "seat": "A",
-                        "lines": ["Die erste Ziffer ist die Zahl der Himmelsrichtungen."],
+                        "lines": [
+                            "Die erste Ziffer ist die Zahl der Himmelsrichtungen.",
+                            "Die erste Ziffer ist gerade.",
+                            "Sie ist kleiner als fünf.",
+                        ],
                     },
                     {
                         "seat": "B",
-                        "lines": ["Die zweite Ziffer ist die Zahl der Wochentage."],
+                        "lines": [
+                            "Die zweite Ziffer ist die Zahl der Wochentage.",
+                            "Die zweite Ziffer ist ungerade.",
+                            "Sie liegt zwischen sechs und acht.",
+                        ],
                     },
                     {
                         "seat": "C",
-                        "lines": ["Die Ziffern ergeben zusammen elf."],
+                        "lines": [
+                            "Die Ziffern ergeben zusammen elf.",
+                            "Die zweite Ziffer ist um drei größer als die erste.",
+                            "Keine Ziffer ist null.",
+                        ],
                     },
                 ][:team_size],
             },
@@ -215,14 +227,29 @@ def escape_team_rooms(team_size: int = 2, room_count: int = 3) -> list[dict[str,
                 "explanation": "PRQG mit Verschiebung 3 zurück ergibt MOND.",
                 "cipher_shift": 3,
                 "clues": [
-                    {"seat": "A", "lines": ["Die Botschaft lautet: PRQG"]},
+                    {
+                        "seat": "A",
+                        "lines": [
+                            "Die Botschaft lautet: PRQG",
+                            "Die Botschaft hat vier Buchstaben.",
+                            "Es ist kein Name.",
+                        ],
+                    },
                     {
                         "seat": "B",
-                        "lines": ["Verschiebe jeden Buchstaben um 3 Stellen zurück."],
+                        "lines": [
+                            "Verschiebe jeden Buchstaben um 3 Stellen zurück.",
+                            "Das Alphabet beginnt bei A.",
+                            "Ziffern bleiben unverändert.",
+                        ],
                     },
                     {
                         "seat": "C",
-                        "lines": ["Das Wort hat vier Buchstaben und scheint nachts."],
+                        "lines": [
+                            "Das Wort hat vier Buchstaben und scheint nachts.",
+                            "Am Himmel steht es rund und hell.",
+                            "Es ist kein Stern.",
+                        ],
                     },
                 ][:team_size],
             },
@@ -250,15 +277,27 @@ def escape_team_rooms(team_size: int = 2, room_count: int = 3) -> list[dict[str,
                 "clues": [
                     {
                         "seat": "A",
-                        "lines": ["Die erste Ziffer ist die Zahl der Augen eines Menschen."],
+                        "lines": [
+                            "Die erste Ziffer ist die Zahl der Augen eines Menschen.",
+                            "Die erste Ziffer ist gerade.",
+                            "Sie ist die kleinste gerade Ziffer.",
+                        ],
                     },
                     {
                         "seat": "B",
-                        "lines": ["Die zweite Ziffer ist die Zahl der Finger an einer Hand."],
+                        "lines": [
+                            "Die zweite Ziffer ist die Zahl der Finger an einer Hand.",
+                            "Die zweite Ziffer ist ungerade.",
+                            "Sie ist größer als drei.",
+                        ],
                     },
                     {
                         "seat": "C",
-                        "lines": ["Die Lösung liegt zwischen zwanzig und dreißig."],
+                        "lines": [
+                            "Die Lösung liegt zwischen zwanzig und dreißig.",
+                            "Die zweite Ziffer ist um drei größer als die erste.",
+                            "Beide Ziffern sind verschieden.",
+                        ],
                     },
                 ][:team_size],
             },
@@ -290,15 +329,27 @@ def escape_team_rooms(team_size: int = 2, room_count: int = 3) -> list[dict[str,
                     "clues": [
                         {
                             "seat": "A",
-                            "lines": ["Die erste Ziffer ist die Nummer dieses Raums."],
+                            "lines": [
+                                "Die erste Ziffer ist die Nummer dieses Raums.",
+                                "Die Nummer liegt zwischen eins und sechs.",
+                                "Die Nummer ist größer als zwei.",
+                            ],
                         },
                         {
                             "seat": "B",
-                            "lines": ["Die zweite Ziffer ist dieselbe wie die erste."],
+                            "lines": [
+                                "Die zweite Ziffer ist dieselbe wie die erste.",
+                                "Beide Ziffern sind gleich.",
+                                "Keine Ziffer ist null.",
+                            ],
                         },
                         {
                             "seat": "C",
-                            "lines": ["Die beiden Ziffern sind gleich."],
+                            "lines": [
+                                "Die beiden Ziffern sind gleich.",
+                                "Die Zahl ist zweistellig.",
+                                "Die Zahl ist durch elf teilbar.",
+                            ],
                         },
                     ][:team_size],
                 },

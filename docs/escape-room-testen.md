@@ -39,7 +39,7 @@ Healthcheck: `http://localhost:8000/health/ready` muss `{"status":"ok","db":"up"
 | Einzelspieler, Photosynthese | `/play/33333333-3333-4333-8333-333333333333` | `/results/demo-solo-auswertung` |
 | Team zu 2, fertig gespielt | `/play/44444444-4444-4444-8444-444444444444` | `/results/demo-fertig-auswertung` |
 
-Lösungen und Hinweise Team zu 2:
+Lösungen und Hinweise Team zu 2 (jeder Sitz hat drei Hinweiszeilen):
 - r1 `47`: A „erste Ziffer = Zahl der Himmelsrichtungen“, B „zweite Ziffer = Zahl der Wochentage“
 - r2 `LICHT` (Chiffre): A „Botschaft: OLFKW“, B „jeden Buchstaben um drei Stellen zurück“
 - r3 `25`: A „erste Ziffer = Augen eines Menschen“, B „zweite Ziffer = Finger an einer Hand“

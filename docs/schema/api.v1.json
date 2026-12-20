@@ -435,8 +435,8 @@
           "items": {
             "type": "string"
           },
-          "maxItems": 4,
-          "minItems": 1,
+          "maxItems": 6,
+          "minItems": 3,
           "title": "Lines",
           "type": "array"
         }
@@ -545,7 +545,7 @@
           "type": "string"
         },
         "prompt": {
-          "maxLength": 400,
+          "maxLength": 600,
           "minLength": 10,
           "title": "Prompt",
           "type": "string"
@@ -560,8 +560,9 @@
           "type": "array"
         },
         "answer": {
-          "description": "Gemeinsame Lösung; öffnet die Tür",
-          "pattern": "^[A-Za-z0-9ÄÖÜäöüß]{2,12}$",
+          "description": "Gemeinsame Lösung; öffnet die Tür. code: 2 bis 12 Zeichen, cipher: bis 24 Zeichen, Wörter mit einzelnen Leerzeichen",
+          "maxLength": 24,
+          "minLength": 2,
           "title": "Answer",
           "type": "string"
         },

@@ -105,7 +105,11 @@ def test_team_schema_baut_und_public_zeigt_nur_eigene_hinweise() -> None:
 
 def test_team_schema_prueft_hinweise_und_raeume() -> None:
     data = _team_game_dict(2)
-    data["rooms"][0]["puzzle"]["clues"][0]["lines"] = ["Die Lösung ist 47."]
+    data["rooms"][0]["puzzle"]["clues"][0]["lines"] = [
+        "Die erste Ziffer ist die Zahl der Himmelsrichtungen.",
+        "Die Lösung ist 47.",
+        "Die zweite Ziffer ist die Zahl der Wochentage.",
+    ]
     with pytest.raises(ValidationError, match="verrät die Lösung"):
         EscapeRoomGame.model_validate(data)
 
@@ -122,7 +126,11 @@ def test_team_schema_prueft_hinweise_und_raeume() -> None:
         EscapeRoomGame.model_validate(data)
 
     data = _team_game_dict(2)
-    data["rooms"][1]["puzzle"]["clues"][0]["lines"] = ["Eine geheime Botschaft."]
+    data["rooms"][1]["puzzle"]["clues"][0]["lines"] = [
+        "Eine geheime Botschaft.",
+        "Sie hat vier Buchstaben.",
+        "Sie beginnt mit P.",
+    ]
     with pytest.raises(ValidationError, match="verschlüsselte Botschaft"):
         EscapeRoomGame.model_validate(data)
 
@@ -135,6 +143,113 @@ def test_team_schema_prueft_hinweise_und_raeume() -> None:
     data["team_size"] = 4
     with pytest.raises(ValidationError):
         EscapeRoomGame.model_validate(data)
+
+
+def test_team_schema_erzwingt_drei_bis_sechs_hinweiszeilen() -> None:
+    data = _team_game_dict(2)
+    data["rooms"][0]["puzzle"]["clues"][0]["lines"] = [
+        "Die erste Ziffer ist die Zahl der Himmelsrichtungen.",
+        "Die erste Ziffer ist gerade.",
+    ]
+    with pytest.raises(ValidationError):
+        EscapeRoomGame.model_validate(data)
+
+    data = _team_game_dict(2)
+    data["rooms"][0]["puzzle"]["clues"][0]["lines"] = [
+        "Die erste Ziffer ist die Zahl der Himmelsrichtungen.",
+        "Die erste Ziffer ist gerade.",
+        "Sie ist kleiner als fünf.",
+        "Sie ist keine Null.",
+        "Sie kommt vor der drei.",
+        "Sie ist die Hälfte von acht.",
+        "Noch eine Zeile zu viel.",
+    ]
+    with pytest.raises(ValidationError):
+        EscapeRoomGame.model_validate(data)
+
+    data = _team_game_dict(2)
+    data["rooms"][0]["puzzle"]["clues"][0]["lines"] = [
+        "Die erste Ziffer ist die Zahl der Himmelsrichtungen.",
+        "Die erste Ziffer ist gerade.",
+        "Sie ist kleiner als fünf.",
+        "Sie ist keine Null.",
+        "Sie kommt vor der drei.",
+        "Sie ist die Hälfte von acht.",
+    ]
+    game = EscapeRoomGame.model_validate(data)
+    assert len(game.rooms[0].puzzle.clues[0].lines) == 6
+
+
+def test_cipher_loesung_darf_mehrere_woerter_haben() -> None:
+    from schemas.game import caesar_encode
+
+    data = _team_game_dict(2)
+    puzzle = data["rooms"][1]["puzzle"]
+    puzzle["answer"] = "DAS LICHT"
+    puzzle["cipher_shift"] = 3
+    puzzle["clues"][0]["lines"] = [
+        "Die Botschaft lautet: GDV OLFKW",
+        "Die Botschaft hat zwei Wörter.",
+        "Es ist kein Name.",
+    ]
+    puzzle["clues"][1]["lines"] = [
+        "Verschiebe jeden Buchstaben um 3 Stellen zurück.",
+        "Das Alphabet beginnt bei A.",
+        "Leerzeichen bleiben stehen.",
+    ]
+    game = EscapeRoomGame.model_validate(data)
+    assert game.rooms[1].puzzle.answer == "DAS LICHT"
+    assert caesar_encode("DAS LICHT", 3) == "GDV OLFKW"
+
+    # Doppelte Leerzeichen und zu lange Lösungen sind ungültig.
+    data = _team_game_dict(2)
+    data["rooms"][1]["puzzle"]["answer"] = "DAS  LICHT"
+    with pytest.raises(ValidationError):
+        EscapeRoomGame.model_validate(data)
+
+    data = _team_game_dict(2)
+    data["rooms"][1]["puzzle"]["answer"] = "DAS LICHT KOMMT AUS DEM BLATT"
+    with pytest.raises(ValidationError):
+        EscapeRoomGame.model_validate(data)
+
+    # Eine code-Lösung enthält keine Leerzeichen.
+    data = _team_game_dict(2)
+    data["rooms"][0]["puzzle"]["answer"] = "4 7"
+    with pytest.raises(ValidationError, match="code-Lösung"):
+        EscapeRoomGame.model_validate(data)
+
+    # Der Prompt darf bis 600 Zeichen lang sein.
+    data = _team_game_dict(2)
+    data["rooms"][0]["puzzle"]["prompt"] = "A" * 601
+    with pytest.raises(ValidationError):
+        EscapeRoomGame.model_validate(data)
+
+
+def test_generierungs_prompt_vertieft_raetsel_nach_schwierigkeit() -> None:
+    from app.services.generation import GameContext, build_escape_room_prompt
+
+    def prompt(difficulty: str) -> str:
+        return build_escape_room_prompt(
+            GameContext(
+                topic="Photosynthese",
+                grade_level="Klasse 7",
+                content_language="de",
+                question_count=6,
+                game_type="escape_room",
+                escape_mode="team",
+                team_size=2,
+                difficulty=difficulty,
+            )
+        )
+
+    easy = prompt("easy")
+    hard = prompt("hard")
+    assert "3 bis 6 Hinweiszeilen" in easy
+    assert "3 Hinweiszeilen je Sitz" in easy
+    assert "5 bis 6 Hinweiszeilen je Sitz" in hard
+    assert "Logikgitter" in hard
+    assert "bis zu 24 Zeichen" in easy
+    assert "Mehrschritt Rätsel" in hard
 
 
 def test_solo_schema_baut_und_public_ohne_loesungen() -> None:
@@ -514,8 +629,22 @@ def test_generierung_setzt_cipher_botschaft_aus_klartext() -> None:
                 "explanation": "Mit Verschiebung drei ergibt sich MOND.",
                 "cipher_shift": 3,
                 "clues": [
-                    {"seat": "A", "lines": ["Die Botschaft lautet: {{encoded}}"]},
-                    {"seat": "B", "lines": ["Verschiebe jeden Buchstaben um 3 zurück."]},
+                    {
+                        "seat": "A",
+                        "lines": [
+                            "Die Botschaft lautet: {{encoded}}",
+                            "Die Botschaft hat vier Buchstaben.",
+                            "Es ist kein Name.",
+                        ],
+                    },
+                    {
+                        "seat": "B",
+                        "lines": [
+                            "Verschiebe jeden Buchstaben um 3 zurück.",
+                            "Das Alphabet beginnt bei A.",
+                            "Ziffern bleiben unverändert.",
+                        ],
+                    },
                 ],
             },
             "door": {
@@ -556,7 +685,11 @@ def test_generierung_setzt_cipher_botschaft_aus_klartext() -> None:
             "exit": escape_exit_payload(),
         }
     )
-    bad.rooms[0].puzzle.clues[0].lines = ["Keine Botschaft hier."]
+    bad.rooms[0].puzzle.clues[0].lines = [
+        "Keine Botschaft hier.",
+        "Auch hier steht nichts.",
+        "Und diese Zeile bleibt leer.",
+    ]
     with pytest.raises(ValueError, match="encoded"):
         assemble_escape_room_game(
             uuid4(),

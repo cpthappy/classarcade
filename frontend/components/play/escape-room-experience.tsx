@@ -632,7 +632,7 @@ export function EscapeRoomExperience({
                   value={puzzleAnswer}
                   onChange={(event) => setPuzzleAnswer(event.target.value)}
                   placeholder="Lösung aus allen Hinweisen"
-                  maxLength={12}
+                  maxLength={24}
                   autoComplete="off"
                   autoCapitalize="characters"
                 />

@@ -89,6 +89,23 @@ DIFFICULTY_HINTS = {
     ),
 }
 
+ESCAPE_DEPTH_HINTS = {
+    "easy": (
+        "Tiefe bei einfacher Schwierigkeit: 3 Hinweiszeilen je Sitz, ein bis "
+        "zwei klare Schritte bis zur Lösung."
+    ),
+    "medium": (
+        "Tiefe bei mittlerer Schwierigkeit: 3 bis 4 Hinweiszeilen je Sitz, "
+        "mindestens zwei Schritte bis zur Lösung."
+    ),
+    "hard": (
+        "Tiefe bei schwerer Schwierigkeit: 5 bis 6 Hinweiszeilen je Sitz und "
+        "echte Mehrschritt Rätsel, zum Beispiel ein Logikgitter mit 3 bis 4 "
+        "Bedingungen je Person oder eine Rechenkette mit mehreren "
+        "Zwischenschritten."
+    ),
+}
+
 
 def context_from_game(game: Game) -> GameContext:
     passages = game.passages or []
@@ -451,30 +468,38 @@ def build_escape_room_prompt(context: GameContext) -> str:
                 "nur ihre eigenen Hinweise und muss sie den anderen mitteilen. Erst "
                 "zusammen ergibt sich die Lösung, die die Tür öffnet.",
                 f"puzzle.clues hat genau {team_size} Einträge mit seat in Reihenfolge: "
-                f"{seats}. Jeder Sitz hat 1 bis 4 kurze Hinweiszeilen (höchstens 200 "
+                f"{seats}. Jeder Sitz hat 3 bis 6 Hinweiszeilen (höchstens 200 "
                 "Zeichen). Die Hinweise eines Sitzes allein dürfen die Lösung nicht "
                 "ergeben; die Hinweise aller Sitze zusammen müssen die Lösung eindeutig "
                 "bestimmen.",
-                "puzzle.answer ist die gemeinsame Lösung: 2 bis 12 Zeichen, nur "
-                "Buchstaben und Ziffern, keine Leerzeichen (z. B. \"4712\", \"BLATT\"). "
-                "Die Lösung darf weder im prompt noch in irgendeiner Hinweiszeile "
-                "wörtlich vorkommen. puzzle.explanation erklärt in 2 bis 3 Sätzen, "
-                "warum die Lösung stimmt, und erscheint erst nach dem Lösen.",
+                ESCAPE_DEPTH_HINTS.get(
+                    context.difficulty, ESCAPE_DEPTH_HINTS["medium"]
+                ),
+                "puzzle.prompt ist die Aufgabe (10 bis 600 Zeichen). puzzle.answer ist "
+                "die gemeinsame Lösung. Bei kind \"code\" hat sie 2 bis 12 Zeichen, "
+                "nur Buchstaben und Ziffern, keine Leerzeichen (z. B. \"4712\", "
+                "\"BLATT\"). Bei kind \"cipher\" darf sie aus mehreren Wörtern "
+                "bestehen und bis zu 24 Zeichen lang sein, Wörter mit einzelnen "
+                "Leerzeichen (z. B. \"DAS LICHT KOMMT\"). Die Lösung darf weder im "
+                "prompt noch in irgendeiner Hinweiszeile wörtlich vorkommen. "
+                "puzzle.explanation erklärt in 2 bis 3 Sätzen, warum die Lösung "
+                "stimmt, und erscheint erst nach dem Lösen.",
                 "puzzle.kind ist entweder \"code\" oder \"cipher\". Nutze über die "
                 "Räume beide Arten mindestens einmal.",
-                "kind \"code\": ein Denk- oder Logikrätsel, dessen Hinweise zusammen "
-                "einen Code oder ein Wort ergeben, zum Beispiel eine Reihenfolge, ein "
-                "Logikgitter oder eine Rechenkette. Die Hinweise werden sinnvoll auf "
-                "die Sitze verteilt, sodass jede Person nur einen Teil der Bedingungen "
-                "kennt. Setze cipher_shift nicht.",
+                "kind \"code\": ein Denk- oder Logikrätsel mit mehreren Schritten, zum "
+                "Beispiel ein Logikgitter mit 3 bis 4 Bedingungen pro Person oder eine "
+                "Rechenkette mit Zwischenschritten, keine einzelne Faktenabfrage. Die "
+                "Hinweise werden sinnvoll auf die Sitze verteilt, sodass jede Person "
+                "nur einen Teil der Bedingungen kennt. Setze cipher_shift nicht.",
                 "kind \"cipher\": eine Geheimbotschaft mit Caesar-Verschiebung. "
-                "puzzle.answer ist das Klartextwort (nur Buchstaben und Ziffern). "
-                "puzzle.cipher_shift ist eine Zahl von 1 bis 25. Genau ein Sitz "
+                "puzzle.answer ist der Klartext, ein Wort oder ein kurzer Satz aus 2 "
+                "bis 24 Zeichen. puzzle.cipher_shift ist eine Zahl von 1 bis 25. "
+                "Leerzeichen bleiben bei der Verschiebung stehen. Genau ein Sitz "
                 "bekommt in einer Hinweiszeile den Platzhalter {{encoded}} — der "
                 "Server ersetzt ihn durch den verschlüsselten Text. Die anderen Sitze "
                 "bekommen den Schlüssel als Text (zum Beispiel \"Verschiebe jeden "
-                "Buchstaben um 3 Stellen zurück.\") oder Teilhinweise zum Wort. Das "
-                "Klartextwort selbst darf in keiner Hinweiszeile stehen.",
+                "Buchstaben um 3 Stellen zurück.\") oder Teilhinweise zum Wort. Der "
+                "Klartext selbst darf in keiner Hinweiszeile stehen.",
                 "Die Räume bauen aufeinander auf und passen fachlich zum Thema "
                 f"{context.topic} und zur Klassenstufe.",
             ]

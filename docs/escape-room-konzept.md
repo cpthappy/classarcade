@@ -484,15 +484,18 @@ Team. Niemand kann ein Rätsel allein lösen, die Gruppe muss sich absprechen.
 Regeln, die der Validator prüft:
 
 1. `team_size` ist 2 oder 3, `clues` hat genau `team_size` Einträge mit `seat`
-   `A`, `B`, `C` in dieser Reihenfolge, je 1 bis 4 Zeilen (höchstens 200 Zeichen).
-2. `answer` hat 2 bis 12 Zeichen (Buchstaben und Ziffern), steht weder im
-   `prompt` noch in einer Hinweiszeile wörtlich.
-3. `kind: "cipher"`: `answer` nur Buchstaben und Ziffern, `cipher_shift` 1 bis 25.
+   `A`, `B`, `C` in dieser Reihenfolge, je 3 bis 6 Zeilen (höchstens 200 Zeichen).
+2. `prompt` hat 10 bis 600 Zeichen. `answer` steht weder im `prompt` noch in
+   einer Hinweiszeile wörtlich.
+3. `kind: "cipher"`: `answer` ist der Klartext, 2 bis 24 Zeichen, Buchstaben,
+   Ziffern und einzelne Leerzeichen (mehrere Wörter wie `DAS LICHT KOMMT`).
+   `cipher_shift` ist 1 bis 25, Leerzeichen bleiben bei der Verschiebung stehen.
    Das Modell schreibt `{{encoded}}` als Platzhalter in genau eine Hinweiszeile
    eines Sitzes; der Server ersetzt ihn durch die Caesar-verschlüsselte Lösung.
-   Die anderen Sitze bekommen den Schlüssel oder Teilhinweise. Das
-   Klartextwort selbst darf in keiner Hinweiszeile stehen.
-4. `kind: "code"`: `cipher_shift` bleibt leer. Die Hinweise zusammen müssen die
+   Die anderen Sitze bekommen den Schlüssel oder Teilhinweise. Der Klartext
+   selbst darf in keiner Hinweiszeile stehen.
+4. `kind: "code"`: `answer` hat 2 bis 12 Zeichen (Buchstaben und Ziffern, keine
+   Leerzeichen), `cipher_shift` bleibt leer. Die Hinweise zusammen müssen die
    Lösung eindeutig bestimmen, ein Sitz allein reicht nicht.
 5. Die Räume sind `r1` bis `r{room_count}` (3 bis 6), Namen eindeutig, keine
    zwei Rätsel mit demselben Prompt.
@@ -525,10 +528,13 @@ und `seat` wie bisher.
 ### 8.6 Generierung
 
 Der Prompt erzeugt `room_count` Räume mit gemeinsamen Rätseln, verteilten
-Hinweisen und mindestens einem `cipher` und einem `code`. Der Validator prüft
-die Regeln aus §8.2; schlägt das fehl, greift der Retry. Der Eval-Fall
-(`python -m eval.run --escape-room`) misst Gültigkeit, Hinweise pro Sitz,
-Cipher-Anteil und ob eine Lösung im Prompt oder in Hinweisen steht.
+Hinweisen und mindestens einem `cipher` und einem `code`. Er fordert echte
+Mehrschritt Rätsel (Logikgitter mit mehreren Bedingungen je Person,
+Rechenketten mit Zwischenschritten) und richtet die Tiefe nach der
+Schwierigkeit: leicht 3 Hinweiszeilen je Sitz, mittel 3 bis 4, schwer 5 bis 6.
+Der Validator prüft die Regeln aus §8.2; schlägt das fehl, greift der Retry.
+Der Eval-Fall (`python -m eval.run --escape-room`) misst Gültigkeit, Hinweise
+pro Sitz, Cipher-Anteil und ob eine Lösung im Prompt oder in Hinweisen steht.
 
 ### 8.7 Renderer
 

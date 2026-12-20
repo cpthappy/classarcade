@@ -285,7 +285,7 @@ def test_escape_eval_misst_gueltigkeit_und_hinweise(
     assert result.rooms == 3
     assert result.puzzles == 3
     assert result.cipher_puzzles == 1
-    assert result.clues_per_seat == {"A": 3, "B": 3}
+    assert result.clues_per_seat == {"A": 9, "B": 9}
     assert result.answer_in_clue == 0
     assert result.answer_in_prompt == 0
     assert result.duplicate_prompts == 0

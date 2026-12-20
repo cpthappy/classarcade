@@ -964,6 +964,10 @@ Im Gruppenmodus hat jeder Raum **ein gemeinsames Rätsel** (`puzzle`) mit
 `kind` (`cipher` oder `code`), `prompt` und `clues`. Jede Person sieht nur ihre
 eigenen Hinweiszeilen, freigegebene Sitze werden mitgezeigt. Erst alle Hinweise
 zusammen ergeben die Lösung; sie öffnet die Tür für das ganze Team.
+`prompt` hat 10 bis 600 Zeichen, jeder Sitz 3 bis 6 Hinweiszeilen. `answer`
+hat bei `code` 2 bis 12 Zeichen (Buchstaben und Ziffern), bei `cipher` 2 bis 24
+Zeichen mit einzelnen Leerzeichen für mehrwortige Botschaften; die
+Caesar-Verschiebung lässt Leerzeichen stehen.
 
 | Methode | Pfad | Zweck |
 |---|---|---|

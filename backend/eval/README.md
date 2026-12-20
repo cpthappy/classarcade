@@ -42,9 +42,10 @@ nur so sind Läufe vergleichbar.
 
 ## Escape Room Gruppenmodus (`--escape-room`)
 
-Zwei feste Themen (`ESCAPE_TOPICS`): Photosynthese (7) im Team zu 2 und
-Französische Revolution (9) im Team zu 3. Pro Thema läuft `generate_escape_room`
-mit derselben Validierung wie die App und misst:
+Zwei feste Themen (`ESCAPE_TOPICS`): Photosynthese im Team zu 2 mit
+Schwierigkeit `easy` und Französische Revolution im Team zu 3 mit `hard`. Pro
+Thema läuft `generate_escape_room` mit derselben Validierung wie die App und
+misst:
 
 | Kennzahl | Bedeutung |
 |---|---|

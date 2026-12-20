@@ -902,9 +902,11 @@ class PublicMatchPairsGame(_BaseModel):
 # -- Escape Room (schema_version 2) -----------------------------------------
 
 EscapePuzzleKind = Literal["cipher", "code"]
-ANSWER_PATTERN = r"^[A-Za-z0-9ÄÖÜäöüß]{2,12}$"
-CIPHER_PATTERN = r"^[A-Za-z0-9]{2,12}$"
+CODE_ANSWER_PATTERN = r"^[A-Za-z0-9ÄÖÜäöüß]{2,12}$"
+CIPHER_PATTERN = r"^[A-Za-z0-9ÄÖÜäöüß]+(?: [A-Za-z0-9ÄÖÜäöüß]+)*$"
+ANSWER_PATTERN = CODE_ANSWER_PATTERN
 ENCODED_PLACEHOLDER = "{{encoded}}"
+CIPHER_MAX_CHARS = 24
 
 
 def caesar_encode(text: str, shift: int) -> str:
@@ -930,7 +932,7 @@ class EscapeClueSet(_BaseModel):
     """Hinweiszeilen eines Sitzes für das gemeinsame Rätsel."""
 
     seat: SeatLetter
-    lines: list[str] = Field(min_length=1, max_length=4)
+    lines: list[str] = Field(min_length=3, max_length=6)
 
     @field_validator("lines")
     @classmethod
@@ -951,10 +953,15 @@ class EscapePuzzle(_BaseModel):
     """
 
     kind: EscapePuzzleKind = "code"
-    prompt: str = Field(min_length=10, max_length=400)
+    prompt: str = Field(min_length=10, max_length=600)
     clues: list[EscapeClueSet] = Field(min_length=2, max_length=3)
     answer: str = Field(
-        pattern=ANSWER_PATTERN, description="Gemeinsame Lösung; öffnet die Tür"
+        min_length=2,
+        max_length=CIPHER_MAX_CHARS,
+        description=(
+            "Gemeinsame Lösung; öffnet die Tür. code: 2 bis 12 Zeichen, "
+            "cipher: bis 24 Zeichen, Wörter mit einzelnen Leerzeichen"
+        ),
     )
     explanation: str = Field(min_length=1, max_length=500)
     cipher_shift: int | None = Field(default=None, ge=1, le=25)
@@ -1067,7 +1074,8 @@ class EscapeRoomGame(_BaseModel):
                 raise ValueError(f"{room.id}: cipher braucht cipher_shift")
             if not re.fullmatch(CIPHER_PATTERN, puzzle.answer):
                 raise ValueError(
-                    f"{room.id}: cipher-Lösung darf nur Buchstaben und Ziffern haben"
+                    f"{room.id}: cipher-Lösung darf nur Buchstaben, Ziffern und "
+                    "einzelne Leerzeichen haben"
                 )
             encoded = caesar_encode(puzzle.answer, puzzle.cipher_shift)
             if normalize_escape_answer(encoded) == answer:
@@ -1084,8 +1092,14 @@ class EscapeRoomGame(_BaseModel):
                     f"{room.id}: cipher braucht die verschlüsselte Botschaft "
                     "bei genau einem Sitz"
                 )
-        elif puzzle.cipher_shift is not None:
-            raise ValueError(f"{room.id}: cipher_shift gehört nur zu cipher")
+        else:
+            if puzzle.cipher_shift is not None:
+                raise ValueError(f"{room.id}: cipher_shift gehört nur zu cipher")
+            if not re.fullmatch(CODE_ANSWER_PATTERN, puzzle.answer):
+                raise ValueError(
+                    f"{room.id}: code-Lösung muss 2 bis 12 Zeichen haben und darf "
+                    "nur Buchstaben und Ziffern enthalten"
+                )
         return [puzzle.prompt]
 
     def room(self, room_id: str) -> EscapeRoom:
@@ -1217,9 +1231,9 @@ class GeneratedEscapePuzzle(_BaseModel):
     als Platzhalter für die vom Server verschlüsselte Botschaft."""
 
     kind: EscapePuzzleKind = "code"
-    prompt: str = Field(min_length=10, max_length=400)
+    prompt: str = Field(min_length=10, max_length=600)
     clues: list[EscapeClueSet] = Field(min_length=2, max_length=3)
-    answer: str = Field(pattern=ANSWER_PATTERN)
+    answer: str = Field(min_length=2, max_length=CIPHER_MAX_CHARS)
     explanation: str = Field(min_length=1, max_length=500)
     cipher_shift: int | None = Field(default=None, ge=1, le=25)
 
@@ -1271,7 +1285,8 @@ def assemble_escape_room_game(
                     raise ValueError(f"{room.id}: cipher braucht cipher_shift")
                 if not re.fullmatch(CIPHER_PATTERN, raw.answer):
                     raise ValueError(
-                        f"{room.id}: cipher-Lösung darf nur Buchstaben und Ziffern haben"
+                        f"{room.id}: cipher-Lösung darf nur Buchstaben, Ziffern und "
+                        "einzelne Leerzeichen haben"
                     )
                 encoded = caesar_encode(raw.answer, raw.cipher_shift)
                 holders = sum(

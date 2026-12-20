@@ -348,6 +348,10 @@ describe("EscapeRoomExperience", () => {
     expect(
       await screen.findByText("Gemeinsames Rätsel in Die dunkle Kammer"),
     ).toBeInTheDocument();
+    expect(screen.getByLabelText("Gemeinsame Lösung")).toHaveAttribute(
+      "maxlength",
+      "24",
+    );
 
     await user.type(screen.getByLabelText("Gemeinsame Lösung"), "00");
     await user.click(screen.getByRole("button", { name: "Lösung prüfen" }));
