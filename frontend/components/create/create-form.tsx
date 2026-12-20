@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { GradePicker } from "@/components/ui/grade-picker";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,9 @@ import { FileDrop } from "@/components/ui/file-drop";
 import { Input } from "@/components/ui/input";
 import { apiFetch } from "@/lib/api";
 import { formatBytes } from "@/lib/format-bytes";
+import { useI18n } from "@/lib/i18n/context";
+import type { Locale } from "@/lib/i18n/locale";
+import type { MessageKey } from "@/lib/i18n/translate";
 import type { Mode } from "@/lib/modes";
 import { saveResultToken } from "@/lib/share";
 import { MAX_UPLOAD_BYTES, parseSourceLink } from "@/lib/source-input";
@@ -32,19 +35,19 @@ type QuestionType =
   | "true_false"
   | "cloze";
 
-const DIFFICULTIES: { value: Difficulty; label: string }[] = [
-  { value: "easy", label: "Leicht" },
-  { value: "medium", label: "Mittel" },
-  { value: "hard", label: "Schwer" },
+const DIFFICULTIES: { value: Difficulty; labelKey: MessageKey }[] = [
+  { value: "easy", labelKey: "create.difficulty.easy" },
+  { value: "medium", labelKey: "create.difficulty.medium" },
+  { value: "hard", labelKey: "create.difficulty.hard" },
 ];
 
-const QUESTION_TYPES: { value: QuestionType; label: string }[] = [
-  { value: "single_choice", label: "Eine Antwort" },
-  { value: "multi_select", label: "Mehrfachauswahl" },
-  { value: "ordering", label: "Sortieren" },
-  { value: "anagram", label: "Anagramm" },
-  { value: "true_false", label: "Richtig oder falsch" },
-  { value: "cloze", label: "Lückentext" },
+const QUESTION_TYPES: { value: QuestionType; labelKey: MessageKey }[] = [
+  { value: "single_choice", labelKey: "questionType.single_choice" },
+  { value: "multi_select", labelKey: "questionType.multi_select" },
+  { value: "ordering", labelKey: "questionType.ordering" },
+  { value: "anagram", labelKey: "questionType.anagram" },
+  { value: "true_false", labelKey: "questionType.true_false" },
+  { value: "cloze", labelKey: "questionType.cloze" },
 ];
 
 const DEFAULT_DIFFICULTY: Difficulty = "medium";
@@ -54,7 +57,11 @@ type CreateFormProps = {
   mode: Mode;
 };
 
-type Status = { tone: "error" | "info"; text: string };
+type Status = {
+  tone: "error" | "info";
+  key?: MessageKey;
+  text?: string;
+};
 
 type ApiErrorBody = {
   error?: {
@@ -63,30 +70,30 @@ type ApiErrorBody = {
   };
 };
 
-const FALLBACK_ERROR =
-  "Die Generierung ist gerade nicht erreichbar. Bitte später nochmal.";
-
-function errorMessage(response: Response, body: ApiErrorBody | null): string {
+function errorMessage(response: Response, body: ApiErrorBody | null): Status {
   if (body?.error?.message) {
-    return body.error.message;
+    return { tone: "error", text: body.error.message };
   }
   if (response.status === 413) {
-    return "Die Datei ist zu groß (maximal 5 MB).";
+    return { tone: "error", key: "create.errors.fileTooLarge" };
   }
   if (response.status === 422) {
-    return "Die Quelle konnte nicht gelesen werden. Prüfe Link oder Datei.";
+    return { tone: "error", key: "create.errors.sourceUnreadable" };
   }
   if (response.status === 429) {
-    return "Zu viele Spiele in kurzer Zeit. Bitte später erneut versuchen.";
+    return { tone: "error", key: "create.errors.tooMany" };
   }
-  return FALLBACK_ERROR;
+  return { tone: "error", key: "create.errors.fallback" };
 }
 
 export function CreateForm({ mode }: CreateFormProps) {
   const router = useRouter();
+  const { locale, t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [topic, setTopic] = useState("");
   const [grade, setGrade] = useState("7");
+  const [contentLanguage, setContentLanguage] = useState<Locale>(locale);
+  const [contentLanguageTouched, setContentLanguageTouched] = useState(false);
   const [count, setCount] = useState(mode.questionCount);
   const [difficulty, setDifficulty] = useState<Difficulty>(DEFAULT_DIFFICULTY);
   const [questionTypes, setQuestionTypes] =
@@ -97,14 +104,20 @@ export function CreateForm({ mode }: CreateFormProps) {
   const [status, setStatus] = useState<Status | null>(null);
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    if (!contentLanguageTouched) {
+      setContentLanguage(locale);
+    }
+  }, [contentLanguageTouched, locale]);
+
   const isQuiz = mode.id === "quiz";
   const parsedPreview = parseSourceLink(sourceUrl);
   const previewSource = file
     ? file.name
     : parsedPreview.ok && parsedPreview.value
       ? parsedPreview.value.type === "youtube"
-        ? "YouTube Video"
-        : "Website"
+        ? t("create.preview.youtube")
+        : t("create.preview.website")
       : null;
 
   function toggleQuestionType(type: QuestionType) {
@@ -127,24 +140,24 @@ export function CreateForm({ mode }: CreateFormProps) {
     const cleanTopic = topic.trim();
 
     if (cleanTopic.length < 3) {
-      setStatus({ tone: "error", text: "Bitte ein Thema mit mindestens drei Zeichen." });
+      setStatus({ tone: "error", key: "create.errors.topicTooShort" });
       return;
     }
 
     if (questionTypes.length === 0) {
-      setStatus({ tone: "error", text: "Bitte mindestens einen Fragetyp wählen." });
+      setStatus({ tone: "error", key: "create.errors.noQuestionType" });
       return;
     }
 
     // Eine gewählte Datei hat Vorrang vor dem Link.
     const link = file ? null : parseSourceLink(sourceUrl);
     if (link && !link.ok) {
-      setStatus({ tone: "error", text: link.message });
+      setStatus({ tone: "error", key: link.messageKey });
       return;
     }
 
     if (file && file.size > MAX_UPLOAD_BYTES) {
-      setStatus({ tone: "error", text: "Die Datei ist zu groß (maximal 5 MB)." });
+      setStatus({ tone: "error", key: "create.errors.fileTooLarge" });
       return;
     }
 
@@ -152,6 +165,7 @@ export function CreateForm({ mode }: CreateFormProps) {
     const orderedTypes = QUESTION_TYPES.map((entry) => entry.value).filter((value) =>
       questionTypes.includes(value),
     );
+    const gradeLevel = t("common.grade", { grade });
 
     setLoading(true);
     setStatus(null);
@@ -163,10 +177,10 @@ export function CreateForm({ mode }: CreateFormProps) {
         const form = new FormData();
         form.append("file", file);
         form.append("topic", cleanTopic);
-        form.append("grade_level", `Klasse ${grade}`);
+        form.append("grade_level", gradeLevel);
         form.append("question_count", String(count));
-        form.append("content_language", "de");
-        form.append("ui_language", "de");
+        form.append("content_language", contentLanguage);
+        form.append("ui_language", locale);
         form.append("difficulty", difficulty);
         form.append("compact", String(compact));
         form.append("question_types", orderedTypes.join(","));
@@ -181,10 +195,10 @@ export function CreateForm({ mode }: CreateFormProps) {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             topic: cleanTopic,
-            grade_level: `Klasse ${grade}`,
+            grade_level: gradeLevel,
             question_count: count,
-            content_language: "de",
-            ui_language: "de",
+            content_language: contentLanguage,
+            ui_language: locale,
             difficulty,
             compact,
             question_types: orderedTypes,
@@ -195,7 +209,7 @@ export function CreateForm({ mode }: CreateFormProps) {
 
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as ApiErrorBody | null;
-        setStatus({ tone: "error", text: errorMessage(response, body) });
+        setStatus(errorMessage(response, body));
         return;
       }
 
@@ -206,17 +220,19 @@ export function CreateForm({ mode }: CreateFormProps) {
       saveResultToken(created.game_id, created.result_token);
       router.push(`/game/${created.game_id}`);
     } catch {
-      setStatus({ tone: "error", text: FALLBACK_ERROR });
+      setStatus({ tone: "error", key: "create.errors.fallback" });
     } finally {
       setLoading(false);
     }
   }
 
-  const difficultyLabel =
-    DIFFICULTIES.find((entry) => entry.value === difficulty)?.label ?? "Mittel";
+  const difficultyLabel = t(
+    DIFFICULTIES.find((entry) => entry.value === difficulty)?.labelKey ??
+      "create.difficulty.medium",
+  );
   const selectedTypeLabels = QUESTION_TYPES.filter((entry) =>
     questionTypes.includes(entry.value),
-  ).map((entry) => entry.label);
+  ).map((entry) => t(entry.labelKey));
 
   return (
     <div className={styles.layout}>
@@ -225,10 +241,10 @@ export function CreateForm({ mode }: CreateFormProps) {
           <div className={styles.fieldWrap}>
             <Input
               id="topic"
-              label="Thema"
+              label={t("create.topic.label")}
               value={topic}
               onChange={(event) => setTopic(event.target.value)}
-              placeholder="z. B. Photosynthese"
+              placeholder={t("create.topic.placeholder")}
               maxLength={200}
               autoComplete="off"
             />
@@ -237,12 +253,32 @@ export function CreateForm({ mode }: CreateFormProps) {
           <div className={styles.grades}>
             <GradePicker
               id="grade"
-              label="Klassenstufe"
+              label={t("create.grade.label")}
               options={GRADES}
               value={grade}
               onChange={setGrade}
             />
           </div>
+
+          <fieldset className={styles.fieldset}>
+            <legend className={styles.label}>
+              {t("create.gameLanguage.label")}
+            </legend>
+            <div className={styles.segmentTrack}>
+              {(["de", "en"] as const).map((value) => (
+                <Chip
+                  key={value}
+                  selected={contentLanguage === value}
+                  onClick={() => {
+                    setContentLanguageTouched(true);
+                    setContentLanguage(value);
+                  }}
+                >
+                  {t(value === "de" ? "language.deNative" : "language.enNative")}
+                </Chip>
+              ))}
+            </div>
+          </fieldset>
 
           <hr className={styles.divider} />
 
@@ -250,7 +286,7 @@ export function CreateForm({ mode }: CreateFormProps) {
             {isQuiz ? (
               <div className={styles.count}>
                 <CountPicker
-                  label="Anzahl Fragen"
+                  label={t("create.count.label")}
                   value={count}
                   onChange={setCount}
                 />
@@ -258,7 +294,9 @@ export function CreateForm({ mode }: CreateFormProps) {
             ) : null}
 
             <fieldset className={styles.fieldset}>
-              <legend className={styles.label}>Schwierigkeit</legend>
+              <legend className={styles.label}>
+                {t("create.difficulty.label")}
+              </legend>
               <div className={styles.segmentTrack}>
                 {DIFFICULTIES.map((entry) => (
                   <Chip
@@ -266,7 +304,7 @@ export function CreateForm({ mode }: CreateFormProps) {
                     selected={difficulty === entry.value}
                     onClick={() => setDifficulty(entry.value)}
                   >
-                    {entry.label}
+                    {t(entry.labelKey)}
                   </Chip>
                 ))}
               </div>
@@ -274,7 +312,9 @@ export function CreateForm({ mode }: CreateFormProps) {
           </div>
 
           <fieldset className={styles.fieldset}>
-            <legend className={styles.label}>Fragetypen</legend>
+            <legend className={styles.label}>
+              {t("create.questionTypes.label")}
+            </legend>
             <div className={styles.types}>
               {QUESTION_TYPES.map((entry) => {
                 const selected = questionTypes.includes(entry.value);
@@ -289,24 +329,20 @@ export function CreateForm({ mode }: CreateFormProps) {
                         ✓
                       </span>
                     ) : null}
-                    {entry.label}
+                    {t(entry.labelKey)}
                   </Chip>
                 );
               })}
             </div>
-            <p className={styles.hint}>
-              Mehrere möglich, sie wechseln sich auf die Fragen ab.
-            </p>
+            <p className={styles.hint}>{t("create.questionTypes.hint")}</p>
           </fieldset>
 
           <div className={styles.switchRow}>
             <div className={styles.switchText}>
               <span id="compact-label" className={styles.switchLabel}>
-                Kurzmodus
+                {t("create.compact.label")}
               </span>
-              <p className={styles.hint}>
-                Kurze Fragen und Antworten, 10 bis 15 Sekunden pro Frage.
-              </p>
+              <p className={styles.hint}>{t("create.compact.hint")}</p>
             </div>
             <button
               type="button"
@@ -326,10 +362,10 @@ export function CreateForm({ mode }: CreateFormProps) {
             <div className={styles.fieldWrap}>
               <Input
                 id="source-url"
-                label="Quelle (optional)"
+                label={t("create.source.label")}
                 value={sourceUrl}
                 onChange={(event) => setSourceUrl(event.target.value)}
-                placeholder="https://… oder YouTube Link"
+                placeholder={t("create.source.placeholder")}
                 maxLength={2048}
                 autoComplete="off"
                 inputMode="url"
@@ -337,15 +373,15 @@ export function CreateForm({ mode }: CreateFormProps) {
             </div>
           ) : (
             <div className={styles.upload}>
-              <span className={styles.label}>Materialien (optional)</span>
+              <span className={styles.label}>{t("create.materials.label")}</span>
 
               <div className={styles.fieldWrap}>
                 <Input
                   id="source-url"
-                  label="Link zu Website oder YouTube"
+                  label={t("create.materials.linkLabel")}
                   value={sourceUrl}
                   onChange={(event) => setSourceUrl(event.target.value)}
-                  placeholder="https://… oder YouTube Link"
+                  placeholder={t("create.source.placeholder")}
                   maxLength={2048}
                   autoComplete="off"
                   inputMode="url"
@@ -355,17 +391,21 @@ export function CreateForm({ mode }: CreateFormProps) {
               <FileDrop
                 inputRef={fileInputRef}
                 accept={ACCEPTED_FILES}
-                title={file ? "Andere Datei wählen" : "Datei auswählen"}
-                hint="PDF, DOCX, TXT oder MD, maximal 5 MB."
+                title={
+                  file
+                    ? t("create.materials.fileChange")
+                    : t("create.materials.fileChoose")
+                }
+                hint={t("create.materials.fileHint")}
                 onChange={(event) => setFile(event.target.files?.[0] ?? null)}
                 file={
                   file
                     ? {
                         name: file.name,
-                        sizeLabel: formatBytes(file.size),
+                        sizeLabel: formatBytes(file.size, locale),
                         action: (
                           <Button onClick={clearFile} disabled={loading}>
-                            Entfernen
+                            {t("create.materials.remove")}
                           </Button>
                         ),
                       }
@@ -375,8 +415,8 @@ export function CreateForm({ mode }: CreateFormProps) {
 
               <p className={styles.hint}>
                 {file && sourceUrl.trim()
-                  ? "Eine Datei hat Vorrang. Der Link wird ignoriert."
-                  : "Ohne Material wird das Spiel nur aus dem Thema erzeugt."}
+                  ? t("create.materials.filePriority")
+                  : t("create.materials.noMaterial")}
               </p>
             </div>
           )}
@@ -384,36 +424,50 @@ export function CreateForm({ mode }: CreateFormProps) {
       </Card>
 
       <Card className={styles.aside}>
-        <span className={styles.eyebrow}>Dein Spiel</span>
+        <span className={styles.eyebrow}>{t("create.preview.eyebrow")}</span>
         <p className={styles.previewTitle}>
-          {mode.name} · Klasse {grade}
+          {t(mode.nameKey)} · {t("common.grade", { grade })}
         </p>
-        <p className={styles.previewTopic}>{topic.trim() || "Noch kein Thema"}</p>
+        <p className={styles.previewTopic}>
+          {topic.trim() || t("create.preview.noTopic")}
+        </p>
 
         <dl className={styles.summaryList}>
           <div className={styles.summaryRow}>
-            <dt>Fragen</dt>
+            <dt>{t("create.preview.questions")}</dt>
             <dd>{count}</dd>
           </div>
           <div className={styles.summaryRow}>
-            <dt>Schwierigkeit</dt>
+            <dt>{t("create.preview.difficulty")}</dt>
             <dd>{difficultyLabel}</dd>
           </div>
           <div className={styles.summaryRow}>
-            <dt>Fragetyp</dt>
+            <dt>{t("create.preview.questionType")}</dt>
             <dd>
               {selectedTypeLabels.length > 0
                 ? selectedTypeLabels.join(", ")
-                : "Keiner"}
+                : t("create.preview.none")}
             </dd>
           </div>
           <div className={styles.summaryRow}>
-            <dt>Kurzmodus</dt>
-            <dd>{compact ? "An" : "Aus"}</dd>
+            <dt>{t("create.preview.compact")}</dt>
+            <dd>
+              {compact ? t("create.preview.on") : t("create.preview.off")}
+            </dd>
           </div>
           <div className={styles.summaryRow}>
-            <dt>Quelle</dt>
-            <dd>{previewSource ?? "Nur Thema"}</dd>
+            <dt>{t("create.preview.source")}</dt>
+            <dd>{previewSource ?? t("create.preview.topicOnly")}</dd>
+          </div>
+          <div className={styles.summaryRow}>
+            <dt>{t("create.preview.language")}</dt>
+            <dd>
+              {t(
+                contentLanguage === "de"
+                  ? "language.deNative"
+                  : "language.enNative",
+              )}
+            </dd>
           </div>
         </dl>
 
@@ -422,7 +476,7 @@ export function CreateForm({ mode }: CreateFormProps) {
             className={status.tone === "error" ? styles.error : styles.info}
             role={status.tone === "error" ? "alert" : "status"}
           >
-            {status.text}
+            {status.key ? t(status.key) : status.text}
           </p>
         ) : null}
 
@@ -433,7 +487,7 @@ export function CreateForm({ mode }: CreateFormProps) {
           disabled={loading}
           className={styles.submit}
         >
-          {loading ? "Wird angelegt …" : "Spiel erzeugen"}
+          {loading ? t("create.submitting") : t("create.submit")}
         </Button>
       </Card>
     </div>

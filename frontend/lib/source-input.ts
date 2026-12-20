@@ -1,6 +1,8 @@
 // Quelle aus dem Erstellen Formular: Website oder YouTube als Spielgrundlage.
 // Erlaubte Hosts für YouTube entsprechen backend/app/services/sources.py.
 
+import type { MessageKey } from "./i18n/translate";
+
 export type SourceKind = "url" | "youtube";
 
 export type SourceLink = {
@@ -10,7 +12,7 @@ export type SourceLink = {
 
 export type SourceParseResult =
   | { ok: true; value: SourceLink | null }
-  | { ok: false; message: string };
+  | { ok: false; messageKey: MessageKey };
 
 const YOUTUBE_HOSTS = new Set([
   "youtube.com",
@@ -46,26 +48,20 @@ export function parseSourceLink(raw: string): SourceParseResult {
   try {
     url = new URL(candidate);
   } catch {
-    return {
-      ok: false,
-      message: "Bitte einen vollständigen Link angeben, z. B. https://example.org/seite.",
-    };
+    return { ok: false, messageKey: "source.invalidUrl" };
   }
 
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    return { ok: false, message: "Bitte einen Link mit http oder https angeben." };
+    return { ok: false, messageKey: "source.protocol" };
   }
 
   if (!url.hostname) {
-    return { ok: false, message: "Der Link enthält keinen Host." };
+    return { ok: false, messageKey: "source.noHost" };
   }
 
   const host = url.hostname.toLowerCase();
   if (!isValidHost(host)) {
-    return {
-      ok: false,
-      message: "Bitte einen vollständigen Link angeben, z. B. https://example.org/seite.",
-    };
+    return { ok: false, messageKey: "source.invalidUrl" };
   }
   const type: SourceKind = YOUTUBE_HOSTS.has(host) ? "youtube" : "url";
 

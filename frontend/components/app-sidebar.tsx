@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { useI18n } from "@/lib/i18n/context";
 import { MODES, type ModeId } from "@/lib/modes";
 
 import {
@@ -29,6 +30,7 @@ type AppSidebarProps = {
 
 export function AppSidebar({ collapsed, mobileOpen }: AppSidebarProps) {
   const pathname = usePathname();
+  const { t } = useI18n();
 
   return (
     <aside
@@ -37,11 +39,12 @@ export function AppSidebar({ collapsed, mobileOpen }: AppSidebarProps) {
         mobileOpen ? styles.open : ""
       }`}
     >
-      <nav className={styles.nav} aria-label="Hauptnavigation">
-        <span className={styles.groupLabel}>Bereich</span>
+      <nav className={styles.nav} aria-label={t("nav.mainNavigation")}>
+        <span className={styles.groupLabel}>{t("nav.area")}</span>
         {MODES.map((mode) => {
           const Icon = MODE_ICONS[mode.id];
           const active = pathname === mode.href;
+          const name = t(mode.nameKey);
 
           if (!mode.available) {
             return (
@@ -49,16 +52,18 @@ export function AppSidebar({ collapsed, mobileOpen }: AppSidebarProps) {
                 key={mode.id}
                 className={styles.item}
                 aria-disabled="true"
-                title={`${mode.name}, in Vorbereitung`}
+                title={t("nav.inPreparation", { name })}
               >
                 <span className={styles.icon}>
                   <Icon />
                 </span>
                 <span className={styles.itemText}>
-                  <span className={styles.itemName}>{mode.name}</span>
-                  <span className={styles.itemDescription}>In Vorbereitung.</span>
+                  <span className={styles.itemName}>{name}</span>
+                  <span className={styles.itemDescription}>
+                    {t("nav.inPreparationDescription")}
+                  </span>
                 </span>
-                <span className={styles.badge}>Bald</span>
+                <span className={styles.badge}>{t("nav.soon")}</span>
               </span>
             );
           }
@@ -69,15 +74,17 @@ export function AppSidebar({ collapsed, mobileOpen }: AppSidebarProps) {
               href={mode.href}
               className={styles.item}
               aria-current={active ? "page" : undefined}
-              aria-label={mode.name}
-              title={mode.name}
+              aria-label={name}
+              title={name}
             >
               <span className={styles.icon}>
                 <Icon />
               </span>
               <span className={styles.itemText}>
-                <span className={styles.itemName}>{mode.name}</span>
-                <span className={styles.itemDescription}>{mode.description}</span>
+                <span className={styles.itemName}>{name}</span>
+                <span className={styles.itemDescription}>
+                  {t(mode.descriptionKey)}
+                </span>
               </span>
             </Link>
           );
@@ -86,47 +93,53 @@ export function AppSidebar({ collapsed, mobileOpen }: AppSidebarProps) {
         <span
           className={styles.item}
           aria-disabled="true"
-          title="Escape Room, in Vorbereitung"
+          title={t("nav.inPreparation", { name: t("nav.escapeRoom") })}
         >
           <span className={styles.icon}>
             <IconDoor />
           </span>
           <span className={styles.itemText}>
-            <span className={styles.itemName}>Escape Room</span>
-            <span className={styles.itemDescription}>In Vorbereitung.</span>
+            <span className={styles.itemName}>{t("nav.escapeRoom")}</span>
+            <span className={styles.itemDescription}>
+              {t("nav.inPreparationDescription")}
+            </span>
           </span>
-          <span className={styles.badge}>Bald</span>
+          <span className={styles.badge}>{t("nav.soon")}</span>
         </span>
 
-        <span className={styles.groupLabel}>Bibliothek</span>
+        <span className={styles.groupLabel}>{t("nav.library")}</span>
         <Link
           href="/meine-spiele"
           className={styles.item}
           aria-current={pathname === "/meine-spiele" ? "page" : undefined}
-          aria-label="Meine Spiele"
-          title="Meine Spiele"
+          aria-label={t("nav.myGames")}
+          title={t("nav.myGames")}
         >
           <span className={styles.icon}>
             <IconStack />
           </span>
           <span className={styles.itemText}>
-            <span className={styles.itemName}>Meine Spiele</span>
-            <span className={styles.itemDescription}>Erstellte Spiele auf diesem Gerät.</span>
+            <span className={styles.itemName}>{t("nav.myGames")}</span>
+            <span className={styles.itemDescription}>
+              {t("nav.myGamesDescription")}
+            </span>
           </span>
         </Link>
         <Link
           href="/vorlagen"
           className={styles.item}
           aria-current={pathname === "/vorlagen" ? "page" : undefined}
-          aria-label="Vorlagen"
-          title="Vorlagen"
+          aria-label={t("nav.templates")}
+          title={t("nav.templates")}
         >
           <span className={styles.icon}>
             <IconLayers />
           </span>
           <span className={styles.itemText}>
-            <span className={styles.itemName}>Vorlagen</span>
-            <span className={styles.itemDescription}>Fertige Quiz zum Nutzen.</span>
+            <span className={styles.itemName}>{t("nav.templates")}</span>
+            <span className={styles.itemDescription}>
+              {t("nav.templatesDescription")}
+            </span>
           </span>
         </Link>
       </nav>
