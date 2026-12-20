@@ -130,7 +130,7 @@ beide Ansichten.
 - **Schwierigkeit und Fragetypen:** Schwierigkeit als Segmentumschalter (Leicht, Mittel, Schwer, Vorgabe Mittel). Fragetypen als Chips, mehrfach wählbar (Eine Antwort, Mehrfachauswahl, Sortieren, Anagramm, Richtig oder falsch, Lückentext, Vorgabe Eine Antwort, mindestens einer).
 - **Schalter:** Pille als Spur (52 x 30 px) mit rundem Knopf. Aus: `--line-strong`, An: `--primary`, Zustand über `aria-checked`. Die Trefferfläche ist mindestens 44 px hoch, auch wenn die sichtbare Spur kleiner ist. Verwendung: Kurzmodus (Aus oder An, Vorgabe Aus), Label und Hinweis links, Schalter rechts.
 - **Anzahl Fragen:** Zähler mit 1 bis 10, Vorgabe aus dem Modus, Trefferfläche 44 px.
-- **Vorschau:** Kachel rechts, gleich hoch wie das Formular, mit der Überschrift „Dein Spiel“, Modus und Klassenstufe, Thema, darunter eine Zusammenfassung der gewählten Felder (Fragen, Schwierigkeit, Fragetyp, Kurzmodus, Quelle, Sprache) und die Hauptaktion unten bündig mit dem Formular.
+- **Vorschau:** Kachel rechts in natürlicher Inhaltshöhe, auf breiten Ansichten beim Scrollen sichtbar, mit der Überschrift „Dein Spiel“, Modus und Klassenstufe, Thema, darunter eine Zusammenfassung der gewählten Felder (Fragen, Schwierigkeit, Fragetyp, Kurzmodus, Quelle, Sprache) und die Hauptaktion unten in der Kachel.
 - **Eingabe:** `--surface`, 1 px `--line-strong`, Radius `--r-sm`. Label sichtbar darüber.
 - **Antwort:** `--surface`, 1 px `--line`, Radius `--r-sm`, links Buchstabe in eigener Farbe. Gewählt: Ring in `--primary`. Richtig: `--good-soft` und `--good`. Falsch: `--bad-soft` und `--bad`.
 - **Rückmeldung:** Fläche `--good-soft` oder `--bad-soft`, linker Rand 3 px, immer mit Wort.

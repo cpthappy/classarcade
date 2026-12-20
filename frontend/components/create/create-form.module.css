@@ -1,6 +1,6 @@
 .layout {
   display: grid;
-  align-items: stretch;
+  align-items: start;
   gap: var(--s-6);
 }
 
@@ -286,7 +286,6 @@
 
 .summaryList {
   display: grid;
-  flex: 1 1 auto;
   align-content: start;
   gap: var(--s-3);
   margin: var(--s-3) 0 var(--s-4);
@@ -315,7 +314,6 @@
 
 .submit {
   width: 100%;
-  margin-top: auto;
   min-height: 56px;
   border-radius: var(--r-sm);
   font-size: 1rem;
@@ -332,6 +330,11 @@
 @media (min-width: 1000px) {
   .layout {
     grid-template-columns: minmax(0, 1fr) 380px;
+  }
+
+  .aside {
+    position: sticky;
+    top: var(--s-4);
   }
 }
 
