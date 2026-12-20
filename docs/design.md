@@ -24,20 +24,20 @@ diese Datei. Tokens werden in `frontend/app/globals.css` gepflegt.
 | `--muted` | `#5f6b7a` | Hinweise, Labels |
 | `--line` | `#e5e9f0` | Trennlinien |
 | `--line-strong` | `#d5dbe5` | Rahmen |
-| `--primary` | `#1a73e8` | Hauptaktion, Fortschritt, Fokus |
+| `--primary` | `#1765c1` | Hauptaktion, Fortschritt, Fokus |
 | `--primary-ink` | `#ffffff` | Text auf Primärfarbe |
 | `--primary-soft` | `#e8f0fe` | Auswahl, Status |
 | `--teal` | `#0b7a6b` | Antwort B, ruhiger Akzent |
 | `--teal-soft` | `#ddf3ee` | Fläche Antwort B |
-| `--coral` | `#c2412d` | Hinweis, offene Frage |
+| `--coral` | `#b33a27` | Hinweis, offene Frage |
 | `--coral-soft` | `#fbe3dd` | Fläche Hinweis |
 | `--honey` | `#8a5a00` | Antwort C |
 | `--honey-soft` | `#fff0cc` | Fläche Antwort C |
-| `--violet` | `#6d4aff` | Antwort D, Badge |
+| `--violet` | `#5b3ce0` | Antwort D, Badge |
 | `--violet-soft` | `#eee9ff` | Fläche Antwort D |
-| `--good` | `#188038` | richtig |
+| `--good` | `#137333` | richtig |
 | `--good-soft` | `#e6f4ea` | Fläche richtig |
-| `--bad` | `#d93025` | falsch |
+| `--bad` | `#c5221f` | falsch |
 | `--bad-soft` | `#fce8e6` | Fläche falsch |
 
 ### 1.2 Dunkle Fassung
