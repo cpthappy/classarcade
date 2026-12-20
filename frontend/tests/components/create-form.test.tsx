@@ -5,7 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreateForm } from "@/components/create/create-form";
 import { LanguageToggle } from "@/components/language-toggle";
 import { I18nProvider } from "@/lib/i18n/context";
-import { getMode } from "@/lib/modes";
+import { getMode, MODES, type ModeId } from "@/lib/modes";
+import type { FeedbackMode } from "@/lib/play-types";
+
+const EXPECTED_FEEDBACK: Record<ModeId, FeedbackMode> = {
+  quiz: "immediate",
+  probeklausuren: "end",
+  hausaufgaben: "immediate",
+};
 
 const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }));
 
@@ -108,6 +115,7 @@ describe("CreateForm Optionen", () => {
       difficulty: "hard",
       compact: true,
       question_types: ["single_choice", "multi_select", "cloze"],
+      feedback: "immediate",
     });
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/game/g1"));
   });
@@ -195,6 +203,54 @@ describe("CreateForm Optionen", () => {
       "Die Quelle konnte nicht gelesen werden.",
     );
   });
+
+  it.each(MODES)(
+    "sendet feedback=$id im JSON-Weg passend zum Modus",
+    async (mode) => {
+      const user = userEvent.setup();
+      vi.mocked(fetch).mockResolvedValue(
+        okResponse({ game_id: "g1", result_token: "t1" }),
+      );
+
+      render(<CreateForm mode={mode} />);
+
+      await user.type(screen.getByLabelText("Thema"), "Photosynthese");
+      await user.click(screen.getByRole("button", { name: "Spiel erzeugen" }));
+
+      await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+      const [url, init] = vi.mocked(fetch).mock.calls[0];
+      expect(url).toBe("/api/games");
+      expect(JSON.parse(String(init?.body))).toMatchObject({
+        feedback: EXPECTED_FEEDBACK[mode.id],
+      });
+    },
+  );
+
+  it.each(MODES.filter((mode) => mode.id !== "quiz"))(
+    "sendet feedback=$id im Upload-Weg passend zum Modus",
+    async (mode) => {
+      const user = userEvent.setup();
+      vi.mocked(fetch).mockResolvedValue(
+        okResponse({ game_id: "g1", result_token: "t1" }),
+      );
+
+      render(<CreateForm mode={mode} />);
+
+      await user.type(screen.getByLabelText("Thema"), "Photosynthese");
+      const fileInput = screen.getByLabelText(/Datei auswählen/);
+      await user.upload(
+        fileInput,
+        new File(["Inhalt"], "blatt.pdf", { type: "application/pdf" }),
+      );
+      await user.click(screen.getByRole("button", { name: "Spiel erzeugen" }));
+
+      await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+      const [url, init] = vi.mocked(fetch).mock.calls[0];
+      expect(url).toBe("/api/games/upload");
+      const form = init?.body as FormData;
+      expect(form.get("feedback")).toBe(EXPECTED_FEEDBACK[mode.id]);
+    },
+  );
 
   it("sendet die Spielsprache auch beim Upload als FormData", async () => {
     const user = userEvent.setup();

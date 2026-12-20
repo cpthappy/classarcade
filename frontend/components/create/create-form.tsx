@@ -102,6 +102,7 @@ export function CreateForm({ mode }: CreateFormProps) {
   }, [contentLanguageTouched, locale]);
 
   const isQuiz = mode.id === "quiz";
+  const feedback = mode.id === "probeklausuren" ? "end" : "immediate";
   const parsedPreview = parseSourceLink(sourceUrl);
   const previewSource = file
     ? file.name
@@ -173,6 +174,7 @@ export function CreateForm({ mode }: CreateFormProps) {
         form.append("ui_language", locale);
         form.append("difficulty", difficulty);
         form.append("compact", String(compact));
+        form.append("feedback", feedback);
         form.append("question_types", orderedTypes.join(","));
 
         response = await apiFetch("/api/games/upload", {
@@ -191,6 +193,7 @@ export function CreateForm({ mode }: CreateFormProps) {
             ui_language: locale,
             difficulty,
             compact,
+            feedback,
             question_types: orderedTypes,
             ...(link?.value ? { source: link.value } : {}),
           }),
