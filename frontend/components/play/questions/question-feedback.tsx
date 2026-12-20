@@ -3,6 +3,7 @@
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Feedback } from "@/components/ui/feedback";
+import { pendingAnswerLabel } from "@/lib/answer-utils";
 import { useI18n } from "@/lib/i18n/context";
 import type {
   AnswerFeedback,
@@ -70,11 +71,7 @@ export function QuestionFeedback({
           </>
         ) : (
           <p className={styles.hint}>
-            {pending
-              ? feedbackMode === "end"
-                ? t("feedback.savingAnswer")
-                : t("feedback.checkingAnswer")
-              : hint}
+            {pending ? pendingAnswerLabel(feedbackMode === "end", t) : hint}
           </p>
         )}
       </div>

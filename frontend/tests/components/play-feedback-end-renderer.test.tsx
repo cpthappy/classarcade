@@ -82,6 +82,68 @@ describe("QuizRaceRenderer im Modus end", () => {
     expect(screen.queryByRole("button", { name: "Weiter" })).not.toBeInTheDocument();
   });
 
+  it("single_choice zeigt den Ladezustand an der neu gewählten Antwort", async () => {
+    const user = userEvent.setup();
+    const question = makeQuestion({ options: ["A", "B"] });
+    const { rerender } = render(
+      <QuizRaceRenderer
+        game={GAME}
+        question={question}
+        given={{ index: 0 }}
+        feedback={null}
+        feedbackMode="end"
+        pending={false}
+        error={null}
+        onSubmit={vi.fn()}
+        onContinue={vi.fn()}
+        onSkip={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "B" }));
+    rerender(
+      <QuizRaceRenderer
+        game={GAME}
+        question={question}
+        given={{ index: 0 }}
+        feedback={null}
+        feedbackMode="end"
+        pending
+        error={null}
+        onSubmit={vi.fn()}
+        onContinue={vi.fn()}
+        onSkip={vi.fn()}
+      />,
+    );
+
+    const chosen = screen.getByRole("button", { name: /B/ });
+    expect(chosen).toHaveAttribute("aria-busy", "true");
+    expect(within(chosen).getByText("Antwort wird gespeichert …")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "A" })).not.toHaveAttribute("aria-busy");
+  });
+
+  it("short_answer zeigt im Endmodus den Speichern-Hinweis statt Prüfen", () => {
+    render(
+      <QuizRaceRenderer
+        game={GAME}
+        question={makeQuestion({ type: "short_answer", prompt: "Nenne das Gas." })}
+        given={{ text: "Sauerstoff" }}
+        feedback={null}
+        feedbackMode="end"
+        pending
+        error={null}
+        onSubmit={vi.fn()}
+        onContinue={vi.fn()}
+        onSkip={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Antwort wird gespeichert …" }),
+    ).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByText("Antwort wird geprüft …")).not.toBeInTheDocument();
+  });
+
   it("true_false erlaubt das Umwählen ohne Sperre", async () => {
     const user = userEvent.setup();
     const { onSubmit } = renderEnd(

@@ -6,7 +6,11 @@ import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
-import { sameNumberOrder, saveAnswerLabel } from "@/lib/answer-utils";
+import {
+  pendingAnswerLabel,
+  sameNumberOrder,
+  saveAnswerLabel,
+} from "@/lib/answer-utils";
 import { useI18n } from "@/lib/i18n/context";
 import type { AnswerGiven } from "@/lib/play-types";
 import type { RendererProps } from "@/lib/renderers";
@@ -239,7 +243,7 @@ export function ClozeQuestion({
           onClick={submit}
         >
           {pending
-            ? t(isEnd ? "feedback.savingAnswer" : "feedback.checkingAnswer")
+            ? pendingAnswerLabel(isEnd, t)
             : isEnd
               ? saveAnswerLabel(isSaved, savedBlanks !== null, t)
               : t("common.submitAnswer")}

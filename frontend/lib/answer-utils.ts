@@ -20,3 +20,10 @@ export function saveAnswerLabel(
   }
   return hasSaved ? t("answer.saveChanges") : t("answer.save");
 }
+
+export function pendingAnswerLabel(
+  isEnd: boolean,
+  t: (key: MessageKey) => string,
+): string {
+  return t(isEnd ? "feedback.savingAnswer" : "feedback.checkingAnswer");
+}

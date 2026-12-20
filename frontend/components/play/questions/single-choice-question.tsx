@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Answer, type AnswerState } from "@/components/ui/answer";
+import { pendingAnswerLabel } from "@/lib/answer-utils";
 import { useI18n } from "@/lib/i18n/context";
 import type { RendererProps } from "@/lib/renderers";
 
@@ -115,7 +116,12 @@ export function SingleChoiceQuestion({
               key={`${question.ordinal}-${index}`}
               index={index}
               state={state}
-              loading={pending && chosen === index}
+              loading={pending && selected === index}
+              loadingLabel={
+                pending && selected === index
+                  ? pendingAnswerLabel(isEnd, t)
+                  : undefined
+              }
               disabled={pending || (!isEnd && feedback !== null)}
               aria-pressed={chosen === index}
               onClick={() => choose(index)}

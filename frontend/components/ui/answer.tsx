@@ -11,12 +11,14 @@ type AnswerProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   index: number;
   state?: AnswerState;
   loading?: boolean;
+  loadingLabel?: string;
 };
 
 export function Answer({
   index,
   state = "idle",
   loading = false,
+  loadingLabel,
   className,
   type = "button",
   children,
@@ -38,7 +40,9 @@ export function Answer({
         {letter}
       </span>
       <span className={styles.text}>{children}</span>
-      {loading ? <span className={styles.spinner} aria-hidden="true" /> : null}
+      {loading && loadingLabel ? (
+        <span className={styles.loadingLabel}>{loadingLabel}</span>
+      ) : null}
     </button>
   );
 }

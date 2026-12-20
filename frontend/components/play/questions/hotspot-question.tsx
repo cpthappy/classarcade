@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
+import { pendingAnswerLabel } from "@/lib/answer-utils";
 import { useI18n } from "@/lib/i18n/context";
 import { formatPercent } from "@/lib/question-display";
 import type { RendererProps } from "@/lib/renderers";
@@ -205,7 +206,7 @@ export function HotspotQuestion({
           onClick={submit}
         >
           {pending
-            ? t(isEnd ? "feedback.savingAnswer" : "feedback.checkingAnswer")
+            ? pendingAnswerLabel(isEnd, t)
             : t("common.submitAnswer")}
         </Button>
       )}
@@ -227,6 +228,7 @@ export function HotspotQuestion({
         error={error}
         hint={t("question.hotspot.feedbackHint")}
         format={question.format}
+        feedbackMode={feedbackMode}
         onContinue={onContinue}
       />
     </section>

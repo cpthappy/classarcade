@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -208,10 +208,9 @@ describe("PlayExperience", () => {
     const blue = await screen.findByRole("button", { name: "Blau" });
     await user.click(blue);
 
-    expect(screen.getByRole("button", { name: "Blau" })).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
+    const busyBlue = screen.getByRole("button", { name: /Blau/ });
+    expect(busyBlue).toHaveAttribute("aria-busy", "true");
+    expect(within(busyBlue).getByText("Antwort wird geprüft …")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Grün" })).not.toHaveAttribute(
       "aria-busy",
     );
@@ -239,6 +238,9 @@ describe("PlayExperience", () => {
     });
 
     expect(await screen.findByText("Richtig!")).toBeInTheDocument();
+    expect(screen.getByText("1 Punkt")).toBeInTheDocument();
+    expect(screen.queryByText("1")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Gesamt:/)).not.toBeInTheDocument();
   });
 
   it("sendet eine Zahl und zeigt das Feedback", async () => {

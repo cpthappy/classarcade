@@ -6,6 +6,7 @@ import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { pendingAnswerLabel } from "@/lib/answer-utils";
 import { useI18n } from "@/lib/i18n/context";
 import type { RendererProps } from "@/lib/renderers";
 
@@ -75,7 +76,7 @@ export function ShortAnswerQuestion({
             disabled={pending || text.trim().length === 0}
           >
             {pending
-              ? t(isEnd ? "feedback.savingAnswer" : "feedback.checkingAnswer")
+              ? pendingAnswerLabel(isEnd, t)
               : t("common.submitAnswer")}
           </Button>
         )}
@@ -99,6 +100,7 @@ export function ShortAnswerQuestion({
         error={error}
         hint={t("question.shortAnswer.feedbackHint")}
         format={question.format}
+        feedbackMode={feedbackMode}
         onContinue={onContinue}
       />
     </section>

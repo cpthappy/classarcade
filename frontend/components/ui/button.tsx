@@ -7,11 +7,13 @@ type Variant = "primary" | "ghost" | "soft" | "danger";
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant;
   loading?: boolean;
+  loadingLabel?: string;
 };
 
 export function Button({
   variant = "ghost",
   loading = false,
+  loadingLabel,
   className,
   type = "button",
   children,
@@ -21,8 +23,10 @@ export function Button({
 
   return (
     <button type={type} className={classes} {...props} aria-busy={loading || undefined}>
-      {loading ? <span className={styles.spinner} aria-hidden="true" /> : null}
       {children}
+      {loading && loadingLabel ? (
+        <span className={styles.loadingLabel}>{loadingLabel}</span>
+      ) : null}
     </button>
   );
 }

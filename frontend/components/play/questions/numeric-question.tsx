@@ -6,6 +6,7 @@ import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { pendingAnswerLabel } from "@/lib/answer-utils";
 import { formatTolerance } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import type { MessageKey } from "@/lib/i18n/translate";
@@ -109,7 +110,7 @@ export function NumericQuestion({
             disabled={pending || text.trim().length === 0}
           >
             {pending
-              ? t(isEnd ? "feedback.savingAnswer" : "feedback.checkingAnswer")
+              ? pendingAnswerLabel(isEnd, t)
               : t("common.submitAnswer")}
           </Button>
         )}
@@ -128,6 +129,7 @@ export function NumericQuestion({
         error={error}
         hint={t("question.numeric.feedbackHint")}
         format={question.format}
+        feedbackMode={feedbackMode}
         onContinue={onContinue}
       />
     </section>
