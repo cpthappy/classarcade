@@ -18,7 +18,7 @@ import {
   type LocalText,
 } from "@/lib/i18n/local-text";
 import { SUPPORTED_LOCALES, type Locale } from "@/lib/i18n/locale";
-import type { MessageKey } from "@/lib/i18n/translate";
+import { translate, type MessageKey } from "@/lib/i18n/translate";
 import type { Mode } from "@/lib/modes";
 import { saveResultToken } from "@/lib/share";
 import { MAX_UPLOAD_BYTES, parseSourceLink } from "@/lib/source-input";
@@ -156,7 +156,6 @@ export function CreateForm({ mode }: CreateFormProps) {
     const orderedTypes = QUESTION_TYPES.map((entry) => entry.value).filter((value) =>
       questionTypes.includes(value),
     );
-    const gradeLevel = t("common.grade", { grade });
 
     setLoading(true);
     setStatus(null);
@@ -224,6 +223,7 @@ export function CreateForm({ mode }: CreateFormProps) {
   const selectedTypeLabels = QUESTION_TYPES.filter((entry) =>
     questionTypes.includes(entry.value),
   ).map((entry) => t(entry.labelKey));
+  const gradeLevel = translate(contentLanguage, "common.grade", { grade });
 
   return (
     <div className={styles.layout}>
@@ -417,7 +417,7 @@ export function CreateForm({ mode }: CreateFormProps) {
       <Card className={styles.aside}>
         <span className={styles.eyebrow}>{t("create.preview.eyebrow")}</span>
         <p className={styles.previewTitle}>
-          {t(mode.nameKey)} · {t("common.grade", { grade })}
+          {t(mode.nameKey)} · {gradeLevel}
         </p>
         <p className={styles.previewTopic}>
           {topic.trim() || t("create.preview.noTopic")}

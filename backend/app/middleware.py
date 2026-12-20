@@ -11,6 +11,7 @@ from starlette.responses import JSONResponse
 
 from app.clientip import resolve_client_ip
 from app.config import get_settings
+from app.i18n import resolve_locale, t
 
 
 class BodyTooLarge(BaseException):
@@ -42,6 +43,7 @@ class RequestGuardMiddleware:
         settings = getattr(state, "settings", None) or get_settings()
         limiter = getattr(state, "request_limiter", None)
         headers = Headers(scope=scope)
+        locale = resolve_locale(headers.get("accept-language"))
         path = scope.get("path", "")
 
         if limiter is not None and not path.startswith("/health"):
@@ -55,7 +57,7 @@ class RequestGuardMiddleware:
                     content={
                         "error": {
                             "code": "rate_limited",
-                            "message": "Zu viele Anfragen. Bitte kurz warten.",
+                            "message": t("rate_limited", locale),
                         }
                     },
                     headers={"Retry-After": str(retry_after)},
@@ -70,7 +72,7 @@ class RequestGuardMiddleware:
                 content={
                     "error": {
                         "code": "request_too_large",
-                        "message": "Die Anfrage ist zu groß.",
+                        "message": t("request_too_large", locale),
                     }
                 },
             )
@@ -96,7 +98,7 @@ class RequestGuardMiddleware:
                 content={
                     "error": {
                         "code": "request_too_large",
-                        "message": "Die Anfrage ist zu groß.",
+                        "message": t("request_too_large", locale),
                     }
                 },
             )
