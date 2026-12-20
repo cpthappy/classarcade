@@ -101,22 +101,26 @@ export default function MeineSpielePage() {
                   ) : null}
 
                   <div className={styles.actions}>
-                    <Link
-                      href={`/game/${game.gameId}`}
-                      className={`${buttonStyles.btn} ${buttonStyles.primary}`}
-                      aria-label={t("myGames.shareAria", { title: game.title })}
-                    >
-                      {t("myGames.share")}
-                    </Link>
-                    {game.resultToken ? (
-                      <Link
-                        href={`/results/${game.resultToken}`}
-                        className={`${buttonStyles.btn} ${buttonStyles.ghost}`}
-                        aria-label={t("myGames.reportAria", { title: game.title })}
-                      >
-                        {t("myGames.report")}
-                      </Link>
-                    ) : null}
+                    {expired ? null : (
+                      <>
+                        <Link
+                          href={`/game/${game.gameId}`}
+                          className={`${buttonStyles.btn} ${buttonStyles.primary}`}
+                          aria-label={t("myGames.shareAria", { title: game.title })}
+                        >
+                          {t("myGames.share")}
+                        </Link>
+                        {game.resultToken ? (
+                          <Link
+                            href={`/results/${game.resultToken}`}
+                            className={`${buttonStyles.btn} ${buttonStyles.ghost}`}
+                            aria-label={t("myGames.reportAria", { title: game.title })}
+                          >
+                            {t("myGames.report")}
+                          </Link>
+                        ) : null}
+                      </>
+                    )}
                     {busy ? (
                       <div
                         className={styles.confirm}
