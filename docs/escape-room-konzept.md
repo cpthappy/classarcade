@@ -1,18 +1,18 @@
 # Class Arcade · Escape Room: Konzept und Planung
 
-**Stand:** 19.12.2026 · **Status:** geparkt, nur Konzept, kein Code
+**Stand:** 20.12.2026 · **Status:** umgesetzt auf `feat/escape-room-gruppenmodus`
 **Grundlage:** Issue #83, `spieltypen.md` §5, `architektur.md` §2.4/§2.5, `api.md` §4
 
 > **Entscheidung 19.12.2026:** Der Escape Room bekommt einen Gruppenmodus
-> (`mode: "team"`, 2 bis 3 Personen, Wissenslücke mit Schlüsselfragmenten, siehe
+> (`mode: "team"`, 2 bis 3 Personen, Wissenslücke mit verteilten Hinweisen, siehe
 > §8). Der bisher beschriebene Einzelspieler bleibt als `mode: "solo"` erhalten.
 
-> **Geparkt.** Dieses Dokument beschreibt die bewusst kleine Version eines
-> Escape Rooms als eigenständigen Spieltyp `escape_room`. Er ist **nicht Teil des
-> Buildathon MVP** und wird erst umgesetzt, wenn M4 steht und das Team es
-> entscheidet (Issue #83). Bis dahin bleibt er in der Spieltypen Leiste als
-> „in Vorbereitung" sichtbar (`projektplan.md` §3). Kein Code und kein Frontend
-> hängt an diesem Konzept.
+> **Umgesetzt.** Der Escape Room ist als eigenständiger Spieltyp `escape_room`
+> gebaut: Schema v2, Generierung, Teams und Zustand, Renderer, Anlegen,
+> Auswertung und Eval Fall liegen auf dem Branch `feat/escape-room-gruppenmodus`
+> (siehe §8.8). Die Abschnitte 1 bis 7 beschreiben den Einzelspieler und die
+> gemeinsame Grundlage, §8 den Gruppenmodus. Er ist nicht Teil des Buildathon MVP
+> und wird nach M4 gemergt (Issue #83).
 
 ---
 
