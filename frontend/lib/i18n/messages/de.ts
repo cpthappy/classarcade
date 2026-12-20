@@ -138,6 +138,188 @@ export const de = {
   "error.fallback": "Ein unerwarteter Fehler ist aufgetreten.",
   "error.retry": "Nochmal versuchen",
 
+  "answer.saved": "Gespeichert",
+  "answer.saveChanges": "Änderung speichern",
+  "answer.save": "Antwort speichern",
+
+  "common.next": "Weiter",
+  "common.submitAnswer": "Absenden",
+  "common.correct": "Richtig",
+  "common.incorrect": "Falsch",
+  "common.onePoint": "Ein Punkt",
+  "common.noPoint": "Kein Punkt",
+
+  "play.gameUnavailable": "Dieses Spiel ist nicht mehr verfügbar.",
+  "play.loadFailed": "Wir konnten das Spiel nicht laden.",
+  "play.loadFailedConnection":
+    "Wir konnten das Spiel nicht laden. Prüfe deine Verbindung.",
+  "play.answerNotReceived":
+    "Die Antwort kam nicht an. Bitte tippe nochmal.",
+  "play.typeAgain": "Bitte tippe nochmal.",
+  "play.reloadForResult":
+    "Bitte lade die Seite neu, um dein Ergebnis zu sehen.",
+  "play.connectionTypeAgain":
+    "Die Verbindung war kurz weg. Bitte tippe nochmal.",
+  "play.finishFailed":
+    "Die Abgabe hat nicht geklappt. Bitte versuche es nochmal.",
+  "play.tryAgain": "Bitte versuche es nochmal.",
+  "play.connectionTryAgain":
+    "Die Verbindung war kurz weg. Bitte versuche es nochmal.",
+  "play.changeSaved": "Änderung gespeichert.",
+  "play.answerSaved": "Antwort gespeichert.",
+  "play.loadingGame": "Spiel wird geladen …",
+  "play.result": "Ergebnis",
+  "play.nameTitle": "Wie heißt du?",
+  "play.nameLead":
+    "Dein Name erscheint später in der Auswertung. Sonst brauchst du nichts.",
+  "play.nameLabel": "Dein Name",
+  "play.namePlaceholder": "z. B. Anna",
+  "play.start": "Los geht es",
+  "play.resultLoadFailed":
+    "Wir konnten dein Ergebnis nicht laden. Prüfe deine Verbindung und versuche es nochmal.",
+  "play.resultLoading": "Ergebnis wird geladen …",
+  "play.generationFailedTitle": "Das Spiel konnte nicht entstehen",
+  "play.generationFailedLead":
+    "Es sind keine Fragen vorhanden. Bitte deine Lehrkraft, ein neues Spiel anzulegen.",
+  "play.unsupportedTypeTitle": "Dieser Spieltyp geht hier noch nicht",
+  "play.unsupportedTypeLead": "Bitte deine Lehrkraft, ein Quiz zu wählen.",
+  "play.generatingNotice":
+    "Die nächsten Fragen entstehen gerade. Du kannst mit dieser schon anfangen.",
+  "play.partialNotice":
+    "Nicht alle Fragen konnten erzeugt werden. Du kannst die vorhandenen spielen.",
+  "play.playAvailable": "Bitte spiele die Fragen, die schon da sind.",
+  "play.metaLine": "{grade} · Frage {ordinal} von {expected}",
+  "play.progress": "{answered} von {expected} beantwortet",
+  "play.back": "Zurück",
+  "play.submitExam": "Abgeben",
+  "play.doneTitle": "Geschafft!",
+  "play.doneLead": "Du hast {answered} von {expected} Fragen beantwortet.",
+  "play.doneLeadPartial": " Ein paar Fragen konnten nicht erzeugt werden.",
+  "play.waitingFirstTitle": "Die erste Frage entsteht gerade",
+  "play.waitingNextTitle": "Die nächsten Fragen entstehen gerade",
+  "play.waitingFirstLead":
+    "Dein Spiel ist angelegt. Die erste Frage erscheint hier, sobald sie fertig ist.",
+  "play.waitingNextLead":
+    "Du bist mit den bisherigen Fragen durch. Sobald die nächste da ist, geht es hier weiter.",
+  "play.stalled":
+    "Das dauert länger als sonst. Bitte sag deiner Lehrkraft Bescheid.",
+  "play.answerOptions": "Antwortmöglichkeiten",
+
+  "exam.overviewAria": "Fragenübersicht",
+  "exam.questions": "Fragen",
+  "exam.statusGenerating": "wird noch erzeugt",
+  "exam.statusAnswered": "beantwortet",
+  "exam.statusOpen": "offen",
+  "exam.waiting": "wartet",
+  "exam.itemAria": "Frage {ordinal}, {status}",
+
+  "finish.allAnswered": "Alle Fragen sind beantwortet.",
+  "finish.oneOpen": "Eine Frage ist noch offen.",
+  "finish.someOpen": "{count} Fragen sind noch offen.",
+  "finish.cannotChange":
+    "Nach der Abgabe kannst du deine Antworten nicht mehr ändern.",
+  "finish.title": "Abgeben?",
+  "finish.continueEditing": "Weiter bearbeiten",
+  "finish.submitting": "Wird abgegeben …",
+  "finish.confirm": "Ja, abgeben",
+
+  "leaderboard.title": "Rangliste",
+  "leaderboard.loading": "Rangliste wird geladen …",
+  "leaderboard.unavailable":
+    "Die Rangliste erscheint, sobald deine Lehrkraft das Spiel beendet.",
+  "leaderboard.gone":
+    "Die Rangliste ist nicht mehr verfügbar, weil das Spiel abgelaufen oder nicht mehr vorhanden ist.",
+  "leaderboard.error":
+    "Die Rangliste konnte nicht geladen werden. Prüfe deine Verbindung und tippe auf Aktualisieren.",
+  "leaderboard.empty": "Noch keine Einträge.",
+  "leaderboard.rank": "Rang",
+  "leaderboard.name": "Name",
+  "leaderboard.points": "Punkte",
+  "leaderboard.you": "Du",
+  "leaderboard.refresh": "Aktualisieren",
+
+  "result.yourAnswer": "Deine Antwort",
+  "result.correctAnswer": "Richtige Antwort",
+  "result.explanation": "Erklärung",
+  "result.unanswered": "Nicht beantwortet.",
+  "result.clozeItem": "Lücke {number}: {value}",
+
+  "feedback.correct": "Richtig!",
+  "feedback.incorrect": "Leider falsch.",
+  "feedback.onePointForQuestion": "Ein Punkt für diese Frage",
+  "feedback.noPointForQuestion": "Kein Punkt für diese Frage",
+  "feedback.total": "Gesamt: {score}",
+  "feedback.savingAnswer": "Antwort wird gespeichert …",
+  "feedback.checkingAnswer": "Antwort wird geprüft …",
+
+  "question.solution": "Lösung:",
+  "question.or": " oder ",
+  "question.singleChoice.hint": "Tippe auf die Antwort, die passt.",
+  "question.multiSelect.chooseTwo": "Wähle mindestens zwei Antworten aus.",
+  "question.multiSelect.saved": "Deine Auswahl ist gespeichert.",
+  "question.multiSelect.saveHint":
+    "Tippe auf Antwort speichern, wenn deine Auswahl passt.",
+  "question.multiSelect.submitHint":
+    "Tippe auf Absenden, wenn deine Auswahl passt.",
+  "question.multiSelect.instruction":
+    "Mehrere Antworten sind möglich. Wähle mindestens zwei.",
+  "question.multiSelect.selected": "{count} ausgewählt",
+  "question.trueFalse.true": "Richtig",
+  "question.trueFalse.false": "Falsch",
+  "question.trueFalse.groupAria": "Aussage bewerten",
+  "question.trueFalse.correctAnswer": "Richtige Antwort",
+  "question.trueFalse.hint": "Entscheide, ob die Aussage stimmt.",
+  "question.cloze.fallback":
+    "Diese Lückentext-Frage konnte nicht dargestellt werden.",
+  "question.cloze.blank": "Lücke {number}",
+  "question.cloze.saved": "Deine Antwort ist gespeichert.",
+  "question.cloze.saveHint":
+    "Fülle alle Lücken aus und tippe dann auf Antwort speichern.",
+  "question.cloze.submitHint":
+    "Fülle alle Lücken aus und tippe dann auf Absenden.",
+  "question.anagram.letters": "Buchstaben",
+  "question.anagram.lettersAria": "Buchstaben: {letters}",
+  "question.anagram.label": "Dein Lösungswort",
+  "question.anagram.hint": "Bis zu 60 Zeichen.",
+  "question.anagram.feedbackHint":
+    "Bringe die Buchstaben in die richtige Reihenfolge.",
+  "question.shortAnswer.label": "Deine Antwort",
+  "question.shortAnswer.hint":
+    "Bis zu 60 Zeichen. Groß- und Kleinschreibung spielt keine Rolle.",
+  "question.shortAnswer.feedbackHint":
+    "Tippe deine Antwort ein und tippe dann auf Absenden.",
+  "question.numeric.invalid":
+    "Bitte gib eine Zahl ein, z. B. 42 oder 3,5.",
+  "question.numeric.label": "Deine Zahl",
+  "question.numeric.hint":
+    "Komma oder Punkt sind erlaubt, z. B. 3,5 oder 3.5.",
+  "question.numeric.feedbackHint":
+    "Gib die Zahl ein und tippe dann auf Absenden.",
+  "question.ordering.instruction":
+    "Bringe die Elemente mit den Pfeilen in die richtige Reihenfolge.",
+  "question.ordering.listAria": "Aktuelle Reihenfolge",
+  "question.ordering.moveUp": "{option} nach oben verschieben",
+  "question.ordering.moveDown": "{option} nach unten verschieben",
+  "question.ordering.submit": "Reihenfolge absenden",
+  "question.ordering.correctOrder": "Richtige Reihenfolge",
+  "question.ordering.feedbackHint":
+    "Sortiere die Elemente von oben nach unten.",
+  "question.hotspot.fallback":
+    "Dieses Diagramm konnte nicht dargestellt werden.",
+  "question.hotspot.instruction":
+    "Tippe auf die Stelle im Diagramm. Mit den Reglern geht es auch per Tastatur.",
+  "question.hotspot.diagramAlt": "Diagramm zur Frage",
+  "question.hotspot.horizontal": "Waagerecht",
+  "question.hotspot.vertical": "Senkrecht",
+  "question.hotspot.solution":
+    "Zielbereich bei {x} waagerecht und {y} senkrecht, Radius {radius}.",
+  "question.hotspot.feedbackHint":
+    "Wähle eine Stelle im Diagramm und tippe dann auf Absenden.",
+  "question.unsupported.notice":
+    "Diese Frage kann hier nicht angezeigt werden.",
+  "question.unsupported.hint":
+    "Du kannst sie überspringen und mit der nächsten Frage weitermachen.",
+
   "myGames.lead": "Spiele, die du auf diesem Gerät erstellt hast.",
   "myGames.loading": "Spiele werden geladen …",
   "myGames.emptyTitle": "Noch keine Spiele",

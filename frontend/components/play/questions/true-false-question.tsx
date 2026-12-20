@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n/context";
 import type { RendererProps } from "@/lib/renderers";
 
 import { QuestionFeedback } from "./question-feedback";
@@ -21,6 +22,7 @@ export function TrueFalseQuestion({
   onSubmit,
   onContinue,
 }: RendererProps) {
+  const { t } = useI18n();
   const headingId = useId();
   const [selected, setSelected] = useState<boolean | null>(null);
   const isEnd = feedbackMode === "end";
@@ -49,8 +51,8 @@ export function TrueFalseQuestion({
   }
 
   const options: { value: boolean; label: string }[] = [
-    { value: true, label: "Richtig" },
-    { value: false, label: "Falsch" },
+    { value: true, label: t("question.trueFalse.true") },
+    { value: false, label: t("question.trueFalse.false") },
   ];
 
   return (
@@ -61,7 +63,11 @@ export function TrueFalseQuestion({
 
       <QuestionImage src={question.image_url} alt={question.image_alt} />
 
-      <div className={styles.choices} role="group" aria-label="Aussage bewerten">
+      <div
+        className={styles.choices}
+        role="group"
+        aria-label={t("question.trueFalse.groupAria")}
+      >
         {options.map((option) => {
           let state: "idle" | "selected" | "correct" | "wrong" = "idle";
 
@@ -88,11 +94,13 @@ export function TrueFalseQuestion({
               {option.label}
               {state === "correct" ? (
                 <span className={`${shared.mark} ${shared.markGood}`}>
-                  Richtige Antwort
+                  {t("question.trueFalse.correctAnswer")}
                 </span>
               ) : null}
               {state === "wrong" ? (
-                <span className={`${shared.mark} ${shared.markBad}`}>Falsch</span>
+                <span className={`${shared.mark} ${shared.markBad}`}>
+                  {t("common.incorrect")}
+                </span>
               ) : null}
             </Button>
           );
@@ -103,7 +111,7 @@ export function TrueFalseQuestion({
         feedback={feedback}
         pending={pending}
         error={error}
-        hint="Entscheide, ob die Aussage stimmt."
+        hint={t("question.trueFalse.hint")}
         format={question.format}
         feedbackMode={feedbackMode}
         onContinue={onContinue}

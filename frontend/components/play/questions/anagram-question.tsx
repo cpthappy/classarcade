@@ -7,6 +7,7 @@ import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { saveAnswerLabel } from "@/lib/answer-utils";
+import { useI18n } from "@/lib/i18n/context";
 import type { AnswerGiven } from "@/lib/play-types";
 import type { RendererProps } from "@/lib/renderers";
 
@@ -28,6 +29,7 @@ export function AnagramQuestion({
   onContinue,
   onDraftChange,
 }: RendererProps) {
+  const { t } = useI18n();
   const headingId = useId();
   const isEnd = feedbackMode === "end";
   const [text, setText] = useState(() => (isEnd ? textFromGiven(given) : ""));
@@ -66,10 +68,14 @@ export function AnagramQuestion({
       <QuestionImage src={question.image_url} alt={question.image_alt} />
 
       <div className={styles.scrambledBox}>
-        <span className={styles.scrambledLabel}>Buchstaben</span>
+        <span className={styles.scrambledLabel}>
+          {t("question.anagram.letters")}
+        </span>
         <p
           className={styles.scrambled}
-          aria-label={`Buchstaben: ${scrambled.split("").join(" ")}`}
+          aria-label={t("question.anagram.lettersAria", {
+            letters: scrambled.split("").join(" "),
+          })}
         >
           {scrambled.split("").map((letter, index) => (
             <span key={`${letter}-${index}`} className={styles.letter} aria-hidden="true">
@@ -82,7 +88,7 @@ export function AnagramQuestion({
       <form className={styles.form} onSubmit={submit}>
         <Input
           id={`anagram-${question.ordinal}`}
-          label="Dein Lösungswort"
+          label={t("question.anagram.label")}
           value={text}
           onChange={(event) => {
             onDraftChange?.();
@@ -93,7 +99,7 @@ export function AnagramQuestion({
           autoCapitalize="none"
           spellCheck={false}
           disabled={pending || (!isEnd && feedback !== null)}
-          hint="Bis zu 60 Zeichen."
+          hint={t("question.anagram.hint")}
         />
         {feedback ? null : (
           <Button
@@ -103,15 +109,15 @@ export function AnagramQuestion({
             disabled={pending || text.trim().length === 0 || isSaved}
           >
             {isEnd
-              ? saveAnswerLabel(isSaved, savedText !== null)
-              : "Absenden"}
+              ? saveAnswerLabel(isSaved, savedText !== null, t)
+              : t("common.submitAnswer")}
           </Button>
         )}
       </form>
 
       {feedback ? (
         <p className={styles.solution}>
-          Lösung: <b>{feedback.solution ?? ""}</b>
+          {t("question.solution")} <b>{feedback.solution ?? ""}</b>
         </p>
       ) : null}
 
@@ -119,7 +125,7 @@ export function AnagramQuestion({
         feedback={feedback}
         pending={pending}
         error={error}
-        hint="Bringe die Buchstaben in die richtige Reihenfolge."
+        hint={t("question.anagram.feedbackHint")}
         format={question.format}
         feedbackMode={feedbackMode}
         onContinue={onContinue}

@@ -3,6 +3,7 @@
 import { useId } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n/context";
 
 import styles from "./finish-confirmation.module.css";
 
@@ -21,14 +22,15 @@ export function FinishConfirmation({
   onConfirm,
   onCancel,
 }: FinishConfirmationProps) {
+  const { t } = useI18n();
   const headingId = useId();
   const descriptionId = useId();
   const openText =
     openCount === 0
-      ? "Alle Fragen sind beantwortet."
+      ? t("finish.allAnswered")
       : openCount === 1
-        ? "Eine Frage ist noch offen."
-        : `${openCount} Fragen sind noch offen.`;
+        ? t("finish.oneOpen")
+        : t("finish.someOpen", { count: openCount });
 
   return (
     <section
@@ -38,10 +40,10 @@ export function FinishConfirmation({
       aria-describedby={descriptionId}
     >
       <h2 id={headingId} className={styles.title}>
-        Abgeben?
+        {t("finish.title")}
       </h2>
       <p id={descriptionId} className={styles.text}>
-        {openText} Nach der Abgabe kannst du deine Antworten nicht mehr ändern.
+        {openText} {t("finish.cannotChange")}
       </p>
 
       {error ? (
@@ -52,10 +54,10 @@ export function FinishConfirmation({
 
       <div className={styles.actions}>
         <Button variant="ghost" disabled={pending} autoFocus onClick={onCancel}>
-          Weiter bearbeiten
+          {t("finish.continueEditing")}
         </Button>
         <Button variant="primary" disabled={pending} onClick={onConfirm}>
-          {pending ? "Wird abgegeben …" : "Ja, abgeben"}
+          {pending ? t("finish.submitting") : t("finish.confirm")}
         </Button>
       </div>
     </section>

@@ -1,12 +1,17 @@
 import type { Metadata, Viewport } from "next";
 
 import { PlayExperience } from "@/components/play/play-experience";
+import { getServerLocale } from "@/lib/i18n/server";
+import { translate } from "@/lib/i18n/translate";
 
 import styles from "./page.module.css";
 
-export const metadata: Metadata = {
-  title: "Spiel · Class Arcade",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getServerLocale();
+  return {
+    title: translate(locale, "meta.playTitle"),
+  };
+}
 
 // viewportFit cover macht env(safe-area-inset-*) auf iPhones nutzbar.
 export const viewport: Viewport = {

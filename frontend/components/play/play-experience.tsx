@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { LanguageToggle } from "@/components/language-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { IconChevronLeft, IconChevronRight } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,9 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { apiFetch } from "@/lib/api";
+import { useDocumentTitle, useI18n } from "@/lib/i18n/context";
+import { resolveLocaleTag } from "@/lib/i18n/locale";
+import type { MessageKey } from "@/lib/i18n/translate";
 import type {
   AnswerAck,
   AnswerFeedback,
@@ -41,7 +45,8 @@ const PLAYER_ID_KEY = "classarcade.player.id";
 const PLAYER_NAME_KEY = "classarcade.player.name";
 
 type LoadError = {
-  message: string;
+  key?: MessageKey;
+  text?: string;
   terminal: boolean;
 };
 
@@ -82,6 +87,9 @@ type PlayExperienceProps = {
 };
 
 export function PlayExperience({ gameId }: PlayExperienceProps) {
+  const { locale, t, setPlayOverride } = useI18n();
+  useDocumentTitle(t("meta.playTitle"));
+
   const [snapshot, setSnapshot] = useState<PlaySnapshot | null>(null);
   const [loadError, setLoadError] = useState<LoadError | null>(null);
   const [playerId, setPlayerId] = useState<string | null>(null);
@@ -114,6 +122,13 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
   const returnFocusToFinish = useRef(false);
 
   snapshotRef.current = snapshot;
+
+  const gameUiLocale = resolveLocaleTag(snapshot?.game?.ui_language ?? null);
+
+  useEffect(() => {
+    setPlayOverride(gameUiLocale);
+    return () => setPlayOverride(null);
+  }, [gameUiLocale, setPlayOverride]);
 
   useEffect(() => {
     let id = localStorage.getItem(PLAYER_ID_KEY);
@@ -148,11 +163,11 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
         }
 
         setLoadError({
-          message:
-            body?.error?.message ??
-            (terminal
-              ? "Dieses Spiel ist nicht mehr verfügbar."
-              : "Wir konnten das Spiel nicht laden."),
+          ...(body?.error?.message
+            ? { text: body.error.message }
+            : {
+                key: terminal ? "play.gameUnavailable" : "play.loadFailed",
+              }),
           terminal,
         });
         return;
@@ -172,7 +187,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       }
 
       setLoadError({
-        message: "Wir konnten das Spiel nicht laden. Prüfe deine Verbindung.",
+        key: "play.loadFailedConnection",
         terminal: false,
       });
     }
@@ -329,8 +344,9 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       }
       if (response.status === 404 || response.status === 410) {
         setLoadError({
-          message:
-            body?.error?.message ?? "Dieses Spiel ist nicht mehr verfügbar.",
+          ...(body?.error?.message
+            ? { text: body.error.message }
+            : { key: "play.gameUnavailable" }),
           terminal: true,
         });
       }
@@ -356,9 +372,9 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       response: Response,
       errorBody: ApiErrorBody | null,
       setError: (message: string) => void,
-      fallbackMessage: string,
-      genericHint: string,
-      lockedHint: string,
+      fallbackKey: MessageKey,
+      genericHintKey: MessageKey,
+      lockedHintKey: MessageKey,
     ) => {
       const code = errorBody?.error?.code;
       if (
@@ -367,24 +383,24 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       ) {
         const status = await loadResult();
         if (status !== "finished") {
-          const message = errorBody?.error?.message ?? fallbackMessage;
-          setError(`${message} ${lockedHint}`);
+          const message = errorBody?.error?.message ?? t(fallbackKey);
+          setError(`${message} ${t(lockedHintKey)}`);
         }
         return;
       }
       if (response.status === 404 || response.status === 410) {
         setLoadError({
-          message:
-            errorBody?.error?.message ??
-            "Dieses Spiel ist nicht mehr verfügbar.",
+          ...(errorBody?.error?.message
+            ? { text: errorBody.error.message }
+            : { key: "play.gameUnavailable" }),
           terminal: true,
         });
         return;
       }
       const message = errorBody?.error?.message;
-      setError(message ? `${message} ${genericHint}` : fallbackMessage);
+      setError(message ? `${message} ${t(genericHintKey)}` : t(fallbackKey));
     },
-    [loadResult],
+    [loadResult, t],
   );
 
   const questions = useMemo(
@@ -507,16 +523,16 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
               response,
               body as ApiErrorBody | null,
               setAnswerError,
-              "Die Antwort kam nicht an. Bitte tippe nochmal.",
-              "Bitte tippe nochmal.",
-              "Bitte lade die Seite neu, um dein Ergebnis zu sehen.",
+              "play.answerNotReceived",
+              "play.typeAgain",
+              "play.reloadForResult",
             );
             return;
           }
 
           const ack = body as AnswerAck | null;
           if (!ack?.accepted) {
-            setAnswerError("Die Antwort kam nicht an. Bitte tippe nochmal.");
+            setAnswerError(t("play.answerNotReceived"));
             return;
           }
 
@@ -527,7 +543,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
           setServerAnswered(ack.answered);
           writeExamAnswers(gameId, playerId, next);
           setSavedNotice(
-            existed ? "Änderung gespeichert." : "Antwort gespeichert.",
+            existed ? t("play.changeSaved") : t("play.answerSaved"),
           );
           return;
         }
@@ -540,7 +556,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
         if (!response.ok) {
           setAnswerError(
             (body as ApiErrorBody | null)?.error?.message ??
-              "Die Antwort kam nicht an. Bitte tippe nochmal.",
+              t("play.answerNotReceived"),
           );
           return;
         }
@@ -555,7 +571,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
         writeStoredAnswers(gameId, playerId, next);
         setViewOrdinal(currentQuestion.ordinal);
       } catch {
-        setAnswerError("Die Verbindung war kurz weg. Bitte tippe nochmal.");
+        setAnswerError(t("play.connectionTypeAgain"));
       } finally {
         setPending(false);
       }
@@ -570,6 +586,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       pending,
       playerId,
       playerName,
+      t,
     ],
   );
 
@@ -620,9 +637,9 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
           response,
           body as ApiErrorBody | null,
           setFinishError,
-          "Die Abgabe hat nicht geklappt. Bitte versuche es nochmal.",
-          "Bitte versuche es nochmal.",
-          "Bitte versuche es nochmal.",
+          "play.finishFailed",
+          "play.tryAgain",
+          "play.tryAgain",
         );
         return;
       }
@@ -632,11 +649,11 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       setConfirmingFinish(false);
       setFinishError(null);
     } catch {
-      setFinishError("Die Verbindung war kurz weg. Bitte versuche es nochmal.");
+      setFinishError(t("play.connectionTryAgain"));
     } finally {
       setFinishing(false);
     }
-  }, [finishing, gameId, handleEndFailure, playerId, playerName]);
+  }, [finishing, gameId, handleEndFailure, playerId, playerName, t]);
 
   function join(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -673,6 +690,11 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
     setAnswerError(null);
   }, [currentQuestion]);
 
+  const progressLabel = t("play.progress", {
+    answered: answeredCount,
+    expected,
+  });
+
   return (
     <div className={styles.shell}>
       <header className={styles.bar}>
@@ -685,9 +707,10 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
         <span className={styles.spacer} />
         {joined && snapshot && !loadError && displayScore !== null ? (
           <span className={styles.score} aria-live="polite">
-            {formatPoints(displayScore)}
+            {formatPoints(displayScore, locale)}
           </span>
         ) : null}
+        <LanguageToggle />
         <ThemeToggle />
       </header>
 
@@ -701,9 +724,13 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
         {loadError ? (
           <Card className={styles.card}>
             <h1 className={styles.title}>
-              {loadError.terminal ? "Nicht mehr verfügbar" : "Das hat nicht geklappt"}
+              {loadError.terminal
+                ? t("gamePreview.notAvailable")
+                : t("common.failedTitle")}
             </h1>
-            <p className={styles.lead}>{loadError.message}</p>
+            <p className={styles.lead}>
+              {loadError.text ?? (loadError.key ? t(loadError.key) : "")}
+            </p>
             {loadError.terminal ? null : (
               <Button
                 variant="primary"
@@ -713,14 +740,14 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
                   void loadSnapshot();
                 }}
               >
-                Nochmal versuchen
+                {t("error.retry")}
               </Button>
             )}
           </Card>
         ) : !playerId || !snapshot ? (
           <Card className={styles.card}>
             <p className={styles.lead} role="status">
-              Spiel wird geladen …
+              {t("play.loadingGame")}
             </p>
           </Card>
         ) : isEnd && result ? (
@@ -728,9 +755,9 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
             <ResultView game={snapshot.game} result={result} />
           ) : (
             <Card className={styles.card}>
-              <h1 className={styles.title}>Ergebnis</h1>
+              <h1 className={styles.title}>{t("play.result")}</h1>
               <p className={styles.bigScore}>
-                {formatPoints(result.total_score)}
+                {formatPoints(result.total_score, locale)}
               </p>
             </Card>
           )
@@ -739,33 +766,28 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
             <span className={styles.kicker}>
               {snapshot.game?.title ?? "Class Arcade"}
             </span>
-            <h1 className={styles.title}>Wie heißt du?</h1>
-            <p className={styles.lead}>
-              Dein Name erscheint später in der Auswertung. Sonst brauchst du nichts.
-            </p>
+            <h1 className={styles.title}>{t("play.nameTitle")}</h1>
+            <p className={styles.lead}>{t("play.nameLead")}</p>
             <form className={styles.form} onSubmit={join}>
               <Input
                 id="player-name"
-                label="Dein Name"
+                label={t("play.nameLabel")}
                 value={nameDraft}
                 onChange={(event) => setNameDraft(event.target.value)}
-                placeholder="z. B. Anna"
+                placeholder={t("play.namePlaceholder")}
                 maxLength={40}
                 autoComplete="given-name"
                 autoFocus
               />
               <Button variant="primary" type="submit" className={styles.wide}>
-                Los geht es
+                {t("play.start")}
               </Button>
             </form>
           </Card>
         ) : isEnd && resultCheck === "error" ? (
           <Card className={styles.card}>
-            <h1 className={styles.title}>Das hat nicht geklappt</h1>
-            <p className={styles.lead}>
-              Wir konnten dein Ergebnis nicht laden. Prüfe deine Verbindung und
-              versuche es nochmal.
-            </p>
+            <h1 className={styles.title}>{t("common.failedTitle")}</h1>
+            <p className={styles.lead}>{t("play.resultLoadFailed")}</p>
             <Button
               variant="primary"
               className={styles.wide}
@@ -774,49 +796,42 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
                 setLoadError(null);
               }}
             >
-              Nochmal versuchen
+              {t("error.retry")}
             </Button>
           </Card>
         ) : isEnd && resultCheck !== "done" ? (
           <Card className={styles.card}>
             <p className={styles.lead} role="status">
-              Ergebnis wird geladen …
+              {t("play.resultLoading")}
             </p>
           </Card>
         ) : snapshot.status === "failed" ? (
           <Card className={styles.card}>
-            <h1 className={styles.title}>Das Spiel konnte nicht entstehen</h1>
-            <p className={styles.lead}>
-              Es sind keine Fragen vorhanden. Bitte deine Lehrkraft, ein neues Spiel
-              anzulegen.
-            </p>
+            <h1 className={styles.title}>{t("play.generationFailedTitle")}</h1>
+            <p className={styles.lead}>{t("play.generationFailedLead")}</p>
           </Card>
         ) : !Renderer ? (
           <Card className={styles.card}>
-            <h1 className={styles.title}>Dieser Spieltyp geht hier noch nicht</h1>
-            <p className={styles.lead}>
-              Bitte deine Lehrkraft, ein Quiz zu wählen.
-            </p>
+            <h1 className={styles.title}>{t("play.unsupportedTypeTitle")}</h1>
+            <p className={styles.lead}>{t("play.unsupportedTypeLead")}</p>
           </Card>
         ) : currentQuestion && snapshot.game ? (
           <Card className={styles.card}>
             {snapshot.status === "generating" ? (
               <p className={styles.notice} role="status">
-                Die nächsten Fragen entstehen gerade. Du kannst mit dieser schon
-                anfangen.
+                {t("play.generatingNotice")}
               </p>
             ) : null}
 
             {snapshot.status === "partial" ? (
               <p className={styles.noticeWarm} role="status">
-                Nicht alle Fragen konnten erzeugt werden. Du kannst die vorhandenen
-                spielen.
+                {t("play.partialNotice")}
               </p>
             ) : null}
 
             {generationError ? (
               <p className={styles.error} role="alert">
-                {generationError} Bitte spiele die Fragen, die schon da sind.
+                {generationError} {t("play.playAvailable")}
               </p>
             ) : null}
 
@@ -824,8 +839,11 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
               <div>
                 <span className={styles.kicker}>{snapshot.game.title}</span>
                 <p className={styles.metaLine}>
-                  {snapshot.game.grade_level} · Frage {currentQuestion.ordinal} von{" "}
-                  {expected}
+                  {t("play.metaLine", {
+                    grade: snapshot.game.grade_level,
+                    ordinal: currentQuestion.ordinal,
+                    expected,
+                  })}
                 </p>
               </div>
               {isEnd ? null : <b className={styles.points}>{score}</b>}
@@ -834,7 +852,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
             <Progress
               value={answeredCount}
               max={Math.max(expected, 1)}
-              label={`${answeredCount} von ${expected} beantwortet`}
+              label={progressLabel}
             />
 
             {isEnd ? (
@@ -890,7 +908,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
                     }
                   >
                     <IconChevronLeft />
-                    Zurück
+                    {t("play.back")}
                   </Button>
                   <Button
                     variant="ghost"
@@ -900,7 +918,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
                       nextInExam && goToOrdinal(nextInExam.ordinal)
                     }
                   >
-                    Weiter
+                    {t("common.next")}
                     <IconChevronRight />
                   </Button>
                 </div>
@@ -929,7 +947,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
                         setAnswerError(null);
                       }}
                     >
-                      Abgeben
+                      {t("play.submitExam")}
                     </Button>
                   )}
                 </div>
@@ -943,12 +961,14 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
                 <span className={styles.kicker}>
                   {snapshot.game?.title ?? "Class Arcade"}
                 </span>
-                <h1 className={styles.title}>Geschafft!</h1>
-                <p className={styles.bigScore}>{formatPoints(score)}</p>
+                <h1 className={styles.title}>{t("play.doneTitle")}</h1>
+                <p className={styles.bigScore}>
+                  {formatPoints(score, locale)}
+                </p>
                 <p className={styles.lead}>
-                  Du hast {answeredCount} von {expected} Fragen beantwortet.
+                  {t("play.doneLead", { answered: answeredCount, expected })}
                   {snapshot.status === "partial"
-                    ? " Ein paar Fragen konnten nicht erzeugt werden."
+                    ? t("play.doneLeadPartial")
                     : ""}
                 </p>
               </Card>
@@ -959,21 +979,23 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
           />
         ) : (
           <Card className={styles.card}>
-            <span className={styles.kicker}>{snapshot.game?.title ?? "Class Arcade"}</span>
+            <span className={styles.kicker}>
+              {snapshot.game?.title ?? "Class Arcade"}
+            </span>
             <h1 className={styles.title}>
               {answeredCount === 0
-                ? "Die erste Frage entsteht gerade"
-                : "Die nächsten Fragen entstehen gerade"}
+                ? t("play.waitingFirstTitle")
+                : t("play.waitingNextTitle")}
             </h1>
             <p className={styles.lead}>
               {answeredCount === 0
-                ? "Dein Spiel ist angelegt. Die erste Frage erscheint hier, sobald sie fertig ist."
-                : "Du bist mit den bisherigen Fragen durch. Sobald die nächste da ist, geht es hier weiter."}
+                ? t("play.waitingFirstLead")
+                : t("play.waitingNextLead")}
             </p>
             <Progress
               value={answeredCount}
               max={Math.max(expected, 1)}
-              label={`${answeredCount} von ${expected} beantwortet`}
+              label={progressLabel}
             />
 
             {generationError ? (
@@ -984,7 +1006,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
 
             {stalled ? (
               <p className={styles.noticeWarm} role="status">
-                Das dauert länger als sonst. Bitte sag deiner Lehrkraft Bescheid.
+                {t("play.stalled")}
               </p>
             ) : null}
 
@@ -996,7 +1018,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
                 void loadSnapshot();
               }}
             >
-              Nochmal verbinden
+              {t("gamePreview.reconnect")}
             </Button>
           </Card>
         )}

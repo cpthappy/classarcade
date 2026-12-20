@@ -135,6 +135,188 @@ export const en: Record<TranslationKey, string> = {
   "error.fallback": "An unexpected error occurred.",
   "error.retry": "Try again",
 
+  "answer.saved": "Saved",
+  "answer.saveChanges": "Save changes",
+  "answer.save": "Save answer",
+
+  "common.next": "Next",
+  "common.submitAnswer": "Submit",
+  "common.correct": "Correct",
+  "common.incorrect": "Wrong",
+  "common.onePoint": "One point",
+  "common.noPoint": "No point",
+
+  "play.gameUnavailable": "This game is no longer available.",
+  "play.loadFailed": "We could not load the game.",
+  "play.loadFailedConnection":
+    "We could not load the game. Check your connection.",
+  "play.answerNotReceived":
+    "The answer did not arrive. Please try again.",
+  "play.typeAgain": "Please try again.",
+  "play.reloadForResult":
+    "Please reload the page to see your result.",
+  "play.connectionTypeAgain":
+    "The connection dropped briefly. Please try again.",
+  "play.finishFailed":
+    "The submission did not work. Please try again.",
+  "play.tryAgain": "Please try again.",
+  "play.connectionTryAgain":
+    "The connection dropped briefly. Please try again.",
+  "play.changeSaved": "Change saved.",
+  "play.answerSaved": "Answer saved.",
+  "play.loadingGame": "Loading game…",
+  "play.result": "Result",
+  "play.nameTitle": "What is your name?",
+  "play.nameLead":
+    "Your name will appear in the report later. You do not need anything else.",
+  "play.nameLabel": "Your name",
+  "play.namePlaceholder": "e.g. Anna",
+  "play.start": "Let's go",
+  "play.resultLoadFailed":
+    "We could not load your result. Check your connection and try again.",
+  "play.resultLoading": "Loading result…",
+  "play.generationFailedTitle": "The game could not be generated",
+  "play.generationFailedLead":
+    "There are no questions. Please ask your teacher to create a new game.",
+  "play.unsupportedTypeTitle": "This game type is not supported here yet",
+  "play.unsupportedTypeLead": "Please ask your teacher to choose a quiz.",
+  "play.generatingNotice":
+    "The next questions are being generated. You can start with this one.",
+  "play.partialNotice":
+    "Not all questions could be generated. You can play the ones that are available.",
+  "play.playAvailable": "Please play the questions that are already there.",
+  "play.metaLine": "{grade} · Question {ordinal} of {expected}",
+  "play.progress": "{answered} of {expected} answered",
+  "play.back": "Back",
+  "play.submitExam": "Submit",
+  "play.doneTitle": "All done!",
+  "play.doneLead": "You answered {answered} of {expected} questions.",
+  "play.doneLeadPartial": " A few questions could not be generated.",
+  "play.waitingFirstTitle": "The first question is being generated",
+  "play.waitingNextTitle": "The next questions are being generated",
+  "play.waitingFirstLead":
+    "Your game is ready. The first question will appear here as soon as it is done.",
+  "play.waitingNextLead":
+    "You have finished the questions so far. As soon as the next one arrives, it will continue here.",
+  "play.stalled":
+    "This is taking longer than usual. Please let your teacher know.",
+  "play.answerOptions": "Answer options",
+
+  "exam.overviewAria": "Question overview",
+  "exam.questions": "Questions",
+  "exam.statusGenerating": "is still being generated",
+  "exam.statusAnswered": "answered",
+  "exam.statusOpen": "open",
+  "exam.waiting": "waiting",
+  "exam.itemAria": "Question {ordinal}, {status}",
+
+  "finish.allAnswered": "All questions are answered.",
+  "finish.oneOpen": "One question is still open.",
+  "finish.someOpen": "{count} questions are still open.",
+  "finish.cannotChange":
+    "After submitting, you can no longer change your answers.",
+  "finish.title": "Submit?",
+  "finish.continueEditing": "Keep editing",
+  "finish.submitting": "Submitting…",
+  "finish.confirm": "Yes, submit",
+
+  "leaderboard.title": "Leaderboard",
+  "leaderboard.loading": "Loading leaderboard…",
+  "leaderboard.unavailable":
+    "The leaderboard will appear once your teacher ends the game.",
+  "leaderboard.gone":
+    "The leaderboard is no longer available because the game has expired or no longer exists.",
+  "leaderboard.error":
+    "The leaderboard could not be loaded. Check your connection and tap Refresh.",
+  "leaderboard.empty": "No entries yet.",
+  "leaderboard.rank": "Rank",
+  "leaderboard.name": "Name",
+  "leaderboard.points": "Points",
+  "leaderboard.you": "You",
+  "leaderboard.refresh": "Refresh",
+
+  "result.yourAnswer": "Your answer",
+  "result.correctAnswer": "Correct answer",
+  "result.explanation": "Explanation",
+  "result.unanswered": "Not answered.",
+  "result.clozeItem": "Blank {number}: {value}",
+
+  "feedback.correct": "Correct!",
+  "feedback.incorrect": "Not quite right.",
+  "feedback.onePointForQuestion": "One point for this question",
+  "feedback.noPointForQuestion": "No point for this question",
+  "feedback.total": "Total: {score}",
+  "feedback.savingAnswer": "Saving answer…",
+  "feedback.checkingAnswer": "Checking answer…",
+
+  "question.solution": "Solution:",
+  "question.or": " or ",
+  "question.singleChoice.hint": "Tap the answer that fits.",
+  "question.multiSelect.chooseTwo": "Choose at least two answers.",
+  "question.multiSelect.saved": "Your selection is saved.",
+  "question.multiSelect.saveHint":
+    "Tap Save answer when your selection is ready.",
+  "question.multiSelect.submitHint":
+    "Tap Submit when your selection is ready.",
+  "question.multiSelect.instruction":
+    "Multiple answers are possible. Choose at least two.",
+  "question.multiSelect.selected": "{count} selected",
+  "question.trueFalse.true": "True",
+  "question.trueFalse.false": "False",
+  "question.trueFalse.groupAria": "Judge the statement",
+  "question.trueFalse.correctAnswer": "Correct answer",
+  "question.trueFalse.hint": "Decide whether the statement is true.",
+  "question.cloze.fallback":
+    "This fill-in-the-blank question could not be displayed.",
+  "question.cloze.blank": "Blank {number}",
+  "question.cloze.saved": "Your answer is saved.",
+  "question.cloze.saveHint":
+    "Fill in all blanks, then tap Save answer.",
+  "question.cloze.submitHint":
+    "Fill in all blanks, then tap Submit.",
+  "question.anagram.letters": "Letters",
+  "question.anagram.lettersAria": "Letters: {letters}",
+  "question.anagram.label": "Your solution word",
+  "question.anagram.hint": "Up to 60 characters.",
+  "question.anagram.feedbackHint":
+    "Put the letters in the right order.",
+  "question.shortAnswer.label": "Your answer",
+  "question.shortAnswer.hint":
+    "Up to 60 characters. Capitalisation does not matter.",
+  "question.shortAnswer.feedbackHint":
+    "Type your answer, then tap Submit.",
+  "question.numeric.invalid":
+    "Enter a number, e.g. 42 or 3.5.",
+  "question.numeric.label": "Your number",
+  "question.numeric.hint":
+    "A comma or dot is allowed, e.g. 3.5 or 3,5.",
+  "question.numeric.feedbackHint":
+    "Enter the number, then tap Submit.",
+  "question.ordering.instruction":
+    "Put the items in the right order using the arrows.",
+  "question.ordering.listAria": "Current order",
+  "question.ordering.moveUp": "Move {option} up",
+  "question.ordering.moveDown": "Move {option} down",
+  "question.ordering.submit": "Submit order",
+  "question.ordering.correctOrder": "Correct order",
+  "question.ordering.feedbackHint":
+    "Sort the items from top to bottom.",
+  "question.hotspot.fallback":
+    "This diagram could not be displayed.",
+  "question.hotspot.instruction":
+    "Tap a spot on the diagram. You can also use the sliders with the keyboard.",
+  "question.hotspot.diagramAlt": "Diagram for the question",
+  "question.hotspot.horizontal": "Horizontal",
+  "question.hotspot.vertical": "Vertical",
+  "question.hotspot.solution":
+    "Target area at {x} horizontally and {y} vertically, radius {radius}.",
+  "question.hotspot.feedbackHint":
+    "Choose a spot on the diagram, then tap Submit.",
+  "question.unsupported.notice":
+    "This question cannot be displayed here.",
+  "question.unsupported.hint":
+    "You can skip it and continue with the next question.",
+
   "myGames.lead": "Games you have created on this device.",
   "myGames.loading": "Loading games…",
   "myGames.emptyTitle": "No games yet",

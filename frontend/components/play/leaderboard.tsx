@@ -6,6 +6,7 @@ import { IconRefresh } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api";
+import { useI18n } from "@/lib/i18n/context";
 import type { ApiErrorBody, LeaderboardView } from "@/lib/play-types";
 
 import styles from "./leaderboard.module.css";
@@ -23,6 +24,7 @@ type LeaderboardState =
   | { kind: "error" };
 
 export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
+  const { t } = useI18n();
   const headingId = useId();
   const [state, setState] = useState<LeaderboardState>({ kind: "loading" });
   const [reloadRequest, setReloadRequest] = useState(0);
@@ -90,43 +92,41 @@ export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
   return (
     <Card className={styles.card}>
       <h2 id={headingId} className={styles.title}>
-        Rangliste
+        {t("leaderboard.title")}
       </h2>
 
       {state.kind === "loading" ? (
         <p className={styles.status} role="status">
-          Rangliste wird geladen …
+          {t("leaderboard.loading")}
         </p>
       ) : state.kind === "unavailable" ? (
         <p className={styles.notice} role="status">
-          Die Rangliste erscheint, sobald deine Lehrkraft das Spiel beendet.
+          {t("leaderboard.unavailable")}
         </p>
       ) : state.kind === "gone" ? (
         <p className={styles.notice} role="status">
-          Die Rangliste ist nicht mehr verfügbar, weil das Spiel abgelaufen oder
-          nicht mehr vorhanden ist.
+          {t("leaderboard.gone")}
         </p>
       ) : state.kind === "error" ? (
         <p className={styles.error} role="alert">
-          Die Rangliste konnte nicht geladen werden. Prüfe deine Verbindung und
-          tippe auf Aktualisieren.
+          {t("leaderboard.error")}
         </p>
       ) : state.leaderboard.players.length === 0 ? (
         <p className={styles.status} role="status">
-          Noch keine Einträge.
+          {t("leaderboard.empty")}
         </p>
       ) : (
         <table className={styles.table} aria-labelledby={headingId}>
           <thead>
             <tr>
               <th scope="col" className={`${styles.rank} ${styles.number}`}>
-                Rang
+                {t("leaderboard.rank")}
               </th>
               <th scope="col" className={styles.name}>
-                Name
+                {t("leaderboard.name")}
               </th>
               <th scope="col" className={`${styles.score} ${styles.number}`}>
-                Punkte
+                {t("leaderboard.points")}
               </th>
             </tr>
           </thead>
@@ -143,7 +143,7 @@ export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
                   </td>
                   <th scope="row" className={styles.name}>
                     {player.player_name}
-                    {own ? <span className={styles.you}>Du</span> : null}
+                    {own ? <span className={styles.you}>{t("leaderboard.you")}</span> : null}
                   </th>
                   <td className={`${styles.score} ${styles.number}`}>
                     {player.score}
@@ -162,7 +162,7 @@ export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
           onClick={reload}
         >
           <IconRefresh />
-          Aktualisieren
+          {t("leaderboard.refresh")}
         </Button>
       )}
     </Card>

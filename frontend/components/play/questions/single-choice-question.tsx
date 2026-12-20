@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Answer, type AnswerState } from "@/components/ui/answer";
+import { useI18n } from "@/lib/i18n/context";
 import type { RendererProps } from "@/lib/renderers";
 
 import { QuestionFeedback } from "./question-feedback";
@@ -21,6 +22,7 @@ export function SingleChoiceQuestion({
   onSubmit,
   onContinue,
 }: RendererProps) {
+  const { t } = useI18n();
   const headingId = useId();
   const [selected, setSelected] = useState<number | null>(null);
   const isEnd = feedbackMode === "end";
@@ -90,7 +92,11 @@ export function SingleChoiceQuestion({
 
       <QuestionImage src={question.image_url} alt={question.image_alt} />
 
-      <div className={styles.options} role="group" aria-label="Antwortmöglichkeiten">
+      <div
+        className={styles.options}
+        role="group"
+        aria-label={t("play.answerOptions")}
+      >
         {question.options.map((option, index) => {
           let state: AnswerState = "idle";
 
@@ -115,10 +121,14 @@ export function SingleChoiceQuestion({
             >
               <RichText text={option} format={question.format} inline />
               {state === "correct" ? (
-                <span className={`${shared.mark} ${shared.markGood}`}>Richtig</span>
+                <span className={`${shared.mark} ${shared.markGood}`}>
+                  {t("common.correct")}
+                </span>
               ) : null}
               {state === "wrong" ? (
-                <span className={`${shared.mark} ${shared.markBad}`}>Falsch</span>
+                <span className={`${shared.mark} ${shared.markBad}`}>
+                  {t("common.incorrect")}
+                </span>
               ) : null}
             </Answer>
           );
@@ -129,7 +139,7 @@ export function SingleChoiceQuestion({
         feedback={feedback}
         pending={pending}
         error={error}
-        hint="Tippe auf die Antwort, die passt."
+        hint={t("question.singleChoice.hint")}
         format={question.format}
         feedbackMode={feedbackMode}
         onContinue={onContinue}
