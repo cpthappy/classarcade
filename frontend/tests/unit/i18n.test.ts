@@ -4,6 +4,7 @@ import {
   intlLocale,
   localeFromAcceptLanguage,
   localeFromBrowserLanguages,
+  localeFromCookieHeader,
   resolveLocaleTag,
 } from "@/lib/i18n/locale";
 import { translate } from "@/lib/i18n/translate";
@@ -34,6 +35,13 @@ describe("Spracherkennung", () => {
     expect(localeFromBrowserLanguages(["fr-FR"])).toBe("de");
     expect(localeFromBrowserLanguages([])).toBe("de");
     expect(localeFromBrowserLanguages(undefined)).toBe("de");
+  });
+
+  it("liest die gespiegelte Sprache aus dem Cookie-Header", () => {
+    expect(localeFromCookieHeader("classarcade.locale=en; other=1")).toBe("en");
+    expect(localeFromCookieHeader("other=1")).toBeNull();
+    expect(localeFromCookieHeader("classarcade.locale=fr")).toBeNull();
+    expect(localeFromCookieHeader(null)).toBeNull();
   });
 
   it("liefert die Intl-Locale für Deutsch und Englisch", () => {

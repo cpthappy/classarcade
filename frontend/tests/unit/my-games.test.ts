@@ -91,8 +91,9 @@ describe("my-games", () => {
     expect(isExpired("kein datum", now)).toBe(false);
   });
 
-  it("formatiert das Datum deutsch", () => {
+  it("formatiert das Datum deutsch und englisch", () => {
     expect(formatGameDate("2026-12-16T10:00:00Z")).toBe("16.12.2026");
+    expect(formatGameDate("2026-12-16T10:00:00Z", "en")).toBe("16/12/2026");
     expect(formatGameDate("kein datum")).toBe("");
   });
 });
