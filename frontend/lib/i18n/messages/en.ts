@@ -285,6 +285,7 @@ export const en: Record<TranslationKey, string> = {
     "Your name will appear in the report later. You do not need anything else.",
   "play.nameLabel": "Your name",
   "play.namePlaceholder": "e.g. Anna",
+  "play.nameRequired": "Please enter your name.",
   "play.start": "Let's go",
   "play.resultLoadFailed":
     "We could not load your result. Check your connection and try again.",

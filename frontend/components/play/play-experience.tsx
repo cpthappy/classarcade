@@ -97,6 +97,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [playerName, setPlayerName] = useState("");
   const [nameDraft, setNameDraft] = useState("");
+  const [nameError, setNameError] = useState<MessageKey | null>(null);
   const [answers, setAnswers] = useState<Record<number, StoredAnswer>>({});
   const [endAnswers, setEndAnswers] = useState<Record<number, AnswerGiven>>({});
   const [result, setResult] = useState<FinishResult | null>(null);
@@ -655,9 +656,11 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
     event.preventDefault();
     const clean = nameDraft.trim().slice(0, 40);
     if (!clean) {
+      setNameError("play.nameRequired");
       return;
     }
 
+    setNameError(null);
     localStorage.setItem(PLAYER_NAME_KEY, clean);
     setPlayerName(clean);
   }
@@ -767,12 +770,23 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
                 id="player-name"
                 label={t("play.nameLabel")}
                 value={nameDraft}
-                onChange={(event) => setNameDraft(event.target.value)}
+                onChange={(event) => {
+                  setNameDraft(event.target.value);
+                  if (nameError) {
+                    setNameError(null);
+                  }
+                }}
                 placeholder={t("play.namePlaceholder")}
                 maxLength={40}
                 autoComplete="given-name"
                 autoFocus
+                aria-invalid={nameError ? true : undefined}
               />
+              {nameError ? (
+                <p className={styles.error} role="alert">
+                  {t(nameError)}
+                </p>
+              ) : null}
               <Button variant="primary" type="submit" className={styles.wide}>
                 {t("play.start")}
               </Button>

@@ -288,6 +288,7 @@ export const de = {
     "Dein Name erscheint später in der Auswertung. Sonst brauchst du nichts.",
   "play.nameLabel": "Dein Name",
   "play.namePlaceholder": "z. B. Anna",
+  "play.nameRequired": "Bitte gib deinen Namen ein.",
   "play.start": "Los geht es",
   "play.resultLoadFailed":
     "Wir konnten dein Ergebnis nicht laden. Prüfe deine Verbindung und versuche es nochmal.",

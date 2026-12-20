@@ -74,6 +74,47 @@ describe("PlayExperience", () => {
     vi.unstubAllGlobals();
   });
 
+  it("zeigt eine Meldung, wenn der Name fehlt", async () => {
+    const user = userEvent.setup();
+    localStorage.removeItem("classarcade.player.name");
+    const next = question({
+      ordinal: 1,
+      type: "single_choice",
+      prompt: "Welche Farbe hat der Himmel?",
+      options: ["Blau", "Grün"],
+    });
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === `/api/games/${GAME_ID}/play`) {
+        return okResponse(snapshot([next]));
+      }
+      throw new Error(`Unerwartete Anfrage: ${url}`);
+    });
+
+    render(<PlayExperience gameId={GAME_ID} />);
+
+    const input = await screen.findByLabelText("Dein Name");
+    await user.click(screen.getByRole("button", { name: "Los geht es" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Bitte gib deinen Namen ein.",
+    );
+    expect(input).toHaveAttribute("aria-invalid", "true");
+
+    await user.type(input, "   ");
+    await user.click(screen.getByRole("button", { name: "Los geht es" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Bitte gib deinen Namen ein.",
+    );
+
+    await user.clear(input);
+    await user.type(input, "Mia");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Los geht es" }));
+    expect(
+      await screen.findByRole("heading", { name: "Welche Farbe hat der Himmel?" }),
+    ).toBeInTheDocument();
+  });
+
   it("überspringt eine unbekannte Frage und zeigt die nächste", async () => {
     const user = userEvent.setup();
     const unknown = question({
