@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 
-import { IconChevronRight, IconExam, IconPlus, IconQuiz } from "@/components/icons";
+import {
+  IconChevronRight,
+  IconExam,
+  IconHomework,
+  IconPlus,
+  IconQuiz,
+} from "@/components/icons";
 import { useI18n } from "@/lib/i18n/context";
 import { getMode } from "@/lib/modes";
 
@@ -10,6 +16,7 @@ import styles from "./page.module.css";
 
 const quiz = getMode("quiz");
 const exam = getMode("probeklausuren");
+const homework = getMode("hausaufgaben");
 
 export default function Home() {
   const { t } = useI18n();
@@ -62,6 +69,22 @@ export default function Home() {
                 {t(exam.descriptionKey)}
               </span>
               <span className={styles.modeDetail}>{t(exam.detailKey)}</span>
+            </span>
+            <span className={styles.modeArrow} aria-hidden="true">
+              <IconChevronRight />
+            </span>
+          </Link>
+
+          <Link className={styles.modeCard} href={homework.href}>
+            <span className={`${styles.modeIcon} ${styles.homeworkIcon}`} aria-hidden="true">
+              <IconHomework />
+            </span>
+            <span className={styles.modeText}>
+              <span className={styles.modeName}>{t(homework.nameKey)}</span>
+              <span className={styles.modeDescription}>
+                {t(homework.descriptionKey)}
+              </span>
+              <span className={styles.modeDetail}>{t(homework.detailKey)}</span>
             </span>
             <span className={styles.modeArrow} aria-hidden="true">
               <IconChevronRight />

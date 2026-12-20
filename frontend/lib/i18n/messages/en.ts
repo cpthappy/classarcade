@@ -56,7 +56,7 @@ export const en: Record<TranslationKey, string> = {
   "home.hint": "First question in under 3 seconds.",
   "home.modesTitle": "Which mode fits your lesson?",
   "home.modesLead":
-    "Both modes run on phones and give you a class report afterwards.",
+    "All modes run on phones and give you a class report afterwards.",
 
   "create.breadcrumbNewGame": "New game",
   "create.quiz.title": "What should your class play today?",

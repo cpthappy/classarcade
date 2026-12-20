@@ -54,7 +54,7 @@ export const de = {
   "home.hint": "Erste Frage in unter 3 Sekunden.",
   "home.modesTitle": "Welcher Modus passt zur Stunde?",
   "home.modesLead":
-    "Beide Modi laufen am Handy und liefern dir danach eine Auswertung für die Klasse.",
+    "Alle Modi laufen am Handy und liefern dir danach eine Auswertung für die Klasse.",
 
   "create.breadcrumbNewGame": "Neues Spiel",
   "create.quiz.title": "Was soll deine Klasse heute spielen?",
