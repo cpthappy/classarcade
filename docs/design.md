@@ -125,14 +125,20 @@ beide Ansichten.
 - **Symbol:** eigene Linienzeichnung, 20 px, `currentColor`. Kein Iconpaket.
 - **Materialien:** gestrichelte Fläche in `--surface-2`, eine Datei auswählen (PDF, DOCX, TXT, MD, maximal 5 MB), gewählte Datei mit Name und Größe, dazu ein Linkfeld für Website oder YouTube. Eine gewählte Datei hat Vorrang vor dem Link.
 - **Teilen:** Linkfeld mit Kopierknopf, QR Platzhalter mit Beschriftung. Der Auswertungslink ist standardmäßig geblurrt und nicht auswählbar, dazu die Knöpfe Anzeigen und Verbergen, Kopieren und In neuem Tab öffnen. Kopieren und Öffnen gehen auch im geblurrten Zustand.
-- **Schritte:** nummerierte Abschnitte im Formular. Quiz: `1 · Thema`, `2 · Klassenstufe`, `3 · Anzahl Fragen`, `4 · Schwierigkeit`, `5 · Fragetypen`, `6 · Kurzmodus`, `7 · Quelle (optional)`. Probeklausuren: `1 · Thema`, `2 · Klassenstufe`, `3 · Schwierigkeit`, `4 · Fragetypen`, `5 · Kurzmodus`, `6 · Materialien`.
-- **Schwierigkeit, Fragetypen, Kurzmodus:** Chips als Auswahl. Schwierigkeit einfach (Leicht, Mittel, Schwer, Vorgabe Mittel), Fragetypen mehrfach (Eine Antwort, Mehrfachauswahl, Sortieren, Anagramm, Richtig oder falsch, Lückentext, Vorgabe Eine Antwort, mindestens einer), Kurzmodus Aus oder An (Vorgabe Aus).
+- **Felder:** beschriftete Abschnitte ohne Schrittnummern, mit Trennlinien gegliedert. Quiz: Thema, Klassenstufe, Anzahl Fragen, Schwierigkeit, Fragetypen, Kurzmodus, Quelle (optional). Probeklausuren und Hausaufgaben: Thema, Klassenstufe, Schwierigkeit, Fragetypen, Kurzmodus, Materialien. Ohne Quiz entfällt die Anzahl Fragen, die Schwierigkeit nimmt dann die volle Breite ein.
+- **Schwierigkeit und Fragetypen:** Schwierigkeit als Segmentumschalter (Leicht, Mittel, Schwer, Vorgabe Mittel). Fragetypen als Chips, mehrfach wählbar (Eine Antwort, Mehrfachauswahl, Sortieren, Anagramm, Richtig oder falsch, Lückentext, Vorgabe Eine Antwort, mindestens einer).
+- **Schalter:** Pille als Spur (52 x 30 px) mit rundem Knopf. Aus: `--line-strong`, An: `--primary`, Zustand über `aria-checked`. Die Trefferfläche ist mindestens 44 px hoch, auch wenn die sichtbare Spur kleiner ist. Verwendung: Kurzmodus (Aus oder An, Vorgabe Aus), Label und Hinweis links, Schalter rechts.
 - **Anzahl Fragen:** Zähler mit 1 bis 10, Vorgabe aus dem Modus, Trefferfläche 44 px.
-- **Vorschau:** Karte rechts, gleich hoch wie das Formular, mit Modus, Klassenstufe, Thema und einem Satz Erklärung.
+- **Vorschau:** Kachel rechts, gleich hoch wie das Formular, mit der Überschrift „Dein Spiel“, Modus und Klassenstufe, Thema, darunter eine Zusammenfassung der gewählten Felder (Fragen, Schwierigkeit, Fragetyp, Kurzmodus, Quelle) und die Hauptaktion unten bündig mit dem Formular.
 - **Eingabe:** `--surface`, 1 px `--line-strong`, Radius `--r-sm`. Label sichtbar darüber.
 - **Antwort:** `--surface`, 1 px `--line`, Radius `--r-sm`, links Buchstabe in eigener Farbe. Gewählt: Ring in `--primary`. Richtig: `--good-soft` und `--good`. Falsch: `--bad-soft` und `--bad`.
 - **Rückmeldung:** Fläche `--good-soft` oder `--bad-soft`, linker Rand 3 px, immer mit Wort.
+- **Fragenübersicht:** Nummernknöpfe ab 44 px mit sichtbarem Statuswort („beantwortet“/„offen“), aktuelle Frage hervorgehoben; im Prüfungsmodus immer sichtbar.
+- **Bestätigung:** Panel mit Frage, Hinweis auf offene Fragen, Nebenaktion „Weiter bearbeiten“ und Hauptaktion „Ja, abgeben“; Escape bricht ab.
+- **Ergebnisliste:** Karte je Frage mit Richtig/Falsch als Wort, eigener Antwort, richtiger Antwort, Erklärung in RichText und Punkten; auf breiten Ansichten mit Platz für die Rangliste.
+- **Rangliste:** Karte mit Tabelle aus Rang, Name und Punkten, Zahlen rechtsbündig. Eigener Eintrag mit Fläche `--primary-soft`, linker Kante `--primary`, Fettschrift und Kennzeichen „Du“. Auf dem Handy nach der Zusammenfassung, ab 860 px in der Seitenspalte. Solange die Lehrkraft das Spiel nicht beendet hat, Hinweis und Nebenaktion „Aktualisieren“, kein Polling.
 - **Reicher Text:** Fragen, Optionen und Erklärungen werden als Markdown mit Formeln (`$...$`, `$$...$$`, KaTeX) gerendert, `format: plain` bleibt reiner Text mit Zeilenumbrüchen. Code auf `--surface-2` mit `--line`, Formeln laufen auf dem Handy waagerecht scrollbar, nie über den Rand. Kein rohes HTML aus Modell Ausgaben, Bilder werden nicht geladen, nur der Alternativtext erscheint.
+- **Fragebild:** 4:3-Rahmen in `--surface-2` mit 1 px `--line` und Radius `--r-sm`, Bild mit `object-fit: contain`, volle Breite der Karte auch bei 360 px Breite, kein Layoutsprung beim Laden. Steht unter dem Prompt und vor einem Diagramm, auch bei Hotspot-Fragen (getippt wird weiter im Diagramm). Alternativtext aus `image_alt`, Rückfall „Bild zur Frage“. Upload in der Vorschau pro Frage: Dateiauswahl (JPEG, PNG, WebP, maximal 2 MB), Dateiname und Größe, Alternativtext als Pflichtfeld (maximal 300 Zeichen), Fortschritt und Fehlermeldung nach Abschnitt 5. Ersetzen erzeugt eine neue Versions-URL; kein Entfernen.
 - **Kachel:** `--surface`, Label oben, große Zahl, eine Zeile darunter.
 - **Tabelle:** Kopfzeile `--muted`, dünne Linien, Zahlen rechtsbündig.
 - **Fortschritt:** 6 px, Fläche `--line`, Füllung `--primary`.
@@ -196,7 +202,7 @@ Ist die Generierung nicht konfiguriert, zeigt `/create` die Meldung des Backends
 | `/game/{id}` | Vorschau, Link, QR Code, geheimer Auswertungslink | C |
 | `/game/demo` | Demo der Teilen Seite: Link und QR Platzhalter, Teil des Erstell Ablaufs | C |
 | `/results/{token}` | Teilnahme, Punkte, schwere Fragen | C |
-| `/play/{id}` | Name, Fragen, Rückmeldung, Punkte | B |
+| `/play/{id}` | Name, Fragen, Rückmeldung, Punkte; im Modus `end` Übersicht, Abgeben und Ergebnis | B |
 
 Gemeinsame Bausteine gehören beiden Streams. Änderungen daran gehen durch beide.
 
@@ -220,7 +226,7 @@ zeigen immer auf `joinclassarcade.com`.
 4. Nichts unter `0.68rem`, keine kursive Schrift, zwei Familien.
 5. Fokus immer sichtbar.
 6. Bewegung in der Oberfläche höchstens 200 ms. Der Hintergrund darf langsam und leise wandern, bei reduzierter Bewegung ist beides aus.
-7. Keine Bilder. Verläufe nur für Marke und leisen Hintergrund. Symbole nur als eigener kleiner Satz Linienzeichnungen.
+7. Keine dekorativen Bilder. Hochgeladene Fragebilder sind erlaubt und stehen im Fragebild-Rahmen mit Alternativtext und ohne Layoutsprung. Verläufe nur für Marke und leisen Hintergrund. Symbole nur als eigener kleiner Satz Linienzeichnungen.
 8. Neue Bausteine: Eintrag hier und Beispiel in `design.html`.
 9. Token ändern: `design.md`, `design.html` und `globals.css` im selben PR.
 10. Abnahme durch beide Frontendbereiche.

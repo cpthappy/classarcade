@@ -266,39 +266,42 @@ async def close_game(
 ) -> CloseResponse:
     if game.closed_at is None:
         game.closed_at = datetime.now(UTC)
-        # Offene Probeklausur-Teilnahmen gelten mit dem Schließen als abgegeben.
-        await session.execute(
-            update(GamePlayer)
-            .where(
-                GamePlayer.game_id == game.id,
-                GamePlayer.finished_at.is_(None),
-            )
-            .values(finished_at=game.closed_at)
-        )
-        participants = (
+        if game.feedback == "end":
+            # Offene Probeklausur-Teilnahmen gelten mit dem Schließen als abgegeben.
             await session.execute(
-                select(Answer.player_id, Answer.player_name)
-                .where(Answer.game_id == game.id)
-                .distinct()
+                update(GamePlayer)
+                .where(
+                    GamePlayer.game_id == game.id,
+                    GamePlayer.finished_at.is_(None),
+                )
+                .values(finished_at=game.closed_at)
             )
-        ).all()
-        known = set(
-            (
+            participants = (
                 await session.execute(
-                    select(GamePlayer.player_id).where(GamePlayer.game_id == game.id)
+                    select(Answer.player_id, Answer.player_name)
+                    .where(Answer.game_id == game.id)
+                    .distinct()
+                    .order_by(Answer.player_id, Answer.player_name)
                 )
-            ).scalars()
-        )
-        for player_id, player_name in participants:
-            if player_id not in known:
-                session.add(
-                    GamePlayer(
-                        game_id=game.id,
-                        player_id=player_id,
-                        player_name=player_name,
-                        finished_at=game.closed_at,
+            ).all()
+            known = set(
+                (
+                    await session.execute(
+                        select(GamePlayer.player_id).where(GamePlayer.game_id == game.id)
                     )
-                )
+                ).scalars()
+            )
+            for player_id, player_name in participants:
+                if player_id not in known:
+                    known.add(player_id)
+                    session.add(
+                        GamePlayer(
+                            game_id=game.id,
+                            player_id=player_id,
+                            player_name=player_name,
+                            finished_at=game.closed_at,
+                        )
+                    )
         await session.commit()
         bus.publish(
             game.id,

@@ -13,6 +13,7 @@ const GAME: PublicGame = {
   content_language: "de",
   ui_language: "de",
   grade_level: "Klasse 7",
+  feedback: "immediate",
   questions: [],
 };
 
@@ -29,6 +30,8 @@ const QUESTION: PublicQuestion = {
   format: "markdown",
   diagram_svg: null,
   alt_text: null,
+  image_url: null,
+  image_alt: null,
 };
 
 const FEEDBACK: AnswerFeedback = {
@@ -38,8 +41,12 @@ const FEEDBACK: AnswerFeedback = {
   correct_order: null,
   solution: null,
   correct_value: null,
+  accepted_answers: null,
+  tolerance: null,
   correct_blanks: null,
   blank_results: null,
+  correct_right_id: null,
+  correct_hotspot: null,
   explanation: "Weil $x^2$ gilt.",
   points: 1,
   total_score: 1,
@@ -111,6 +118,7 @@ describe("RichText", () => {
         error={null}
         onSubmit={vi.fn()}
         onContinue={vi.fn()}
+        onSkip={vi.fn()}
       />,
     );
 

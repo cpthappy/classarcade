@@ -1,0 +1,50 @@
+.quiz {
+  display: grid;
+  gap: var(--s-4);
+  touch-action: manipulation;
+}
+
+.prompt {
+  font-size: 1.2rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  scroll-margin-top: var(--s-4);
+}
+
+.form {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.submit {
+  width: 100%;
+}
+
+@media (max-width: 860px) {
+  .submit {
+    position: sticky;
+    bottom: calc(var(--s-4) + env(safe-area-inset-bottom, 0px));
+    z-index: 2;
+  }
+}
+
+.solution {
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.solutionLabel {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.solution b {
+  font-weight: 700;
+}

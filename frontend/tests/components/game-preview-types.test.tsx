@@ -15,7 +15,7 @@ const TOKEN = "geheim-token";
 function readyView(): FullGameView {
   return {
     status: "ready",
-    expected_question_count: 5,
+    expected_question_count: 8,
     missing_ordinals: [],
     created_at: "2026-12-16T10:00:00Z",
     expires_at: "2026-12-23T10:00:00Z",
@@ -76,6 +76,37 @@ function readyView(): FullGameView {
           explanation: "Pflanzen nehmen Wasser auf.",
           time_limit_seconds: 20,
         },
+        {
+          ordinal: 6,
+          type: "short_answer",
+          prompt: "Nenne das Gas.",
+          options: null,
+          accepted_answers: ["Sauerstoff", "O2"],
+          explanation: "Sauerstoff entsteht dabei.",
+          time_limit_seconds: 20,
+        },
+        {
+          ordinal: 7,
+          type: "numeric",
+          prompt: "Berechne 6 mal 7.",
+          options: null,
+          correct_value: 42,
+          tolerance: 0.5,
+          explanation: "Das Produkt ist 42.",
+          time_limit_seconds: 20,
+        },
+        {
+          ordinal: 8,
+          type: "hotspot",
+          prompt: "Tippe auf das Blatt.",
+          options: null,
+          diagram_svg:
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="10"/></svg>',
+          alt_text: "Diagramm einer Pflanze",
+          hotspot: { x: 0.5, y: 0.5, radius: 0.1 },
+          explanation: "Der Zielbereich ist markiert.",
+          time_limit_seconds: 20,
+        },
       ],
     },
   };
@@ -98,7 +129,7 @@ describe("GamePreview mit allen Fragetypen", () => {
     vi.unstubAllGlobals();
   });
 
-  it("stellt alle sechs Fragetypen dar", async () => {
+  it("stellt alle Fragetypen dar", async () => {
     saveResultToken(GAME_ID, TOKEN);
     vi.mocked(fetch).mockResolvedValue(okResponse(readyView()));
 
@@ -110,6 +141,9 @@ describe("GamePreview mit allen Fragetypen", () => {
     expect(screen.getByText("Anagramm")).toBeInTheDocument();
     expect(screen.getByText("Richtig oder falsch")).toBeInTheDocument();
     expect(screen.getByText("Lückentext")).toBeInTheDocument();
+    expect(screen.getByText("Kurzantwort")).toBeInTheDocument();
+    expect(screen.getByText("Zahl")).toBeInTheDocument();
+    expect(screen.getByText("Hotspot")).toBeInTheDocument();
 
     expect(screen.getByText("Mehr als eine Antwort ist richtig.")).toBeInTheDocument();
     expect(screen.getByText("Richtige Reihenfolge")).toBeInTheDocument();
@@ -121,5 +155,12 @@ describe("GamePreview mit allen Fragetypen", () => {
     expect(screen.getByText("Lücke 2")).toBeInTheDocument();
     expect(screen.getAllByText("Wasser").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Sauerstoff").length).toBeGreaterThan(0);
+    expect(screen.getByText("Akzeptierte Antworten")).toBeInTheDocument();
+    expect(screen.getByText("Sauerstoff oder O2")).toBeInTheDocument();
+    expect(screen.getByText("42 ± 0,5")).toBeInTheDocument();
+    expect(screen.getByText("Zielbereich")).toBeInTheDocument();
+    expect(
+      screen.getByText("x 50 %, y 50 %, Radius 10 %"),
+    ).toBeInTheDocument();
   });
 });

@@ -70,7 +70,7 @@ async def _finish_result(
             total_score,
             game.id,
         )
-        for answer in sorted(answers, key=lambda row: row.item_ref)
+        for answer in sorted(answers, key=lambda row: int(row.item_ref[1:]))
         if int(answer.item_ref[1:]) in questions
     ]
     return FinishResult(
@@ -210,7 +210,6 @@ async def leaderboard(
                 "items": set(),
             },
         )
-        entry["name"] = answer.player_name
         entry["score"] += answer.points
         entry["items"].add(answer.item_ref)
 
@@ -221,7 +220,7 @@ async def leaderboard(
             )
         ).scalars().all()
         for participant in participants:
-            stats.setdefault(
+            entry = stats.setdefault(
                 participant.player_id,
                 {
                     "id": participant.player_id,
@@ -230,6 +229,7 @@ async def leaderboard(
                     "items": set(),
                 },
             )
+            entry["name"] = participant.player_name
 
     ordered = sorted(
         stats.values(), key=lambda entry: (-entry["score"], entry["name"])

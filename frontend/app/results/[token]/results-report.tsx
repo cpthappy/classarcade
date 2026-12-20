@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
+import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { PageHead } from "@/components/page-head";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,8 @@ import { Tile } from "@/components/ui/tile";
 import type { QuestionType, Skill } from "@/lib/play-types";
 import {
   fillCloze,
+  formatDecimal,
+  formatPercent,
   normalizeQuestionType,
   questionTypeLabel,
 } from "@/lib/question-display";
@@ -35,7 +38,10 @@ type PlayerAnswer = {
   given_order: number[] | null;
   given_text: string | null;
   given_value: boolean | null;
+  given_number?: number | null;
   given_blanks: number[] | null;
+  given_x?: number | null;
+  given_y?: number | null;
   correct: boolean;
   points: number;
 };
@@ -61,7 +67,12 @@ type ResultQuestion = {
   solution: string | null;
   text: string | null;
   blanks: string[][] | null;
-  correct_value: boolean | null;
+  correct_value: boolean | number | null;
+  accepted_answers?: string[] | null;
+  tolerance?: number | null;
+  hotspot?: { x: number; y: number; radius: number } | null;
+  image_url?: string | null;
+  image_alt?: string | null;
   correct_blanks: number[] | null;
   blank_counts: number[][] | null;
   explanation: string;
@@ -143,13 +154,6 @@ async function loadResults(token: string): Promise<ResultsView> {
   return (await response.json()) as ResultsView;
 }
 
-function formatNumber(value: number, digits = 0): string {
-  return new Intl.NumberFormat("de-DE", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: digits,
-  }).format(value);
-}
-
 function formatDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
@@ -220,6 +224,31 @@ function correctAnswerText(question: ResultQuestion): string {
     return "Keine Lösung";
   }
 
+  if (type === "short_answer") {
+    const accepted = question.accepted_answers ?? [];
+    return accepted.length > 0 ? accepted.join(" oder ") : "Keine Lösung";
+  }
+
+  if (type === "numeric") {
+    if (typeof question.correct_value !== "number") {
+      return "Keine Lösung";
+    }
+    const tolerance = question.tolerance ?? null;
+    return `${formatDecimal(question.correct_value)}${
+      tolerance !== null && tolerance > 0
+        ? ` ± ${formatDecimal(tolerance)}`
+        : ""
+    }`;
+  }
+
+  if (type === "hotspot") {
+    const target = question.hotspot;
+    if (!target) {
+      return "Keine Lösung";
+    }
+    return `x ${formatPercent(target.x)}, y ${formatPercent(target.y)}, Radius ${formatPercent(target.radius)}`;
+  }
+
   // cloze: den Lückentext mit den richtigen Optionen füllen.
   const blanks = question.blanks ?? [];
   const choices = (question.correct_blanks ?? []).map(
@@ -279,6 +308,22 @@ function givenAnswerText(question: ResultQuestion, answer: PlayerAnswer): string
     return "Keine Antwort";
   }
 
+  if (type === "short_answer") {
+    return answer.given_text ?? "Keine Antwort";
+  }
+
+  if (type === "numeric") {
+    return typeof answer.given_number === "number"
+      ? formatDecimal(answer.given_number)
+      : "Keine Antwort";
+  }
+
+  if (type === "hotspot") {
+    return typeof answer.given_x === "number" && typeof answer.given_y === "number"
+      ? `x ${formatPercent(answer.given_x)}, y ${formatPercent(answer.given_y)}`
+      : "Keine Antwort";
+  }
+
   // cloze: den Lückentext mit den gewählten Optionen füllen.
   const blanks = question.blanks ?? [];
   const chosen = answer.given_blanks ?? [];
@@ -325,7 +370,7 @@ function OptionRow({
           <RichText text={label} format={format} inline />
           {showCorrectTag ? <span className={styles.correctTag}>richtig</span> : null}
         </span>
-        <span className={styles.optionCount}>{formatNumber(count)}×</span>
+        <span className={styles.optionCount}>{formatDecimal(count)}×</span>
       </div>
       <div className={styles.optionBar} aria-hidden="true">
         <span
@@ -475,7 +520,7 @@ function QuestionDistribution({
       </div>
     );
   } else {
-    // anagram und Rückfall: nur richtig und falsch.
+    // anagram, short_answer, numeric, hotspot und Rückfall: nur richtig und falsch.
     body = (
       <div
         className={styles.bar}
@@ -644,18 +689,18 @@ export function ResultsReport({ token }: ResultsReportProps) {
       <section className={styles.tiles} aria-label="Überblick">
         <Tile
           label="Teilgenommen"
-          value={formatNumber(players.length)}
-          note={`${formatNumber(totalAnswered)} Antworten`}
+          value={formatDecimal(players.length)}
+          note={`${formatDecimal(totalAnswered)} Antworten`}
         />
         <Tile
           label="Ø Punkte"
-          value={averageScore === null ? "—" : formatNumber(averageScore, 1)}
+          value={averageScore === null ? "—" : formatDecimal(averageScore, 1)}
           unit={`von ${questions.length}`}
           note={averageScore === null ? "noch keine Antworten" : "im Schnitt"}
         />
         <Tile
           label="Richtig gesamt"
-          value={formatNumber(totalCorrect)}
+          value={formatDecimal(totalCorrect)}
           unit={`von ${totalAnswered}`}
           note={
             totalAnswered > 0
@@ -721,15 +766,15 @@ export function ResultsReport({ token }: ResultsReportProps) {
                       <td className={styles.rank}>{index + 1}</td>
                       <td className={styles.name}>{player.player_name}</td>
                       <td data-label="Punkte">
-                        <b>{formatNumber(player.score)}</b>
+                        <b>{formatDecimal(player.score)}</b>
                       </td>
                       <td data-label="Richtig" className={styles.good}>
-                        {formatNumber(player.correct)}
+                        {formatDecimal(player.correct)}
                       </td>
                       <td data-label="Falsch" className={wrong > 0 ? styles.bad : undefined}>
-                        {formatNumber(wrong)}
+                        {formatDecimal(wrong)}
                       </td>
-                      <td data-label="Ohne Antwort">{formatNumber(open)}</td>
+                      <td data-label="Ohne Antwort">{formatDecimal(open)}</td>
                       <td data-label="Quote">{percent(rate)}</td>
                     </tr>
                   );
@@ -757,7 +802,7 @@ export function ResultsReport({ token }: ResultsReportProps) {
                   <div className={styles.perPlayerName}>
                     <span>{player.player_name}</span>
                     <span className={styles.perPlayerScore}>
-                      {formatNumber(player.score)} Punkte
+                      {formatDecimal(player.score)} Punkte
                     </span>
                   </div>
                   <div className={styles.perPlayerBody}>
@@ -876,6 +921,8 @@ export function ResultsReport({ token }: ResultsReportProps) {
                   <h3 className={styles.prompt}>
                     <RichText text={question.prompt} format={question.format} inline />
                   </h3>
+
+                  <QuestionImage src={question.image_url} alt={question.image_alt} />
 
                   <p className={styles.correct}>
                     <span className={styles.correctLabel}>Richtige Antwort</span>

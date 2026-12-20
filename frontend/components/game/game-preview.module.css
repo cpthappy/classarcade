@@ -124,10 +124,18 @@
 
 .questions {
   display: grid;
-  gap: var(--s-4);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.questionItem {
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--line);
+}
+
+.questionItem + .questionItem {
+  margin-top: var(--s-5);
 }
 
 .question {
@@ -136,10 +144,10 @@
 }
 
 .missing {
-  border-style: dashed;
-  border-color: var(--line-strong);
+  padding: var(--s-4);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-sm);
   background: var(--surface-2);
-  box-shadow: none;
 }
 
 .questionHead {
@@ -381,9 +389,3 @@
   text-transform: uppercase;
 }
 
-@media (min-width: 900px) {
-  .questions {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
-}

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 
+import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import type { RendererProps } from "@/lib/renderers";
@@ -14,6 +15,7 @@ export function TrueFalseQuestion({
   question,
   given,
   feedback,
+  feedbackMode = "immediate",
   pending,
   error,
   onSubmit,
@@ -21,16 +23,25 @@ export function TrueFalseQuestion({
 }: RendererProps) {
   const headingId = useId();
   const [selected, setSelected] = useState<boolean | null>(null);
+  const isEnd = feedbackMode === "end";
 
   useEffect(() => {
     setSelected(null);
   }, [question.ordinal]);
 
-  const chosen =
-    feedback && given && "value" in given ? given.value : selected;
+  const chosen = isEnd
+    ? given && "value" in given
+      ? given.value
+      : null
+    : feedback && given && "value" in given
+      ? given.value
+      : selected;
 
   function choose(value: boolean) {
-    if (pending || feedback) {
+    if (pending || (!isEnd && feedback)) {
+      return;
+    }
+    if (isEnd && chosen === value) {
       return;
     }
     setSelected(value);
@@ -47,6 +58,8 @@ export function TrueFalseQuestion({
       <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
         <RichText text={question.prompt} format={question.format} inline />
       </h2>
+
+      <QuestionImage src={question.image_url} alt={question.image_alt} />
 
       <div className={styles.choices} role="group" aria-label="Aussage bewerten">
         {options.map((option) => {
@@ -68,7 +81,7 @@ export function TrueFalseQuestion({
               variant="ghost"
               className={styles.choice}
               data-state={state}
-              disabled={pending || feedback !== null}
+              disabled={pending || (!isEnd && feedback !== null)}
               aria-pressed={chosen === option.value}
               onClick={() => choose(option.value)}
             >
@@ -92,6 +105,7 @@ export function TrueFalseQuestion({
         error={error}
         hint="Entscheide, ob die Aussage stimmt."
         format={question.format}
+        feedbackMode={feedbackMode}
         onContinue={onContinue}
       />
     </section>

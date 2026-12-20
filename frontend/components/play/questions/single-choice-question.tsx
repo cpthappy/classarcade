@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 
+import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Answer, type AnswerState } from "@/components/ui/answer";
 import type { RendererProps } from "@/lib/renderers";
@@ -14,6 +15,7 @@ export function SingleChoiceQuestion({
   question,
   given,
   feedback,
+  feedbackMode = "immediate",
   pending,
   error,
   onSubmit,
@@ -21,17 +23,23 @@ export function SingleChoiceQuestion({
 }: RendererProps) {
   const headingId = useId();
   const [selected, setSelected] = useState<number | null>(null);
+  const isEnd = feedbackMode === "end";
 
   useEffect(() => {
     setSelected(null);
   }, [question.ordinal]);
 
-  const chosen =
-    feedback && given && "index" in given ? given.index : selected;
+  const chosen = isEnd
+    ? given && "index" in given
+      ? given.index
+      : null
+    : feedback && given && "index" in given
+      ? given.index
+      : selected;
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (pending || feedback || event.repeat) {
+      if (pending || (!isEnd && feedback) || event.repeat) {
         return;
       }
       if (event.altKey || event.ctrlKey || event.metaKey) {
@@ -51,6 +59,9 @@ export function SingleChoiceQuestion({
 
       if (index >= 0 && index < question.options.length) {
         event.preventDefault();
+        if (isEnd && chosen === index) {
+          return;
+        }
         setSelected(index);
         onSubmit({ index });
       }
@@ -58,10 +69,13 @@ export function SingleChoiceQuestion({
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [feedback, onSubmit, pending, question.options.length]);
+  }, [chosen, feedback, isEnd, onSubmit, pending, question.options.length]);
 
   function choose(index: number) {
-    if (pending || feedback) {
+    if (pending || (!isEnd && feedback)) {
+      return;
+    }
+    if (isEnd && chosen === index) {
       return;
     }
     setSelected(index);
@@ -73,6 +87,8 @@ export function SingleChoiceQuestion({
       <h2 id={headingId} tabIndex={-1} className={styles.prompt}>
         <RichText text={question.prompt} format={question.format} inline />
       </h2>
+
+      <QuestionImage src={question.image_url} alt={question.image_alt} />
 
       <div className={styles.options} role="group" aria-label="Antwortmöglichkeiten">
         {question.options.map((option, index) => {
@@ -93,7 +109,7 @@ export function SingleChoiceQuestion({
               key={`${question.ordinal}-${index}`}
               index={index}
               state={state}
-              disabled={pending || feedback !== null}
+              disabled={pending || (!isEnd && feedback !== null)}
               aria-pressed={chosen === index}
               onClick={() => choose(index)}
             >
@@ -115,6 +131,7 @@ export function SingleChoiceQuestion({
         error={error}
         hint="Tippe auf die Antwort, die passt."
         format={question.format}
+        feedbackMode={feedbackMode}
         onContinue={onContinue}
       />
     </section>

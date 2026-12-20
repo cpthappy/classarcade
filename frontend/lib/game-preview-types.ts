@@ -1,7 +1,13 @@
 // Vollansicht für die Lehrkraft aus docs/api.md §4.4. Enthält im Unterschied
 // zur Spieler-Sicht auch die Lösungen und Erklärungen.
 
-import type { ContentFormat, GameStatus, QuestionType, Skill } from "./play-types";
+import type {
+  ContentFormat,
+  GameStatus,
+  HotspotArea,
+  QuestionType,
+  Skill,
+} from "./play-types";
 
 export type PreviewBlank = {
   options: string[];
@@ -19,13 +25,18 @@ export type PreviewQuestion = {
   correct_index?: number | null;
   correct_indices?: number[] | null;
   solution?: string | null;
-  correct_value?: boolean | null;
+  correct_value?: boolean | number | null;
+  accepted_answers?: string[] | null;
+  tolerance?: number | null;
   explanation: string;
   time_limit_seconds?: number;
   skill?: Skill;
   format?: ContentFormat;
   diagram_svg?: string | null;
   alt_text?: string | null;
+  image_url?: string | null;
+  image_alt?: string | null;
+  hotspot?: HotspotArea | null;
 };
 
 export type PreviewGame = {
