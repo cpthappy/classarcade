@@ -482,6 +482,7 @@ export const de = {
     "Dieser Link zeigt Ergebnisse und Lösungen. Zeige ihn nicht am Beamer und gib ihn nicht an die Klasse weiter.",
   "share.reportMissing":
     "Der Auswertungslink ist auf diesem Gerät nicht gespeichert. Öffne diese Seite auf dem Gerät, auf dem du das Spiel erzeugt hast.",
+  "share.reportPending": "Auswertungslink wird vorbereitet",
   "share.nextTitle": "So geht es weiter",
   "share.nextQr": "QR Code zeigen",
   "share.nextPlay": "Klasse spielt am Handy",
