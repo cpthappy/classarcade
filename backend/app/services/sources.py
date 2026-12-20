@@ -18,6 +18,8 @@ from urllib.parse import parse_qs, urljoin, urlparse
 
 import httpx
 
+from app.i18n import DEFAULT_LOCALE, t
+
 MAX_SOURCE_CHARS = 12_000
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 MAX_DOWNLOAD_BYTES = 5 * 1024 * 1024
@@ -35,10 +37,19 @@ class SourceError(Exception):
         *,
         status_code: int = 422,
         code: str = "source_unreadable",
+        key: str | None = None,
+        **kwargs: object,
     ) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.code = code
+        self.key = key
+        self.kwargs = kwargs
+
+
+def _err(key: str, /, **kwargs: object) -> SourceError:
+    """Quellenfehler mit i18n-Schlüssel; der deutsche Text bleibt Exception-Text."""
+    return SourceError(t(key, DEFAULT_LOCALE, **kwargs), key=key, **kwargs)
 
 
 @dataclass(frozen=True)
@@ -55,12 +66,12 @@ def _cap(text: str) -> str:
 async def _assert_public_url(url: str) -> None:
     parsed = urlparse(url)
     if parsed.scheme not in {"http", "https"}:
-        raise SourceError("Nur http(s)-Links sind erlaubt.")
+        raise _err("source_scheme_only")
     if parsed.port not in (None, 80, 443):
-        raise SourceError("Nur Port 80 und 443 sind erlaubt.")
+        raise _err("source_port_only")
     host = parsed.hostname
     if not host:
-        raise SourceError("Der Link enthält keinen Host.")
+        raise _err("source_missing_host")
 
     port = parsed.port or (443 if parsed.scheme == "https" else 80)
     try:
@@ -68,7 +79,7 @@ async def _assert_public_url(url: str) -> None:
             socket.getaddrinfo, host, port, type=socket.SOCK_STREAM
         )
     except OSError as exc:
-        raise SourceError("Der Host ist nicht auflösbar.") from exc
+        raise _err("source_unresolvable") from exc
 
     for info in infos:
         raw = info[4][0].split("%")[0]
@@ -77,7 +88,7 @@ async def _assert_public_url(url: str) -> None:
         except ValueError:
             continue
         if not address.is_global:
-            raise SourceError("Private oder reservierte Adressen sind nicht erlaubt.")
+            raise _err("source_private_address")
 
 
 async def _fetch_url(url: str) -> str:
@@ -93,13 +104,11 @@ async def _fetch_url(url: str) -> str:
                     if response.status_code in REDIRECT_STATUS:
                         location = response.headers.get("location")
                         if not location:
-                            raise SourceError("Weiterleitung ohne Ziel.")
+                            raise _err("source_redirect_without_target")
                         current = urljoin(current, location)
                         continue
                     if response.status_code >= 400:
-                        raise SourceError(
-                            f"Die Quelle antwortet mit {response.status_code}."
-                        )
+                        raise _err("source_status", status=response.status_code)
                     content_type = (
                         (response.headers.get("content-type") or "")
                         .split(";")[0]
@@ -107,7 +116,7 @@ async def _fetch_url(url: str) -> str:
                         .lower()
                     )
                     if content_type not in ALLOWED_CONTENT_TYPES:
-                        raise SourceError("Die Quelle ist kein Text (Content-Type).")
+                        raise _err("source_not_text")
 
                     chunks: list[bytes] = []
                     total = 0
@@ -115,16 +124,17 @@ async def _fetch_url(url: str) -> str:
                         total += len(chunk)
                         if total > MAX_DOWNLOAD_BYTES:
                             raise SourceError(
-                                "Die Quelle ist zu groß.",
+                                t("source_too_large", DEFAULT_LOCALE),
                                 status_code=413,
                                 code="source_too_large",
+                                key="source_too_large",
                             )
                         chunks.append(chunk)
                     encoding = response.charset_encoding or "utf-8"
                     return b"".join(chunks).decode(encoding, errors="replace")
             except httpx.HTTPError as exc:
-                raise SourceError("Die Quelle ist nicht erreichbar.") from exc
-    raise SourceError("Zu viele Weiterleitungen.")
+                raise _err("source_unreachable") from exc
+    raise _err("source_too_many_redirects")
 
 
 async def extract_url(url: str) -> SourceMaterial:
@@ -133,7 +143,7 @@ async def extract_url(url: str) -> SourceMaterial:
 
     text = trafilatura.extract(html, include_comments=False, include_tables=True)
     if not text or not text.strip():
-        raise SourceError("Auf der Seite wurde kein lesbarer Text gefunden.")
+        raise _err("source_no_text")
     return SourceMaterial(text=_cap(text), kind="url")
 
 
@@ -164,19 +174,17 @@ def _transcript_text(video_id: str) -> str:
             snippets = api.get_transcript(video_id, languages=["de", "en"])
             texts = [snippet.get("text", "") for snippet in snippets]
     except Exception as exc:
-        raise SourceError(
-            "Für dieses Video ist kein Transkript verfügbar."
-        ) from exc
+        raise _err("source_no_transcript") from exc
     return " ".join(texts)
 
 
 async def extract_youtube(url: str) -> SourceMaterial:
     video_id = youtube_id(url)
     if not video_id:
-        raise SourceError("Das ist kein gültiger YouTube-Link.")
+        raise _err("source_invalid_youtube")
     text = await asyncio.to_thread(_transcript_text, video_id)
     if not text.strip():
-        raise SourceError("Das Transkript ist leer.")
+        raise _err("source_transcript_empty")
     return SourceMaterial(text=_cap(text), kind="youtube")
 
 
@@ -187,12 +195,10 @@ def extract_pdf(data: bytes) -> SourceMaterial:
         reader = PdfReader(io.BytesIO(data))
         pages = [page.extract_text() or "" for page in reader.pages[:30]]
     except Exception as exc:
-        raise SourceError("Das PDF ist nicht lesbar.") from exc
+        raise _err("source_pdf_unreadable") from exc
     text = "\n".join(pages)
     if not text.strip():
-        raise SourceError(
-            "Das PDF enthält keinen extrahierbaren Text (vermutlich ein Scan)."
-        )
+        raise _err("source_pdf_no_text")
     return SourceMaterial(text=_cap(text), kind="pdf")
 
 
@@ -203,9 +209,9 @@ def extract_docx(data: bytes) -> SourceMaterial:
         document = Document(io.BytesIO(data))
         text = "\n".join(paragraph.text for paragraph in document.paragraphs)
     except Exception as exc:
-        raise SourceError("Das Dokument ist nicht lesbar.") from exc
+        raise _err("source_doc_unreadable") from exc
     if not text.strip():
-        raise SourceError("Das Dokument enthält keinen Text.")
+        raise _err("source_doc_no_text")
     return SourceMaterial(text=_cap(text), kind="docx")
 
 
@@ -215,7 +221,7 @@ def extract_plain(data: bytes) -> SourceMaterial:
     except UnicodeDecodeError:
         text = data.decode("latin-1", errors="replace")
     if not text.strip():
-        raise SourceError("Die Datei ist leer.")
+        raise _err("source_file_empty")
     return SourceMaterial(text=_cap(text), kind="text")
 
 
@@ -226,12 +232,13 @@ def extract_upload(
 ) -> SourceMaterial:
     if len(data) > MAX_UPLOAD_BYTES:
         raise SourceError(
-            "Die Datei ist zu groß (maximal 5 MB).",
+            t("source_file_too_large", DEFAULT_LOCALE),
             status_code=413,
             code="source_too_large",
+            key="source_file_too_large",
         )
     if not data:
-        raise SourceError("Die Datei ist leer.")
+        raise _err("source_file_empty")
 
     suffix = Path(filename or "").suffix.lower()
     if suffix == ".pdf" or content_type == "application/pdf":
@@ -242,4 +249,4 @@ def extract_upload(
         return extract_docx(data)
     if suffix in {".txt", ".md"} or content_type.startswith("text/"):
         return extract_plain(data)
-    raise SourceError("Dateityp nicht unterstützt. Erlaubt: PDF, DOCX, TXT, MD.")
+    raise _err("source_file_type")

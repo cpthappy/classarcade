@@ -69,6 +69,7 @@ ist die fertige Dependency dafür.
 | IDs | `game_id`, `player_id` als UUIDv4 in Kleinschreibung |
 | Zeit | ISO 8601 mit Zeitzone, UTC (`2026-12-15T11:50:00Z`) |
 | Sprache | `content_language` / `ui_language` als BCP-47-nah, Muster wie im Spiel-JSON |
+| Anfragesprache | UI-Texte (`message`, CSV-Beschriftungen) folgen `Accept-Language` (ISO, z. B. `de`, `en-US`). Unterstützt werden `de` und `en`, Default `de`. Bei SSE zusätzlich `?locale=` als Query-Parameter, weil `EventSource` keine Header senden kann. |
 | Unbekannte Felder | Requests mit zusätzlichen Feldern werden abgelehnt (422), nicht still ignoriert |
 | CORS | In Staging gleiche Origin, keine Ausnahme nötig. Lokal (Frontend `:3000` → Backend `:8000`) ist die `CORSMiddleware` mit `CORS_ORIGINS` bereits in `app/main.py` aktiv und bleibt. |
 
@@ -92,8 +93,36 @@ Jeder Fehler hat denselben Umschlag, unabhängig vom Statuscode:
 }
 ```
 
-`message` ist für Menschen, `code` für Code. `message` wird in `ui_language` des
-Spiels geliefert, wenn das Spiel bekannt ist, sonst Deutsch.
+`message` ist für Menschen, `code` für Code. `message` wird in der Anfragesprache
+geliefert (`Accept-Language`, bei SSE `?locale=`; unterstützt `de` und `en`).
+Ohne Angabe oder bei nicht unterstützter Sprache gilt Deutsch.
+
+**Beispiel Header.** Das Frontend schickt die Wunschsprache im `Accept-Language`-Header:
+
+```http
+GET /api/games/{game_id}/play HTTP/1.1
+Accept-Language: en-US,en;q=0.9
+```
+
+```json
+{
+  "error": {
+    "code": "game_not_found",
+    "message": "This game does not exist."
+  }
+}
+```
+
+Bei SSE kann `EventSource` keine Header senden — dort überschreibt `?locale=`
+den Header (fehlt er, gilt `Accept-Language`, sonst `de`):
+
+```http
+GET /api/games/{game_id}/events?locale=en HTTP/1.1
+```
+
+Die Antwort enthält dann `data: {"error": {"code": "game_not_found", "message": "This game does not exist."}}`.
+Unbekannte Sprachtags wie `fr` oder ein fehlender Header fallen auf `de` zurück;
+`Accept-Language: en-GB` oder `en-US` werden auf `en` abgebildet.
 
 | HTTP | `code` | Wann |
 |---|---|---|
@@ -853,7 +882,9 @@ Der Token steht wie bei JSON im Pfad, die Prüfungen sind dieselben.
 - `format` ist `json` (Default) oder `csv`; jeder andere Wert antwortet mit
   422 `validation_error`.
 - `Content-Type: text/csv; charset=utf-8`, dazu
-  `Content-Disposition: attachment; filename="ergebnisse-{game_id}.csv"`.
+  `Content-Disposition: attachment; filename="ergebnisse-{game_id}.csv"`
+  (bei `Accept-Language: en` `results-{game_id}.csv`). Beschriftungen folgen
+  der Anfragesprache, siehe §1.
 - UTF-8 mit BOM, Trennzeichen Semikolon, Zeilenende CRLF. Zellen mit Semikolon,
   Anführungszeichen oder Zeilenumbruch werden gequotet.
 - Eine Zeile pro Person und Frage. Personen stehen in derselben Reihenfolge wie
