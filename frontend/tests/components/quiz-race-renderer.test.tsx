@@ -113,7 +113,7 @@ describe("QuizRaceRenderer", () => {
     expect(screen.getByText("Richtig!")).toBeInTheDocument();
     expect(screen.getByText("Das Blatt enthält Chloroplasten.")).toBeInTheDocument();
     expect(screen.getByText("Ein Punkt für diese Frage")).toBeInTheDocument();
-    expect(screen.getByText("Gesamt: 3")).toBeInTheDocument();
+    expect(screen.queryByText(/Gesamt:/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Blatt/ })).toBeDisabled();
   });
 
@@ -130,6 +130,18 @@ describe("QuizRaceRenderer", () => {
     renderQuiz({ error: "Die Antwort kam nicht an." });
 
     expect(screen.getByRole("alert")).toHaveTextContent("Die Antwort kam nicht an.");
+  });
+
+  it("zeigt den Ladehinweis am Absenden-Knopf, solange geprüft wird", () => {
+    renderQuiz({
+      question: { ...QUESTION, type: "multi_select" },
+      pending: true,
+    });
+
+    const submit = screen.getByRole("button", {
+      name: "Antwort wird geprüft …",
+    });
+    expect(submit).toHaveAttribute("aria-busy", "true");
   });
 
   it("zeigt ein hochgeladenes Bild mit Alternativtext", () => {

@@ -24,20 +24,20 @@ diese Datei. Tokens werden in `frontend/app/globals.css` gepflegt.
 | `--muted` | `#5f6b7a` | Hinweise, Labels |
 | `--line` | `#e5e9f0` | Trennlinien |
 | `--line-strong` | `#d5dbe5` | Rahmen |
-| `--primary` | `#1a73e8` | Hauptaktion, Fortschritt, Fokus |
+| `--primary` | `#1765c1` | Hauptaktion, Fortschritt, Fokus |
 | `--primary-ink` | `#ffffff` | Text auf Primärfarbe |
 | `--primary-soft` | `#e8f0fe` | Auswahl, Status |
 | `--teal` | `#0b7a6b` | Antwort B, ruhiger Akzent |
 | `--teal-soft` | `#ddf3ee` | Fläche Antwort B |
-| `--coral` | `#c2412d` | Hinweis, offene Frage |
+| `--coral` | `#b33a27` | Hinweis, offene Frage |
 | `--coral-soft` | `#fbe3dd` | Fläche Hinweis |
 | `--honey` | `#8a5a00` | Antwort C |
 | `--honey-soft` | `#fff0cc` | Fläche Antwort C |
-| `--violet` | `#6d4aff` | Antwort D, Badge |
+| `--violet` | `#5b3ce0` | Antwort D, Badge |
 | `--violet-soft` | `#eee9ff` | Fläche Antwort D |
-| `--good` | `#188038` | richtig |
+| `--good` | `#137333` | richtig |
 | `--good-soft` | `#e6f4ea` | Fläche richtig |
-| `--bad` | `#d93025` | falsch |
+| `--bad` | `#c5221f` | falsch |
 | `--bad-soft` | `#fce8e6` | Fläche falsch |
 
 ### 1.2 Dunkle Fassung
@@ -130,7 +130,7 @@ beide Ansichten.
 - **Schwierigkeit und Fragetypen:** Schwierigkeit als Segmentumschalter (Leicht, Mittel, Schwer, Vorgabe Mittel). Fragetypen als Chips, mehrfach wählbar (Eine Antwort, Mehrfachauswahl, Sortieren, Anagramm, Richtig oder falsch, Lückentext, Vorgabe Eine Antwort, mindestens einer).
 - **Schalter:** Pille als Spur (52 x 30 px) mit rundem Knopf. Aus: `--line-strong`, An: `--primary`, Zustand über `aria-checked`. Die Trefferfläche ist mindestens 44 px hoch, auch wenn die sichtbare Spur kleiner ist. Verwendung: Kurzmodus (Aus oder An, Vorgabe Aus), Label und Hinweis links, Schalter rechts.
 - **Anzahl Fragen:** Zähler mit 1 bis 10, Vorgabe aus dem Modus, Trefferfläche 44 px.
-- **Vorschau:** Kachel rechts, gleich hoch wie das Formular, mit der Überschrift „Dein Spiel“, Modus und Klassenstufe, Thema, darunter eine Zusammenfassung der gewählten Felder (Fragen, Schwierigkeit, Fragetyp, Kurzmodus, Quelle, Sprache) und die Hauptaktion unten bündig mit dem Formular.
+- **Vorschau:** Kachel rechts in natürlicher Inhaltshöhe, auf breiten Ansichten beim Scrollen sichtbar, mit der Überschrift „Dein Spiel“, Modus und Klassenstufe, Thema, darunter eine Zusammenfassung der gewählten Felder (Fragen, Schwierigkeit, Fragetyp, Kurzmodus, Quelle, Sprache) und die Hauptaktion unten in der Kachel.
 - **Eingabe:** `--surface`, 1 px `--line-strong`, Radius `--r-sm`. Label sichtbar darüber.
 - **Antwort:** `--surface`, 1 px `--line`, Radius `--r-sm`, links Buchstabe in eigener Farbe. Gewählt: Ring in `--primary`. Richtig: `--good-soft` und `--good`. Falsch: `--bad-soft` und `--bad`.
 - **Rückmeldung:** Fläche `--good-soft` oder `--bad-soft`, linker Rand 3 px, immer mit Wort.
@@ -197,7 +197,7 @@ Ist die Generierung nicht konfiguriert, zeigt `/create` die Meldung des Backends
 
 | Route | Rolle | Stream |
 |---|---|---|
-| `/` | Einstieg: Hauptaktion neues Spiel erzeugen, Verweise auf Quiz und Probeklausuren | C |
+| `/` | Einstieg: Hauptaktion neues Spiel erzeugen, Verweise auf Quiz, Probeklausuren und Hausaufgaben | C |
 | `/create` | Thema, Klassenstufe, Spieltyp, Generierung verfolgen | C |
 | `/probeklausuren` | Ablauf mit mehr Fragen und Materialien | C |
 | `/hausaufgaben` | Ablauf mit drei Fragen und sofortiger Rückmeldung | C |

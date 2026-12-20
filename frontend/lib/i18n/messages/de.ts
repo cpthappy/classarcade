@@ -54,7 +54,7 @@ export const de = {
   "home.hint": "Erste Frage in unter 3 Sekunden.",
   "home.modesTitle": "Welcher Modus passt zur Stunde?",
   "home.modesLead":
-    "Beide Modi laufen am Handy und liefern dir danach eine Auswertung für die Klasse.",
+    "Alle Modi laufen am Handy und liefern dir danach eine Auswertung für die Klasse.",
 
   "create.breadcrumbNewGame": "Neues Spiel",
   "create.quiz.title": "Was soll deine Klasse heute spielen?",
@@ -271,6 +271,9 @@ export const de = {
   "play.loadFailed": "Wir konnten das Spiel nicht laden.",
   "play.loadFailedConnection":
     "Wir konnten das Spiel nicht laden. Prüfe deine Verbindung.",
+  "play.invalidLinkTitle": "Der Link ist ungültig",
+  "play.invalidLinkText":
+    "Prüfe die Adresse oder frag deine Lehrkraft nach dem richtigen Link.",
   "play.answerNotReceived":
     "Die Antwort kam nicht an. Bitte tippe nochmal.",
   "play.connectionTypeAgain":
@@ -288,6 +291,7 @@ export const de = {
     "Dein Name erscheint später in der Auswertung. Sonst brauchst du nichts.",
   "play.nameLabel": "Dein Name",
   "play.namePlaceholder": "z. B. Anna",
+  "play.nameRequired": "Bitte gib deinen Namen ein.",
   "play.start": "Los geht es",
   "play.resultLoadFailed":
     "Wir konnten dein Ergebnis nicht laden. Prüfe deine Verbindung und versuche es nochmal.",
@@ -362,7 +366,6 @@ export const de = {
   "feedback.incorrect": "Leider falsch.",
   "feedback.onePointForQuestion": "Ein Punkt für diese Frage",
   "feedback.noPointForQuestion": "Kein Punkt für diese Frage",
-  "feedback.total": "Gesamt: {score}",
   "feedback.savingAnswer": "Antwort wird gespeichert …",
   "feedback.checkingAnswer": "Antwort wird geprüft …",
 
@@ -479,6 +482,7 @@ export const de = {
     "Dieser Link zeigt Ergebnisse und Lösungen. Zeige ihn nicht am Beamer und gib ihn nicht an die Klasse weiter.",
   "share.reportMissing":
     "Der Auswertungslink ist auf diesem Gerät nicht gespeichert. Öffne diese Seite auf dem Gerät, auf dem du das Spiel erzeugt hast.",
+  "share.reportPending": "Auswertungslink wird vorbereitet",
   "share.nextTitle": "So geht es weiter",
   "share.nextQr": "QR Code zeigen",
   "share.nextPlay": "Klasse spielt am Handy",

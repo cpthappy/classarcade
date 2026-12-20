@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ResultsReport } from "@/app/results/[token]/results-report";
@@ -392,6 +392,24 @@ describe("ResultsReport mit allen Fragetypen", () => {
 
     await screen.findAllByText("Photosynthese Quiz");
     expect(document.querySelector("img")).toBeNull();
+  });
+
+  it("markiert bei Richtig/Falsch die richtige Antwort mit richtig", async () => {
+    const view = resultsView();
+    view.questions = view.questions.filter(
+      (question) => question.type === "true_false",
+    );
+    vi.mocked(fetch).mockResolvedValue(okResponse(view));
+
+    render(<ResultsReport token={TOKEN} />);
+
+    const label = await screen.findByText("So oft wurde geantwortet");
+    const list = label.nextElementSibling as HTMLElement;
+    const correctRow = within(list)
+      .getAllByRole("listitem")
+      .find((item) => item.textContent?.includes("Richtig"));
+    expect(correctRow).toBeDefined();
+    expect(within(correctRow as HTMLElement).getByText("richtig")).toBeInTheDocument();
   });
 
   it("zeigt bei 404 den lokalisierten Titel, die Backend-Meldung und den Hinweis", async () => {

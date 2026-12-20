@@ -6,6 +6,7 @@ import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { pendingAnswerLabel } from "@/lib/answer-utils";
 import { formatTolerance } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import type { MessageKey } from "@/lib/i18n/translate";
@@ -29,12 +30,14 @@ export function NumericQuestion({
   question,
   given,
   feedback,
+  feedbackMode = "immediate",
   pending,
   error,
   onSubmit,
   onContinue,
 }: RendererProps) {
   const { locale, t } = useI18n();
+  const isEnd = feedbackMode === "end";
   const headingId = useId();
   const inputId = useId();
   const [text, setText] = useState("");
@@ -103,9 +106,12 @@ export function NumericQuestion({
             variant="primary"
             type="submit"
             className={styles.submit}
+            loading={pending}
             disabled={pending || text.trim().length === 0}
           >
-            {t("common.submitAnswer")}
+            {pending
+              ? pendingAnswerLabel(isEnd, t)
+              : t("common.submitAnswer")}
           </Button>
         )}
       </form>
@@ -123,6 +129,7 @@ export function NumericQuestion({
         error={error}
         hint={t("question.numeric.feedbackHint")}
         format={question.format}
+        feedbackMode={feedbackMode}
         onContinue={onContinue}
       />
     </section>

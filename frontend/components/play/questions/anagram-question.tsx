@@ -6,7 +6,7 @@ import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { saveAnswerLabel } from "@/lib/answer-utils";
+import { pendingAnswerLabel, saveAnswerLabel } from "@/lib/answer-utils";
 import { useI18n } from "@/lib/i18n/context";
 import type { AnswerGiven } from "@/lib/play-types";
 import type { RendererProps } from "@/lib/renderers";
@@ -106,11 +106,14 @@ export function AnagramQuestion({
             variant={isEnd ? "ghost" : "primary"}
             type="submit"
             className={styles.submit}
+            loading={pending}
             disabled={pending || text.trim().length === 0 || isSaved}
           >
-            {isEnd
-              ? saveAnswerLabel(isSaved, savedText !== null, t)
-              : t("common.submitAnswer")}
+            {pending
+              ? pendingAnswerLabel(isEnd, t)
+              : isEnd
+                ? saveAnswerLabel(isSaved, savedText !== null, t)
+                : t("common.submitAnswer")}
           </Button>
         )}
       </form>

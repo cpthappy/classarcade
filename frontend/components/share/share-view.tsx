@@ -20,7 +20,8 @@ type ShareViewProps = {
 export function ShareView({ gameId }: ShareViewProps) {
   const { t } = useI18n();
   const [origin, setOrigin] = useState<string | null>(null);
-  const [token, setToken] = useState<string | null>(null);
+  // undefined: noch nicht aus dem Speicher gelesen, null: nicht vorhanden.
+  const [token, setToken] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -71,9 +72,13 @@ export function ShareView({ gameId }: ShareViewProps) {
           <p className={styles.secretLead}>{t("share.reportLead")}</p>
           {resultUrl ? (
             <SecretLink url={resultUrl} />
-          ) : (
+          ) : token === null ? (
             <p className={styles.secretMissing} role="status">
               {t("share.reportMissing")}
+            </p>
+          ) : (
+            <p className={styles.pending} role="status">
+              {t("share.reportPending")}
             </p>
           )}
         </Card>

@@ -3,6 +3,7 @@
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Feedback } from "@/components/ui/feedback";
+import { pendingAnswerLabel } from "@/lib/answer-utils";
 import { useI18n } from "@/lib/i18n/context";
 import type {
   AnswerFeedback,
@@ -54,16 +55,11 @@ export function QuestionFeedback({
             >
               <RichText text={feedback.explanation} format={format} />
             </Feedback>
-            <div className={styles.scoreRow}>
-              <span>
-                {feedback.points === 1
-                  ? t("feedback.onePointForQuestion")
-                  : t("feedback.noPointForQuestion")}
-              </span>
-              <b className={styles.score}>
-                {t("feedback.total", { score: feedback.total_score })}
-              </b>
-            </div>
+            <p className={styles.scoreRow}>
+              {feedback.points === 1
+                ? t("feedback.onePointForQuestion")
+                : t("feedback.noPointForQuestion")}
+            </p>
             <Button
               variant="primary"
               className={styles.continue}
@@ -75,11 +71,7 @@ export function QuestionFeedback({
           </>
         ) : (
           <p className={styles.hint}>
-            {pending
-              ? feedbackMode === "end"
-                ? t("feedback.savingAnswer")
-                : t("feedback.checkingAnswer")
-              : hint}
+            {pending ? pendingAnswerLabel(feedbackMode === "end", t) : hint}
           </p>
         )}
       </div>

@@ -13,6 +13,11 @@
   font-weight: 500;
   text-align: left;
   cursor: pointer;
+  transition: transform 120ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+
+.answer:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .answer:disabled {
@@ -68,4 +73,11 @@
 .text {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.loadingLabel {
+  margin-left: auto;
+  color: var(--primary);
+  font-size: 0.72rem;
+  font-weight: 600;
 }

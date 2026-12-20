@@ -6,7 +6,11 @@ import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { IconArrowDown, IconArrowUp } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { sameNumberOrder, saveAnswerLabel } from "@/lib/answer-utils";
+import {
+  pendingAnswerLabel,
+  sameNumberOrder,
+  saveAnswerLabel,
+} from "@/lib/answer-utils";
 import { useI18n } from "@/lib/i18n/context";
 import type { AnswerGiven } from "@/lib/play-types";
 import type { RendererProps } from "@/lib/renderers";
@@ -205,12 +209,15 @@ export function OrderingQuestion({
         <Button
           variant={isEnd ? "ghost" : "primary"}
           className={styles.submit}
+          loading={pending}
           disabled={pending || isSaved}
           onClick={submit}
         >
-          {isEnd
-            ? saveAnswerLabel(isSaved, savedOrder !== null, t)
-            : t("question.ordering.submit")}
+          {pending
+            ? pendingAnswerLabel(isEnd, t)
+            : isEnd
+              ? saveAnswerLabel(isSaved, savedOrder !== null, t)
+              : t("question.ordering.submit")}
         </Button>
       )}
 

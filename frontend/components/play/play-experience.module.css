@@ -40,7 +40,7 @@
   place-items: center;
   border-radius: 9px;
   background: linear-gradient(135deg, var(--primary), var(--violet));
-  color: #fff;
+  color: var(--primary-ink);
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.02em;
@@ -144,18 +144,6 @@
 .metaLine {
   color: var(--muted);
   font-size: 0.84rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.points {
-  display: grid;
-  min-width: 44px;
-  min-height: 44px;
-  place-items: center;
-  border-radius: var(--pill);
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-size: 1rem;
   font-variant-numeric: tabular-nums;
 }
 

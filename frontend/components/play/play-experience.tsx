@@ -50,6 +50,7 @@ const PLAYER_NAME_KEY = "classarcade.player.name";
 
 type LoadError = LocalText & {
   terminal: boolean;
+  titleKey?: MessageKey;
 };
 
 // Snapshot und SSE liefern dasselbe Format. Beim Zusammenführen gewinnt die
@@ -97,6 +98,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [playerName, setPlayerName] = useState("");
   const [nameDraft, setNameDraft] = useState("");
+  const [nameError, setNameError] = useState<MessageKey | null>(null);
   const [answers, setAnswers] = useState<Record<number, StoredAnswer>>({});
   const [endAnswers, setEndAnswers] = useState<Record<number, AnswerGiven>>({});
   const [result, setResult] = useState<FinishResult | null>(null);
@@ -157,6 +159,15 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       });
 
       if (!response.ok) {
+        if (response.status === 422) {
+          setLoadError({
+            key: "play.invalidLinkText",
+            titleKey: "play.invalidLinkTitle",
+            terminal: true,
+          });
+          return;
+        }
+
         const body = (await response.json().catch(() => null)) as ApiErrorBody | null;
         const terminal = response.status === 404 || response.status === 410;
 
@@ -655,9 +666,11 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
     event.preventDefault();
     const clean = nameDraft.trim().slice(0, 40);
     if (!clean) {
+      setNameError("play.nameRequired");
       return;
     }
 
+    setNameError(null);
     localStorage.setItem(PLAYER_NAME_KEY, clean);
     setPlayerName(clean);
   }
@@ -720,9 +733,11 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
         {loadError ? (
           <Card className={styles.card}>
             <h1 className={styles.title}>
-              {loadError.terminal
-                ? t("gamePreview.notAvailable")
-                : t("common.failedTitle")}
+              {loadError.titleKey
+                ? t(loadError.titleKey)
+                : loadError.terminal
+                  ? t("gamePreview.notAvailable")
+                  : t("common.failedTitle")}
             </h1>
             <p className={styles.lead}>{resolveLocalText(loadError, t)}</p>
             {loadError.terminal ? null : (
@@ -767,12 +782,23 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
                 id="player-name"
                 label={t("play.nameLabel")}
                 value={nameDraft}
-                onChange={(event) => setNameDraft(event.target.value)}
+                onChange={(event) => {
+                  setNameDraft(event.target.value);
+                  if (nameError) {
+                    setNameError(null);
+                  }
+                }}
                 placeholder={t("play.namePlaceholder")}
                 maxLength={40}
                 autoComplete="given-name"
                 autoFocus
+                aria-invalid={nameError ? true : undefined}
               />
+              {nameError ? (
+                <p className={styles.error} role="alert">
+                  {t(nameError)}
+                </p>
+              ) : null}
               <Button variant="primary" type="submit" className={styles.wide}>
                 {t("play.start")}
               </Button>
@@ -841,7 +867,6 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
                   })}
                 </p>
               </div>
-              {isEnd ? null : <b className={styles.points}>{score}</b>}
             </div>
 
             <Progress

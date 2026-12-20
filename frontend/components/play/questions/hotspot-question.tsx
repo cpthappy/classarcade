@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
+import { pendingAnswerLabel } from "@/lib/answer-utils";
 import { useI18n } from "@/lib/i18n/context";
 import { formatPercent } from "@/lib/question-display";
 import type { RendererProps } from "@/lib/renderers";
@@ -33,6 +34,7 @@ export function HotspotQuestion({
   question,
   given,
   feedback,
+  feedbackMode = "immediate",
   pending,
   error,
   onSubmit,
@@ -40,6 +42,7 @@ export function HotspotQuestion({
   onSkip,
 }: RendererProps) {
   const { locale, t } = useI18n();
+  const isEnd = feedbackMode === "end";
   const headingId = useId();
   const sliderId = useId();
   const [point, setPoint] = useState<Point | null>(null);
@@ -198,10 +201,13 @@ export function HotspotQuestion({
         <Button
           variant="primary"
           className={styles.submit}
+          loading={pending}
           disabled={pending || !shownPoint}
           onClick={submit}
         >
-          {t("common.submitAnswer")}
+          {pending
+            ? pendingAnswerLabel(isEnd, t)
+            : t("common.submitAnswer")}
         </Button>
       )}
 
@@ -222,6 +228,7 @@ export function HotspotQuestion({
         error={error}
         hint={t("question.hotspot.feedbackHint")}
         format={question.format}
+        feedbackMode={feedbackMode}
         onContinue={onContinue}
       />
     </section>

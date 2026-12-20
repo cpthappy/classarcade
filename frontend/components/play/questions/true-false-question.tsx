@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
+import { pendingAnswerLabel } from "@/lib/answer-utils";
 import { useI18n } from "@/lib/i18n/context";
 import type { RendererProps } from "@/lib/renderers";
 
@@ -87,6 +88,12 @@ export function TrueFalseQuestion({
               variant="ghost"
               className={styles.choice}
               data-state={state}
+              loading={pending && selected === option.value}
+              loadingLabel={
+                pending && selected === option.value
+                  ? pendingAnswerLabel(isEnd, t)
+                  : undefined
+              }
               disabled={pending || (!isEnd && feedback !== null)}
               aria-pressed={chosen === option.value}
               onClick={() => choose(option.value)}

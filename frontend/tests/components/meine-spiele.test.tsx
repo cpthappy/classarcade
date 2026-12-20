@@ -76,6 +76,15 @@ describe("MeineSpielePage", () => {
 
     expect(await screen.findByText("Altes Spiel")).toBeInTheDocument();
     expect(screen.getByText("Abgelaufen")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Altes Spiel teilen" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Auswertung von Altes Spiel" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Altes Spiel entfernen" }),
+    ).toBeInTheDocument();
   });
 
   it("entfernt ein Spiel erst nach Bestätigung", async () => {

@@ -513,6 +513,7 @@ function QuestionDistribution({
                 share={(count / answered) * 100}
                 tone={isCorrect ? "good" : "bad"}
                 correct={isCorrect}
+                showCorrectTag={isCorrect}
               />
             );
           })}

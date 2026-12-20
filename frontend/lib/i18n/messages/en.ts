@@ -56,7 +56,7 @@ export const en: Record<TranslationKey, string> = {
   "home.hint": "First question in under 3 seconds.",
   "home.modesTitle": "Which mode fits your lesson?",
   "home.modesLead":
-    "Both modes run on phones and give you a class report afterwards.",
+    "All modes run on phones and give you a class report afterwards.",
 
   "create.breadcrumbNewGame": "New game",
   "create.quiz.title": "What should your class play today?",
@@ -268,6 +268,9 @@ export const en: Record<TranslationKey, string> = {
   "play.loadFailed": "We could not load the game.",
   "play.loadFailedConnection":
     "We could not load the game. Check your connection.",
+  "play.invalidLinkTitle": "This link is not valid",
+  "play.invalidLinkText":
+    "Check the address or ask your teacher for the right link.",
   "play.answerNotReceived":
     "The answer did not arrive. Please try again.",
   "play.connectionTypeAgain":
@@ -285,6 +288,7 @@ export const en: Record<TranslationKey, string> = {
     "Your name will appear in the report later. You do not need anything else.",
   "play.nameLabel": "Your name",
   "play.namePlaceholder": "e.g. Anna",
+  "play.nameRequired": "Please enter your name.",
   "play.start": "Let's go",
   "play.resultLoadFailed":
     "We could not load your result. Check your connection and try again.",
@@ -359,7 +363,6 @@ export const en: Record<TranslationKey, string> = {
   "feedback.incorrect": "Not quite right.",
   "feedback.onePointForQuestion": "One point for this question",
   "feedback.noPointForQuestion": "No point for this question",
-  "feedback.total": "Total: {score}",
   "feedback.savingAnswer": "Saving answer…",
   "feedback.checkingAnswer": "Checking answer…",
 
@@ -476,6 +479,7 @@ export const en: Record<TranslationKey, string> = {
     "This link shows results and answers. Do not show it on the projector or share it with the class.",
   "share.reportMissing":
     "The report link is not stored on this device. Open this page on the device where you created the game.",
+  "share.reportPending": "Preparing the report link",
   "share.nextTitle": "What happens next",
   "share.nextQr": "Show the QR code",
   "share.nextPlay": "The class plays on phones",

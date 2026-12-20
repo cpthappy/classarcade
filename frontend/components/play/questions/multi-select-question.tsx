@@ -6,7 +6,11 @@ import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Answer, type AnswerState } from "@/components/ui/answer";
 import { Button } from "@/components/ui/button";
-import { sameNumberOrder, saveAnswerLabel } from "@/lib/answer-utils";
+import {
+  pendingAnswerLabel,
+  sameNumberOrder,
+  saveAnswerLabel,
+} from "@/lib/answer-utils";
 import { useI18n } from "@/lib/i18n/context";
 import type { AnswerGiven } from "@/lib/play-types";
 import type { RendererProps } from "@/lib/renderers";
@@ -156,12 +160,15 @@ export function MultiSelectQuestion({
           <Button
             variant={isEnd ? "ghost" : "primary"}
             className={styles.submit}
+            loading={pending}
             disabled={pending || selected.length < 2 || isSaved}
             onClick={submit}
           >
-            {isEnd
-              ? saveAnswerLabel(isSaved, savedIndices !== null, t)
-              : t("common.submitAnswer")}
+            {pending
+              ? pendingAnswerLabel(isEnd, t)
+              : isEnd
+                ? saveAnswerLabel(isSaved, savedIndices !== null, t)
+                : t("common.submitAnswer")}
           </Button>
         </div>
       )}
