@@ -44,7 +44,7 @@ async def copy_template(
 ) -> GameCreated:
     template = get_template(template_id)
     if template is None:
-        raise ApiError(404, "template_not_found", "Diese Vorlage gibt es nicht.")
+        raise ApiError(404, "template_not_found")
 
     game = await create_copy(session, template, expiry_days=EXPIRY_DAYS)
     response.headers["Location"] = f"/api/games/{game.id}/play"

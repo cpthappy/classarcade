@@ -87,11 +87,7 @@ async def _finish_result(
 
 def _require_end_mode(game: Game) -> None:
     if game.type != "quiz_race" or game.feedback != "end":
-        raise ApiError(
-            400,
-            "invalid_request",
-            "Nur Probeklausuren (feedback=end) werden abgegeben.",
-        )
+        raise ApiError(400, "invalid_request", "finish_requires_end_mode")
 
 
 @router.post("/games/{game_id}/finish", response_model=FinishResult)
@@ -132,11 +128,7 @@ async def finish(
             game = await load_game_with_questions(session, game_id)
             existing = await _game_player(session, game_id, payload.player_id)
             if existing is None or existing.finished_at is None:
-                raise ApiError(
-                    409,
-                    "answers_locked",
-                    "Die Abgabe konnte nicht gespeichert werden.",
-                ) from None
+                raise ApiError(409, "answers_locked", "finish_failed") from None
         else:
             existing = await _game_player(session, game.id, payload.player_id)
     elif existing.finished_at is None:
@@ -159,11 +151,7 @@ async def player_result(
     _require_end_mode(game)
     player = await _game_player(session, game.id, player_id)
     if player is None or player.finished_at is None:
-        raise ApiError(
-            409,
-            "not_finished",
-            "Diese Person hat noch nicht abgegeben.",
-        )
+        raise ApiError(409, "not_finished")
     return await _finish_result(session, game, player)
 
 
@@ -200,11 +188,7 @@ async def leaderboard(
     if game.closed_at is None and (
         player_id is None or not await _requester_finished(session, game, player_id)
     ):
-        raise ApiError(
-            409,
-            "leaderboard_not_available",
-            "Die Rangliste ist erst nach dem Spielende verfügbar.",
-        )
+        raise ApiError(409, "leaderboard_not_available")
 
     answers = list(
         (

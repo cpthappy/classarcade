@@ -20,6 +20,7 @@ from app.deps import (
     is_expired,
 )
 from app.errors import ApiError
+from app.i18n import locale_from_request, t
 from app.models import Answer, Game, GamePlayer, GameQuestion
 from app.ratelimit import DailyBudget, RateLimiter
 from schemas.api import (
@@ -101,111 +102,83 @@ def _validated_given(
     options = question.options or []
     if question.type == "single_choice":
         if not isinstance(given, GivenIndex):
-            raise ApiError(
-                422, "validation_error", "Diese Frage erwartet genau eine Antwort."
-            )
+            raise ApiError(422, "validation_error", "expected_single_answer")
         if given.index >= len(options):
-            raise ApiError(
-                422, "validation_error", "Diese Antwortmöglichkeit gibt es nicht."
-            )
+            raise ApiError(422, "validation_error", "option_not_found")
         return {"index": given.index}
 
     if question.type == "multi_select":
         if not isinstance(given, GivenIndices):
-            raise ApiError(
-                422, "validation_error", "Diese Frage erwartet mehrere Antworten."
-            )
+            raise ApiError(422, "validation_error", "expected_multiple_answers")
         indices = given.indices
         if len(set(indices)) != len(indices):
-            raise ApiError(
-                422, "validation_error", "Antworten dürfen sich nicht wiederholen."
-            )
+            raise ApiError(422, "validation_error", "duplicate_answers")
         if any(index < 0 or index >= len(options) for index in indices):
-            raise ApiError(
-                422, "validation_error", "Diese Antwortmöglichkeit gibt es nicht."
-            )
+            raise ApiError(422, "validation_error", "option_not_found")
         return {"indices": sorted(indices)}
 
     if question.type == "ordering":
         if not isinstance(given, GivenOrder):
-            raise ApiError(
-                422, "validation_error", "Diese Frage erwartet eine Reihenfolge."
-            )
+            raise ApiError(422, "validation_error", "expected_order")
         order = given.order
         count = len(options)
         if len(order) != count or sorted(order) != list(range(count)):
-            raise ApiError(
-                422,
-                "validation_error",
-                "Die Reihenfolge muss jedes Element genau einmal enthalten.",
-            )
+            raise ApiError(422, "validation_error", "order_invalid")
         shuffled = ordering_public_indices(game_id, ordinal, count)
         return {"order": [shuffled[public_pos] for public_pos in order]}
 
     if question.type == "true_false":
         if not isinstance(given, GivenValue):
-            raise ApiError(
-                422, "validation_error", "Diese Frage erwartet richtig oder falsch."
-            )
+            raise ApiError(422, "validation_error", "expected_true_false")
         return {"value": given.value}
 
     if question.type == "cloze":
         if not isinstance(given, GivenBlanks):
-            raise ApiError(
-                422, "validation_error", "Diese Frage erwartet Antworten pro Lücke."
-            )
+            raise ApiError(422, "validation_error", "expected_blanks")
         blanks = question.blanks or []
         if len(given.blanks) != len(blanks):
-            raise ApiError(
-                422, "validation_error", "Es müssen alle Lücken beantwortet werden."
-            )
+            raise ApiError(422, "validation_error", "blanks_incomplete")
         for value, blank in zip(given.blanks, blanks, strict=True):
             if value >= len(blank.options):
-                raise ApiError(
-                    422, "validation_error", "Diese Antwortmöglichkeit gibt es nicht."
-                )
+                raise ApiError(422, "validation_error", "option_not_found")
         return {"blanks": list(given.blanks)}
 
     if question.type == "numeric":
         if not isinstance(given, GivenNumber):
-            raise ApiError(
-                422, "validation_error", "Diese Frage erwartet eine Zahl."
-            )
+            raise ApiError(422, "validation_error", "expected_number")
         return {"value": float(given.value)}
 
     if question.type == "hotspot":
         if not isinstance(given, GivenPoint):
-            raise ApiError(
-                422, "validation_error", "Diese Frage erwartet eine Position."
-            )
+            raise ApiError(422, "validation_error", "expected_point")
         return {"x": float(given.x), "y": float(given.y)}
 
     if question.type in {"anagram", "short_answer"}:
         if not isinstance(given, GivenText):
-            message = (
-                "Diese Frage erwartet eine kurze Antwort."
-                if question.type == "short_answer"
-                else "Diese Frage erwartet ein Lösungswort."
+            raise ApiError(
+                422,
+                "validation_error",
+                "expected_short_answer" if question.type == "short_answer"
+                else "expected_anagram",
             )
-            raise ApiError(422, "validation_error", message)
         text = " ".join(given.text.split()).casefold()
         if not text:
-            raise ApiError(422, "validation_error", "Die Antwort ist leer.")
+            raise ApiError(422, "validation_error", "answer_empty")
         return {"text": text}
 
-    raise ApiError(422, "validation_error", "Diese Frage erwartet eine Antwort.")
+    raise ApiError(422, "validation_error", "expected_answer")
 
 
 def _match_feedback(
-    *, correct: bool, total_score: int, correct_right_id: str | None
+    *, correct: bool, total_score: int, correct_right_id: str | None, locale: str
 ) -> AnswerFeedback:
     return AnswerFeedback(
         correct=correct,
         correct_right_id=correct_right_id if correct else None,
         explanation=(
-            "Richtig zugeordnet."
+            t("match_correct", locale)
             if correct
-            else "Noch nicht die richtige Zuordnung. Versuch es nochmal."
+            else t("match_incorrect", locale)
         ),
         points=1 if correct else 0,
         total_score=total_score,
@@ -218,19 +191,18 @@ async def _submit_match_pairs(
     session: AsyncSession,
     answers_budget: DailyBudget,
     settings: Settings,
+    locale: str,
 ) -> AnswerFeedback:
     if not payload.item_ref.startswith("p"):
-        raise ApiError(404, "pair_not_found", "Dieses Paar gibt es nicht.")
+        raise ApiError(404, "pair_not_found")
     if not isinstance(payload.given, GivenRight):
-        raise ApiError(
-            422, "validation_error", "Diese Frage erwartet eine Zuordnung."
-        )
+        raise ApiError(422, "validation_error", "expected_match")
     pairs = [MatchPair.model_validate(item) for item in (game.pairs or [])]
     if game.status == "generating" and not pairs:
-        raise ApiError(409, "game_not_ready", "Die Paare werden noch erzeugt.")
+        raise ApiError(409, "game_not_ready", "game_not_ready_pairs")
     pair_ordinal = int(payload.item_ref[1:])
     if pair_ordinal < 1 or pair_ordinal > len(pairs):
-        raise ApiError(404, "pair_not_found", "Dieses Paar gibt es nicht.")
+        raise ApiError(404, "pair_not_found")
     rights = match_pairs_public_rights(
         game.id, pairs, list(game.extra_right or [])
     )
@@ -240,9 +212,7 @@ async def _submit_match_pairs(
     }
     right_id = payload.given.right_id
     if right_id not in right_map:
-        raise ApiError(
-            422, "validation_error", "Diese Antwortmöglichkeit gibt es nicht."
-        )
+        raise ApiError(422, "validation_error", "option_not_found")
     correct = right_map[right_id] == pair_ordinal - 1
 
     existing = await _locked_answer(
@@ -258,19 +228,16 @@ async def _submit_match_pairs(
                 correct=existing.correct,
                 total_score=prior_total,
                 correct_right_id=right_id,
+                locale=locale,
             )
         if existing.correct:
-            raise ApiError(
-                409,
-                "answer_already_submitted",
-                "Für diese Frage liegt schon eine Antwort vor.",
-            )
+            raise ApiError(409, "answer_already_submitted")
         allowed, retry_after = answers_budget.allow(settings.budget_answers_per_day)
         if not allowed:
             raise ApiError(
                 429,
                 "rate_limited",
-                "Das Tagesbudget für Antworten ist erreicht.",
+                "budget_answers_exhausted",
                 headers={"Retry-After": str(retry_after)},
             )
         existing.given = {"right_id": right_id}
@@ -282,6 +249,7 @@ async def _submit_match_pairs(
             correct=correct,
             total_score=await _total_score(session, game.id, payload.player_id),
             correct_right_id=right_id,
+            locale=locale,
         )
 
     allowed, retry_after = answers_budget.allow(settings.budget_answers_per_day)
@@ -289,7 +257,7 @@ async def _submit_match_pairs(
         raise ApiError(
             429,
             "rate_limited",
-            "Das Tagesbudget für Antworten ist erreicht.",
+            "budget_answers_exhausted",
             headers={"Retry-After": str(retry_after)},
         )
     session.add(
@@ -319,16 +287,14 @@ async def _submit_match_pairs(
                 correct=existing.correct,
                 total_score=sum(answer.points for answer in answers),
                 correct_right_id=right_id,
+                locale=locale,
             )
-        raise ApiError(
-            409,
-            "answer_already_submitted",
-            "Für diese Frage liegt schon eine Antwort vor.",
-        ) from None
+        raise ApiError(409, "answer_already_submitted") from None
     return _match_feedback(
         correct=correct,
         total_score=await _total_score(session, game.id, payload.player_id),
         correct_right_id=right_id,
+        locale=locale,
     )
 
 
@@ -401,11 +367,7 @@ async def _submit_end_mode(
         )
     ).scalar_one_or_none()
     if player is not None and player.finished_at is not None:
-        raise ApiError(
-            409,
-            "answers_locked",
-            "Die Antworten sind nach der Abgabe gesperrt.",
-        )
+        raise ApiError(409, "answers_locked")
     existing = next(
         (answer for answer in answers if answer.item_ref == payload.item_ref), None
     )
@@ -419,7 +381,7 @@ async def _submit_end_mode(
         raise ApiError(
             429,
             "rate_limited",
-            "Das Tagesbudget für Antworten ist erreicht.",
+            "budget_answers_exhausted",
             headers={"Retry-After": str(retry_after)},
         )
 
@@ -459,11 +421,7 @@ async def _submit_end_mode(
             (answer for answer in fresh if answer.item_ref == payload.item_ref), None
         )
         if existing is None:
-            raise ApiError(
-                409,
-                "answer_already_submitted",
-                "Für diese Frage liegt schon eine Antwort vor.",
-            ) from None
+            raise ApiError(409, "answer_already_submitted") from None
         if existing.given == given:
             return AnswerAck(
                 accepted=True, item_ref=payload.item_ref, answered=len(fresh)
@@ -492,6 +450,7 @@ async def submit_answer(
     limiter: RateLimiter = Depends(get_rate_limiter),
     answers_budget: DailyBudget = Depends(get_daily_answers_budget),
 ) -> AnswerFeedback | AnswerAck:
+    locale = locale_from_request(request)
     allowed, retry_after = limiter.allow(
         f"answers:{client_ip(request)}", settings.rate_limit_answers_per_hour
     )
@@ -499,7 +458,7 @@ async def submit_answer(
         raise ApiError(
             429,
             "rate_limited",
-            "Zu viele Antworten in kurzer Zeit. Bitte kurz warten.",
+            "rate_limited_answers",
             headers={"Retry-After": str(retry_after)},
         )
 
@@ -519,22 +478,22 @@ async def submit_answer(
         )
     ).first()
     if row is None:
-        raise ApiError(404, "game_not_found", "Dieses Spiel gibt es nicht.")
+        raise ApiError(404, "game_not_found")
     game, question_row = row
     if is_expired(game):
-        raise ApiError(410, "game_expired", "Dieses Spiel ist nicht mehr verfügbar.")
+        raise ApiError(410, "game_expired")
     if is_closed(game):
-        raise ApiError(410, "game_closed", "Dieses Spiel wurde beendet.")
+        raise ApiError(410, "game_closed")
     if game.type == "match_pairs":
         return await _submit_match_pairs(
-            payload, game, session, answers_budget, settings
+            payload, game, session, answers_budget, settings, locale
         )
     if not payload.item_ref.startswith("q"):
-        raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
+        raise ApiError(404, "question_not_found")
     if ordinal > game.question_count:
-        raise ApiError(404, "question_not_found", "Diese Frage gibt es nicht.")
+        raise ApiError(404, "question_not_found")
     if question_row is None:
-        raise ApiError(409, "game_not_ready", "Diese Frage wird noch erzeugt.")
+        raise ApiError(409, "game_not_ready", "game_not_ready_question")
 
     question = QuizQuestion.model_validate(question_row.payload)
     given = _validated_given(question, payload.given, game.id, ordinal)
@@ -559,11 +518,7 @@ async def submit_answer(
     if existing is not None:
         if existing.given == given:
             return _feedback(question, given, prior_total, game.id, ordinal)
-        raise ApiError(
-            409,
-            "answer_already_submitted",
-            "Für diese Frage liegt schon eine Antwort vor.",
-        )
+        raise ApiError(409, "answer_already_submitted")
 
     # Erst nach Validierung und Idempotenzprüfung belasten: Fehlversuche und
     # Wiederholungen dürfen das globale Tagesbudget nicht aufbrauchen.
@@ -572,7 +527,7 @@ async def submit_answer(
         raise ApiError(
             429,
             "rate_limited",
-            "Das Tagesbudget für Antworten ist erreicht.",
+            "budget_answers_exhausted",
             headers={"Retry-After": str(retry_after)},
         )
 
@@ -605,11 +560,7 @@ async def submit_answer(
             return _feedback(
                 question, given, sum(answer.points for answer in answers), game_id, ordinal
             )
-        raise ApiError(
-            409,
-            "answer_already_submitted",
-            "Für diese Frage liegt schon eine Antwort vor.",
-        ) from None
+        raise ApiError(409, "answer_already_submitted") from None
 
     # Nach dem Commit neu lesen: zwei parallele Antworten derselben Person
     # (zwei Tabs) sehen so gegenseitig ihren Punktestand.
