@@ -114,15 +114,23 @@ describe("VorlagenPage", () => {
     expect(readResultToken(GAME_ID)).toBe(TOKEN);
   });
 
-  it("zeigt einen Fehler, wenn die Vorlagen nicht geladen werden", async () => {
+  it("zeigt die Backend-Meldung, wenn die Vorlagen nicht geladen werden", async () => {
     vi.mocked(fetch).mockResolvedValue(errorResponse(500, "kaputt"));
+
+    render(<VorlagenPage />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("kaputt");
+    expect(screen.getByRole("button", { name: "Erneut versuchen" })).toBeInTheDocument();
+  });
+
+  it("zeigt bei einem Verbindungsfehler die lokale Meldung", async () => {
+    vi.mocked(fetch).mockRejectedValue(new Error("offline"));
 
     render(<VorlagenPage />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Die Vorlagen lassen sich gerade nicht laden.",
     );
-    expect(screen.getByRole("button", { name: "Erneut versuchen" })).toBeInTheDocument();
   });
 
   it("zeigt die Meldung des Backends, wenn das Kopieren scheitert", async () => {

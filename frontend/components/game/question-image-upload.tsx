@@ -57,27 +57,6 @@ function fileError(file: File): MessageKey | null {
   return null;
 }
 
-function errorMessageKey(code: string | undefined): MessageKey {
-  switch (code) {
-    case "image_too_large":
-      return "imageUpload.tooLarge";
-    case "image_invalid":
-      return "imageUpload.invalidType";
-    case "invalid_token":
-      return "imageUpload.invalidToken";
-    case "game_not_ready":
-      return "imageUpload.notReady";
-    case "question_not_found":
-      return "imageUpload.questionNotFound";
-    case "game_expired":
-      return "imageUpload.gameExpired";
-    case "game_closed":
-      return "imageUpload.gameClosed";
-    default:
-      return "imageUpload.generic";
-  }
-}
-
 export function QuestionImageUpload({
   gameId,
   ordinal,
@@ -207,21 +186,18 @@ export function QuestionImageUpload({
         return;
       }
 
-      let code: string | undefined;
       let message: string | undefined;
       try {
         const body = JSON.parse(xhr.responseText) as ApiErrorBody;
-        code = body.error?.code;
         message = body.error?.message;
       } catch {
-        code = undefined;
         message = undefined;
       }
 
       setError(
         message
           ? { text: message }
-          : { key: errorMessageKey(code) },
+          : { key: "imageUpload.generic" },
       );
       if (xhr.status === 404 || xhr.status === 410) {
         onStale?.();

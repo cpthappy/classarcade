@@ -19,9 +19,9 @@ type LeaderboardProps = {
 type LeaderboardState =
   | { kind: "loading" }
   | { kind: "ready"; leaderboard: LeaderboardView }
-  | { kind: "unavailable" }
-  | { kind: "gone" }
-  | { kind: "error" };
+  | { kind: "unavailable"; message?: string }
+  | { kind: "gone"; message?: string }
+  | { kind: "error"; message?: string };
 
 export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
   const { t } = useI18n();
@@ -46,21 +46,23 @@ export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
           return;
         }
 
+        const apiMessage =
+          body && "error" in body ? body.error?.message : undefined;
         const unavailable =
           response.status === 409 &&
           body &&
           "error" in body &&
           body.error?.code === "leaderboard_not_available";
         if (unavailable) {
-          setState({ kind: "unavailable" });
+          setState({ kind: "unavailable", message: apiMessage });
           return;
         }
         if (response.status === 404 || response.status === 410) {
-          setState({ kind: "gone" });
+          setState({ kind: "gone", message: apiMessage });
           return;
         }
         if (!response.ok) {
-          setState({ kind: "error" });
+          setState({ kind: "error", message: apiMessage });
           return;
         }
         if (!body || !("players" in body) || !Array.isArray(body.players)) {
@@ -101,15 +103,15 @@ export function Leaderboard({ gameId, playerId }: LeaderboardProps) {
         </p>
       ) : state.kind === "unavailable" ? (
         <p className={styles.notice} role="status">
-          {t("leaderboard.unavailable")}
+          {state.message ?? t("leaderboard.unavailable")}
         </p>
       ) : state.kind === "gone" ? (
         <p className={styles.notice} role="status">
-          {t("leaderboard.gone")}
+          {state.message ?? t("leaderboard.gone")}
         </p>
       ) : state.kind === "error" ? (
         <p className={styles.error} role="alert">
-          {t("leaderboard.error")}
+          {state.message ?? t("leaderboard.error")}
         </p>
       ) : state.leaderboard.players.length === 0 ? (
         <p className={styles.status} role="status">

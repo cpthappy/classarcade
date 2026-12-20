@@ -114,10 +114,6 @@ export const en: Record<TranslationKey, string> = {
   "create.errors.fileTooLarge": "The file is too large (maximum 5 MB).",
   "create.errors.fallback":
     "Generation is not available right now. Please try again later.",
-  "create.errors.sourceUnreadable":
-    "The source could not be read. Check the link or file.",
-  "create.errors.tooMany":
-    "Too many games in a short time. Please try again later.",
 
   "source.invalidUrl": "Enter a full link, e.g. https://example.org/page.",
   "source.protocol": "Enter a link starting with http or https.",
@@ -269,20 +265,15 @@ export const en: Record<TranslationKey, string> = {
   "common.onePoint": "One point",
   "common.noPoint": "No point",
 
-  "play.gameUnavailable": "This game is no longer available.",
   "play.loadFailed": "We could not load the game.",
   "play.loadFailedConnection":
     "We could not load the game. Check your connection.",
   "play.answerNotReceived":
     "The answer did not arrive. Please try again.",
-  "play.typeAgain": "Please try again.",
-  "play.reloadForResult":
-    "Please reload the page to see your result.",
   "play.connectionTypeAgain":
     "The connection dropped briefly. Please try again.",
   "play.finishFailed":
     "The submission did not work. Please try again.",
-  "play.tryAgain": "Please try again.",
   "play.connectionTryAgain":
     "The connection dropped briefly. Please try again.",
   "play.changeSaved": "Change saved.",
@@ -536,7 +527,6 @@ export const en: Record<TranslationKey, string> = {
   "gamePreview.targetArea": "Target area",
   "gamePreview.clozeSolution": "Fill-in-the-blank text with solution",
   "gamePreview.blank": "Blank {number}",
-  "gamePreview.accessInvalid": "Access to this game is no longer valid.",
   "gamePreview.loadFailed": "The preview could not be loaded.",
   "gamePreview.loadFailedConnection":
     "The preview could not be loaded. Check your connection.",
@@ -577,16 +567,6 @@ export const en: Record<TranslationKey, string> = {
   "imageUpload.generic": "The image could not be uploaded. Try again.",
   "imageUpload.connection":
     "The connection dropped briefly. The image was not uploaded. Try again.",
-  "imageUpload.invalidToken":
-    "Access to this game does not match. Open the page on the device where you created the game, or reload it.",
-  "imageUpload.notReady":
-    "This question is still being generated. Try again in a moment.",
-  "imageUpload.questionNotFound":
-    "This question no longer exists. Reload the preview.",
-  "imageUpload.gameExpired":
-    "This game is no longer available. Create a new game.",
-  "imageUpload.gameClosed":
-    "This game has been closed. The report remains available.",
   "imageUpload.chooseFirst": "Choose an image first.",
   "imageUpload.altRequired":
     "Enter alternative text describing the image.",

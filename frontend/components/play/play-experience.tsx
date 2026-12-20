@@ -169,9 +169,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
         setLoadError({
           ...(body?.error?.message
             ? { text: body.error.message }
-            : {
-                key: terminal ? "play.gameUnavailable" : "play.loadFailed",
-              }),
+            : { key: "play.loadFailed" }),
           terminal,
         });
         return;
@@ -354,7 +352,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
         setLoadError({
           ...(body?.error?.message
             ? { text: body.error.message }
-            : { key: "play.gameUnavailable" }),
+            : { key: "play.loadFailed" }),
           terminal: true,
         });
       }
@@ -381,40 +379,27 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       errorBody: ApiErrorBody | null,
       setError: (message: LocalText) => void,
       fallbackKey: MessageKey,
-      genericHintKey: MessageKey,
-      lockedHintKey: MessageKey,
     ) => {
       const code = errorBody?.error?.code;
+      const message = errorBody?.error?.message;
       if (
         (response.status === 409 && code === "answers_locked") ||
         (response.status === 410 && code === "game_closed")
       ) {
         const status = await loadResult();
         if (status !== "finished") {
-          const message = errorBody?.error?.message;
-          setError(
-            message
-              ? { text: message, suffixKey: lockedHintKey }
-              : { key: fallbackKey, suffixKey: lockedHintKey },
-          );
+          setError(message ? { text: message } : { key: fallbackKey });
         }
         return;
       }
       if (response.status === 404 || response.status === 410) {
         setLoadError({
-          ...(errorBody?.error?.message
-            ? { text: errorBody.error.message }
-            : { key: "play.gameUnavailable" }),
+          ...(message ? { text: message } : { key: "play.loadFailed" }),
           terminal: true,
         });
         return;
       }
-      const message = errorBody?.error?.message;
-      setError(
-        message
-          ? { text: message, suffixKey: genericHintKey }
-          : { key: fallbackKey },
-      );
+      setError(message ? { text: message } : { key: fallbackKey });
     },
     [loadResult],
   );
@@ -540,8 +525,6 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
               body as ApiErrorBody | null,
               setAnswerError,
               "play.answerNotReceived",
-              "play.typeAgain",
-              "play.reloadForResult",
             );
             return;
           }
@@ -653,8 +636,6 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
           body as ApiErrorBody | null,
           setFinishError,
           "play.finishFailed",
-          "play.tryAgain",
-          "play.tryAgain",
         );
         return;
       }

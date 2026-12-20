@@ -99,14 +99,16 @@ type ErrorKind = "not_found" | "expired" | "unavailable";
 type ViewState =
   | { phase: "loading" }
   | { phase: "ready"; results: ResultsView }
-  | { phase: "error"; kind: ErrorKind };
+  | { phase: "error"; kind: ErrorKind; message?: string };
 
 class ResultsError extends Error {
   kind: ErrorKind;
+  apiMessage?: string;
 
-  constructor(kind: ErrorKind) {
-    super(kind);
+  constructor(kind: ErrorKind, apiMessage?: string) {
+    super(apiMessage ?? kind);
     this.kind = kind;
+    this.apiMessage = apiMessage;
   }
 }
 
@@ -143,17 +145,18 @@ async function loadResults(token: string): Promise<ResultsView> {
 
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as {
-      error?: { code?: string };
+      error?: { code?: string; message?: string };
     } | null;
     const code = body?.error?.code;
+    const message = body?.error?.message;
 
     if (response.status === 404 || code === "game_not_found") {
-      throw new ResultsError("not_found");
+      throw new ResultsError("not_found", message);
     }
     if (response.status === 410 || code === "game_expired") {
-      throw new ResultsError("expired");
+      throw new ResultsError("expired", message);
     }
-    throw new ResultsError("unavailable");
+    throw new ResultsError("unavailable", message);
   }
 
   return (await response.json()) as ResultsView;
@@ -633,6 +636,8 @@ export function ResultsReport({ token }: ResultsReportProps) {
         setState({
           phase: "error",
           kind: error instanceof ResultsError ? error.kind : "unavailable",
+          message:
+            error instanceof ResultsError ? error.apiMessage : undefined,
         });
       });
 
@@ -673,11 +678,17 @@ export function ResultsReport({ token }: ResultsReportProps) {
           <span className={styles.stateMark} aria-hidden="true">
             CA
           </span>
-          <h1 className={styles.stateTitle}>{t(keys.title)}</h1>
-          <p className={styles.stateText} role="alert">
-            {t(keys.text)}
-          </p>
-          {keys.hint ? <p className={styles.stateHint}>{t(keys.hint)}</p> : null}
+          <h1 className={styles.stateTitle} role="alert">
+            {state.message ?? t(keys.title)}
+          </h1>
+          {state.message ? null : (
+            <>
+              <p className={styles.stateText}>{t(keys.text)}</p>
+              {keys.hint ? (
+                <p className={styles.stateHint}>{t(keys.hint)}</p>
+              ) : null}
+            </>
+          )}
           {state.kind === "unavailable" ? (
             <Button variant="primary" onClick={reload}>
               {t("results.retry")}

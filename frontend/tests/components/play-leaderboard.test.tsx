@@ -255,7 +255,7 @@ describe("PlayExperience mit Rangliste", () => {
     ).toBeInTheDocument();
     expect(
       await screen.findByText(
-        "Die Rangliste erscheint, sobald deine Lehrkraft das Spiel beendet.",
+        "Die Rangliste ist erst nach dem Spielende verfügbar.",
       ),
     ).toBeInTheDocument();
     expect(boardCalls).toBe(1);

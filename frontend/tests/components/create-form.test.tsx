@@ -146,6 +146,29 @@ describe("CreateForm Optionen", () => {
     });
   });
 
+  it("zeigt die Backend-Fehlermeldung unverändert an", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetch).mockResolvedValue({
+      ok: false,
+      status: 422,
+      json: async () => ({
+        error: {
+          code: "source_unreadable",
+          message: "Die Quelle konnte nicht gelesen werden.",
+        },
+      }),
+    } as unknown as Response);
+
+    render(<CreateForm mode={getMode("quiz")} />);
+
+    await user.type(screen.getByLabelText("Thema"), "Photosynthese");
+    await user.click(screen.getByRole("button", { name: "Spiel erzeugen" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Die Quelle konnte nicht gelesen werden.",
+    );
+  });
+
   it("sendet die Spielsprache auch beim Upload als FormData", async () => {
     const user = userEvent.setup();
     vi.mocked(fetch).mockResolvedValue(

@@ -114,10 +114,6 @@ export const de = {
   "create.errors.fileTooLarge": "Die Datei ist zu groß (maximal 5 MB).",
   "create.errors.fallback":
     "Die Generierung ist gerade nicht erreichbar. Bitte später nochmal.",
-  "create.errors.sourceUnreadable":
-    "Die Quelle konnte nicht gelesen werden. Prüfe Link oder Datei.",
-  "create.errors.tooMany":
-    "Zu viele Spiele in kurzer Zeit. Bitte später erneut versuchen.",
 
   "source.invalidUrl":
     "Bitte einen vollständigen Link angeben, z. B. https://example.org/seite.",
@@ -272,20 +268,15 @@ export const de = {
   "common.onePoint": "Ein Punkt",
   "common.noPoint": "Kein Punkt",
 
-  "play.gameUnavailable": "Dieses Spiel ist nicht mehr verfügbar.",
   "play.loadFailed": "Wir konnten das Spiel nicht laden.",
   "play.loadFailedConnection":
     "Wir konnten das Spiel nicht laden. Prüfe deine Verbindung.",
   "play.answerNotReceived":
     "Die Antwort kam nicht an. Bitte tippe nochmal.",
-  "play.typeAgain": "Bitte tippe nochmal.",
-  "play.reloadForResult":
-    "Bitte lade die Seite neu, um dein Ergebnis zu sehen.",
   "play.connectionTypeAgain":
     "Die Verbindung war kurz weg. Bitte tippe nochmal.",
   "play.finishFailed":
     "Die Abgabe hat nicht geklappt. Bitte versuche es nochmal.",
-  "play.tryAgain": "Bitte versuche es nochmal.",
   "play.connectionTryAgain":
     "Die Verbindung war kurz weg. Bitte versuche es nochmal.",
   "play.changeSaved": "Änderung gespeichert.",
@@ -539,7 +530,6 @@ export const de = {
   "gamePreview.targetArea": "Zielbereich",
   "gamePreview.clozeSolution": "Lückentext mit Lösung",
   "gamePreview.blank": "Lücke {number}",
-  "gamePreview.accessInvalid": "Der Zugang zu diesem Spiel ist nicht mehr gültig.",
   "gamePreview.loadFailed": "Die Vorschau konnte nicht geladen werden.",
   "gamePreview.loadFailedConnection":
     "Die Vorschau konnte nicht geladen werden. Prüfe deine Verbindung.",
@@ -581,16 +571,6 @@ export const de = {
     "Das Bild konnte nicht hochgeladen werden. Versuch es noch einmal.",
   "imageUpload.connection":
     "Die Verbindung war kurz weg. Das Bild wurde nicht hochgeladen. Versuch es nochmal.",
-  "imageUpload.invalidToken":
-    "Der Zugang zu diesem Spiel passt nicht. Öffne die Seite auf dem Gerät, auf dem du das Spiel angelegt hast, oder lade sie neu.",
-  "imageUpload.notReady":
-    "Diese Frage wird noch erzeugt. Versuch es gleich noch einmal.",
-  "imageUpload.questionNotFound":
-    "Diese Frage gibt es nicht mehr. Lade die Vorschau neu.",
-  "imageUpload.gameExpired":
-    "Dieses Spiel ist nicht mehr verfügbar. Lege ein neues Spiel an.",
-  "imageUpload.gameClosed":
-    "Dieses Spiel wurde beendet. Die Auswertung bleibt lesbar.",
   "imageUpload.chooseFirst": "Wähle zuerst ein Bild aus.",
   "imageUpload.altRequired":
     "Bitte gib einen Alternativtext an, der das Bild beschreibt.",

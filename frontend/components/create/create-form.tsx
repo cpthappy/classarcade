@@ -17,7 +17,7 @@ import {
   resolveLocalText,
   type LocalText,
 } from "@/lib/i18n/local-text";
-import { LOCALES, type Locale } from "@/lib/i18n/locale";
+import { SUPPORTED_LOCALES, type Locale } from "@/lib/i18n/locale";
 import type { MessageKey } from "@/lib/i18n/translate";
 import type { Mode } from "@/lib/modes";
 import { saveResultToken } from "@/lib/share";
@@ -70,18 +70,9 @@ type ApiErrorBody = {
   };
 };
 
-function errorMessage(response: Response, body: ApiErrorBody | null): Status {
+function errorMessage(body: ApiErrorBody | null): Status {
   if (body?.error?.message) {
     return { tone: "error", text: body.error.message };
-  }
-  if (response.status === 413) {
-    return { tone: "error", key: "create.errors.fileTooLarge" };
-  }
-  if (response.status === 422) {
-    return { tone: "error", key: "create.errors.sourceUnreadable" };
-  }
-  if (response.status === 429) {
-    return { tone: "error", key: "create.errors.tooMany" };
   }
   return { tone: "error", key: "create.errors.fallback" };
 }
@@ -209,7 +200,7 @@ export function CreateForm({ mode }: CreateFormProps) {
 
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as ApiErrorBody | null;
-        setStatus(errorMessage(response, body));
+        setStatus(errorMessage(body));
         return;
       }
 
@@ -265,7 +256,7 @@ export function CreateForm({ mode }: CreateFormProps) {
               {t("create.gameLanguage.label")}
             </legend>
             <div className={styles.segmentTrack}>
-              {LOCALES.map((value) => (
+              {SUPPORTED_LOCALES.map((value) => (
                 <Chip
                   key={value}
                   selected={contentLanguage === value}

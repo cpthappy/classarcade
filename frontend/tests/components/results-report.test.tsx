@@ -393,4 +393,23 @@ describe("ResultsReport mit allen Fragetypen", () => {
     await screen.findAllByText("Photosynthese Quiz");
     expect(document.querySelector("img")).toBeNull();
   });
+
+  it("zeigt die Backend-Meldung bei einem Fehler", async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({
+        error: {
+          code: "game_not_found",
+          message: "Diese Auswertung gibt es nicht.",
+        },
+      }),
+    } as unknown as Response);
+
+    render(<ResultsReport token={TOKEN} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Diese Auswertung gibt es nicht.",
+    );
+  });
 });

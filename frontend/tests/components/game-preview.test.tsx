@@ -443,16 +443,15 @@ describe("GamePreview", () => {
   );
 
   it.each([
-    [422, "image_invalid", "JPEG, PNG oder WebP"],
-    [409, "game_not_ready", "noch erzeugt"],
-    [404, "question_not_found", "Lade die Vorschau neu"],
-    [410, "game_expired", "Lege ein neues Spiel an"],
-    [410, "game_closed", "beendet"],
-    [429, "rate_limited", "Versuch es noch einmal"],
-    [500, "unexpected", "Versuch es noch einmal"],
+    [422, "image_invalid", "Nur JPEG, PNG oder WebP werden unterstützt."],
+    [409, "game_not_ready", "Diese Frage wird noch erzeugt."],
+    [404, "question_not_found", "Diese Frage gibt es nicht."],
+    [410, "game_expired", "Dieses Spiel ist nicht mehr verfügbar."],
+    [410, "game_closed", "Dieses Spiel wurde beendet."],
+    [429, "rate_limited", "Zu viele Anfragen. Bitte kurz warten."],
   ])(
-    "zeigt für %s %s eine Meldung ohne Statuscode",
-    async (status, code, expected) => {
+    "zeigt für %s %s die Backend-Meldung ohne Statuscode",
+    async (status, code, backendMessage) => {
       saveResultToken(GAME_ID, TOKEN);
       const user = userEvent.setup();
       vi.mocked(fetch).mockResolvedValue(okResponse(readyView()));
@@ -470,12 +469,12 @@ describe("GamePreview", () => {
 
       act(() => {
         FakeXMLHttpRequest.instances[0].respond(status, {
-          error: { code },
+          error: { code, message: backendMessage },
         });
       });
 
       const alert = await screen.findByRole("alert");
-      expect(alert).toHaveTextContent(expected);
+      expect(alert).toHaveTextContent(backendMessage);
       expect(alert).not.toHaveTextContent(String(status));
     },
   );
@@ -541,7 +540,7 @@ describe("GamePreview", () => {
     await user.click(screen.getByRole("button", { name: "Bild hochladen" }));
     act(() => {
       FakeXMLHttpRequest.instances[1].respond(401, {
-        error: { code: "invalid_token" },
+        error: { code: "invalid_token", message: "Der Zugang ist ungültig." },
       });
     });
     expect(await screen.findByRole("alert")).toHaveTextContent("Zugang");

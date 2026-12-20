@@ -359,11 +359,7 @@ export function GamePreview({ gameId }: GamePreviewProps) {
         setLoadError({
           ...(body?.error?.message
             ? { text: body.error.message }
-            : {
-                key: terminal
-                  ? "gamePreview.accessInvalid"
-                  : "gamePreview.loadFailed",
-              }),
+            : { key: "gamePreview.loadFailed" }),
           terminal,
         });
 

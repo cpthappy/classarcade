@@ -1,6 +1,6 @@
-export type Locale = "de" | "en";
-
-export const LOCALES: readonly Locale[] = ["de", "en"];
+// Muss mit backend/app/i18n.py übereinstimmen (SUPPORTED_LOCALES, DEFAULT_LOCALE).
+export const SUPPORTED_LOCALES = ["de", "en"] as const;
+export type Locale = (typeof SUPPORTED_LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "de";
 
 export const LOCALE_STORAGE_KEY = "classarcade.locale";

@@ -145,7 +145,7 @@ describe("Leaderboard", () => {
 
     expect(
       await screen.findByText(
-        "Die Rangliste erscheint, sobald deine Lehrkraft das Spiel beendet.",
+        "Die Rangliste ist erst nach dem Spielende verfügbar.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
@@ -180,9 +180,7 @@ describe("Leaderboard", () => {
       render(<Leaderboard gameId={GAME_ID} playerId={PLAYER_ID} />);
 
       expect(
-        await screen.findByText(
-          "Die Rangliste ist nicht mehr verfügbar, weil das Spiel abgelaufen oder nicht mehr vorhanden ist.",
-        ),
+        await screen.findByText("Dieses Spiel ist nicht mehr verfügbar."),
       ).toBeInTheDocument();
       expect(
         screen.queryByRole("button", { name: "Aktualisieren" }),
@@ -209,11 +207,7 @@ describe("Leaderboard", () => {
 
     render(<Leaderboard gameId={GAME_ID} playerId={PLAYER_ID} />);
 
-    expect(
-      await screen.findByText(
-        "Die Rangliste konnte nicht geladen werden. Prüfe deine Verbindung und tippe auf Aktualisieren.",
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Kurz weg.")).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Aktualisieren" }));

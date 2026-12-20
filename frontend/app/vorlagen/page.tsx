@@ -42,7 +42,7 @@ type LoadState =
   | { phase: "loading" }
   | { phase: "empty" }
   | { phase: "ready"; templates: TemplateSummary[] }
-  | { phase: "error"; messageKey: MessageKey };
+  | { phase: "error"; message?: string; messageKey: MessageKey };
 
 type CopyError = LocalText;
 
@@ -61,8 +61,15 @@ export default function VorlagenPage() {
       try {
         const response = await apiFetch("/api/templates", { cache: "no-store" });
         if (!response.ok) {
+          const body = (await response.json().catch(() => null)) as {
+            error?: { message?: string };
+          } | null;
           if (!cancelled) {
-            setState({ phase: "error", messageKey: "templates.loadError" });
+            setState({
+              phase: "error",
+              message: body?.error?.message,
+              messageKey: "templates.loadError",
+            });
           }
           return;
         }
@@ -154,7 +161,7 @@ export default function VorlagenPage() {
 
       {state.phase === "error" ? (
         <Card className={styles.state}>
-          <p role="alert">{t(state.messageKey)}</p>
+          <p role="alert">{state.message ?? t(state.messageKey)}</p>
           <Button variant="ghost" onClick={reload}>
             {t("templates.retry")}
           </Button>
