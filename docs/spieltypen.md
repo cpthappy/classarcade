@@ -19,10 +19,11 @@
 | **Kurzantwort** (`short_answer`) | **implementiert als Fragetyp** im Quiz-Rennen (#70); Renderer umgesetzt (#102) | — | klein | hoch (Vokabeln) |
 | **Zahl** (`numeric`) | **implementiert als Fragetyp** im Quiz-Rennen (#70); Renderer umgesetzt (#102) | — | klein | hoch (Rechnen) |
 | **Hotspot** (`hotspot`) | **implementiert als Fragetyp** im Quiz-Rennen (#70); Renderer umgesetzt (#102) | — | mittel | hoch (Diagramme) |
-| **Escape Room** | Stretch, bewusst nicht MVP | groß | groß | Teaser |
+| **Escape Room** (`escape_room`) | **implementiert** (#83, Branch `feat/escape-room-gruppenmodus`): Schema v2, Gruppenmodus 2 bis 3 Personen, Teams, Zustand, Generierung, Renderer, Anlegen, Auswertung und Eval-Fall | groß | groß | hoch |
 
 Empfehlung am Ende: Quiz fertigstellen, dann `match_pairs` als zweiter Spieltyp;
-`cloze` ist als Fragetyp bereits umgesetzt, Escape Room parken.
+`cloze` ist als Fragetyp bereits umgesetzt, der Escape Room ist als eigener
+Spieltyp gebaut und wird nach M4 gemergt.
 
 ---
 
@@ -175,10 +176,10 @@ Aus dem Brainstorming: „als Demo-Teaser stark, als MVP zu teuer".
 Wenn er kommt, dann als eigener `type` mit eigener Zustands-Tabelle
 (`player_state`), nicht als Erweiterung des Quiz.
 
-Das ausgearbeitete Konzept für die bewusst kleine Version (drei Räume linear,
-Tür öffnet nach den Fragen im Raum, ein Gegenstand pro Raum) steht in
-[`escape-room-konzept.md`](escape-room-konzept.md). Es bleibt geparkt und ist
-nicht Teil des Buildathon.
+Das ausgearbeitete Konzept für die bewusst kleine Version (lineare Räume, Tür
+öffnet nach dem gemeinsamen Rätsel, ein Gegenstand pro Raum) steht in
+[`escape-room-konzept.md`](escape-room-konzept.md). Die Umsetzung liegt auf dem
+Branch `feat/escape-room-gruppenmodus` und ist nicht Teil des Buildathon MVP.
 
 ---
 
@@ -204,7 +205,9 @@ zweiten Typ einen Umbau. Mehr Vorbereitung braucht es nicht.
    dass Class Arcade ein Generator ist und kein einzelnes Quiz.
 3. **`cloze`** ist als Fragetyp bereits umgesetzt; offen ist nur noch der
    Frontend-Renderer.
-4. **Escape Room** bleibt Parkplatz, mit eigener Zustands-Tabelle als Bedingung.
+4. **Escape Room** ist umgesetzt (Gruppenmodus, Schema v2, eigene
+   Zustands-Tabelle, Branch `feat/escape-room-gruppenmodus`) und wird nach M4
+   gemergt.
 
 Entscheidung offen fürs Team: Reihenfolge 2/3 und ob `match_pairs` noch ins
 Buildathon-Fenster passt.

@@ -50,7 +50,9 @@ LanguageCode = Annotated[
     Field(pattern=LANGUAGE_PATTERN, examples=["de", "en", "fr-CA"]),
 ]
 
-GameType = Literal["quiz_race", "match_pairs"]
+GameType = Literal["quiz_race", "match_pairs", "escape_room"]
+EscapeMode = Literal["solo", "team"]
+SeatLetter = Literal["A", "B", "C"]
 QuestionType = Literal[
     "single_choice",
     "multi_select",
@@ -897,6 +899,460 @@ class PublicMatchPairsGame(_BaseModel):
     time_limit_seconds: int
 
 
+# -- Escape Room (schema_version 2) -----------------------------------------
+
+EscapePuzzleKind = Literal["cipher", "code"]
+CODE_ANSWER_PATTERN = r"^[A-Za-z0-9ÄÖÜäöüß]{2,12}$"
+CIPHER_PATTERN = r"^[A-Za-z0-9]+(?: [A-Za-z0-9]+)*$"
+ENCODED_PLACEHOLDER = "{{encoded}}"
+CIPHER_MAX_CHARS = 24
+
+
+def caesar_encode(text: str, shift: int) -> str:
+    """Verschiebt Buchstaben um ``shift`` nach hinten; Ziffern bleiben stehen."""
+    encoded: list[str] = []
+    for char in text:
+        if "a" <= char <= "z":
+            base = ord("a")
+        elif "A" <= char <= "Z":
+            base = ord("A")
+        else:
+            encoded.append(char)
+            continue
+        encoded.append(chr(base + (ord(char) - base + shift) % 26))
+    return "".join(encoded)
+
+
+def normalize_escape_answer(value: str) -> str:
+    return " ".join(value.split()).casefold()
+
+
+class EscapeClueSet(_BaseModel):
+    """Hinweiszeilen eines Sitzes für das gemeinsame Rätsel."""
+
+    seat: SeatLetter
+    lines: list[str] = Field(min_length=3, max_length=6)
+
+    @field_validator("lines")
+    @classmethod
+    def lines_are_valid(cls, values: list[str]) -> list[str]:
+        cleaned = [value.strip() for value in values]
+        if any(not value for value in cleaned):
+            raise ValueError("Hinweiszeilen dürfen nicht leer sein")
+        if any(len(value) > 200 for value in cleaned):
+            raise ValueError("Hinweiszeile höchstens 200 Zeichen lang")
+        return cleaned
+
+
+class EscapePuzzle(_BaseModel):
+    """Gemeinsames Rätsel eines Raums im Gruppenmodus mit verteilten Hinweisen.
+
+    Alle sehen denselben Prompt, jede Person aber nur ihre eigenen Hinweise.
+    Die gemeinsame Lösung öffnet die Tür.
+    """
+
+    kind: EscapePuzzleKind = "code"
+    prompt: str = Field(min_length=10, max_length=600)
+    clues: list[EscapeClueSet] = Field(min_length=2, max_length=3)
+    answer: str = Field(
+        min_length=2,
+        max_length=CIPHER_MAX_CHARS,
+        description=(
+            "Gemeinsame Lösung; öffnet die Tür. code: 2 bis 12 Zeichen, "
+            "cipher: bis 24 Zeichen, Wörter mit einzelnen Leerzeichen"
+        ),
+    )
+    explanation: str = Field(min_length=1, max_length=500)
+    cipher_shift: int | None = Field(default=None, ge=1, le=25)
+
+
+class EscapeDoor(_BaseModel):
+    label: str = Field(min_length=3, max_length=60)
+    locked_text: str = Field(min_length=10, max_length=200)
+    open_text: str = Field(min_length=10, max_length=200)
+
+
+class EscapeItem(_BaseModel):
+    id: str = Field(pattern=r"^i[1-9]\d*$", max_length=10)
+    name: str = Field(min_length=2, max_length=40)
+    description: str = Field(min_length=10, max_length=200)
+
+
+class EscapeRoom(_BaseModel):
+    id: str = Field(pattern=r"^r[1-9]\d*$", max_length=10)
+    ordinal: int = Field(ge=1, le=6)
+    name: str = Field(min_length=3, max_length=60)
+    intro: str = Field(min_length=20, max_length=300)
+    questions: list[QuizQuestion] | None = Field(
+        default=None,
+        min_length=2,
+        max_length=4,
+        description="Nur Einzelspieler: 2 bis 4 Fragen je Raum",
+    )
+    puzzle: EscapePuzzle | None = Field(
+        default=None,
+        description="Nur Gruppenmodus: ein gemeinsames Rätsel mit verteilten Hinweisen",
+    )
+    door: EscapeDoor
+    item: EscapeItem
+
+
+class EscapeExit(_BaseModel):
+    label: str = Field(min_length=3, max_length=60)
+    finish_text: str = Field(min_length=10, max_length=200)
+
+
+class EscapeRoomGame(_BaseModel):
+    """Vollständiges Spiel-JSON v2 für den Escape Room."""
+
+    schema_version: Literal[2] = 2
+    game_id: UUID
+    type: Literal["escape_room"] = "escape_room"
+    mode: EscapeMode = "solo"
+    team_size: int | None = Field(default=None, ge=2, le=3)
+    title: str = Field(min_length=1, max_length=200)
+    content_language: LanguageCode = Field(description="Sprache des Spiels")
+    ui_language: LanguageCode = Field(description="Sprache der Oberfläche")
+    grade_level: str = Field(min_length=1, max_length=50, examples=["Klasse 7"])
+    rooms: list[EscapeRoom] = Field(min_length=3, max_length=6)
+    exit: EscapeExit
+
+    @model_validator(mode="after")
+    def escape_room_is_valid(self) -> EscapeRoomGame:
+        count = len(self.rooms)
+        if [room.ordinal for room in self.rooms] != list(range(1, count + 1)):
+            raise ValueError(f"Räume müssen ordinal 1 bis {count} lückenlos sein")
+        if [room.id for room in self.rooms] != [f"r{i}" for i in range(1, count + 1)]:
+            raise ValueError(f"Raum ids müssen r1 bis r{count} in Reihenfolge sein")
+        names = [room.name.casefold() for room in self.rooms]
+        if len(set(names)) != len(names):
+            raise ValueError("Raumnamen müssen eindeutig sein")
+        prompts: list[str] = []
+        for room in self.rooms:
+            if room.item.id != f"i{room.ordinal}":
+                raise ValueError(f"item id in {room.id} muss i{room.ordinal} sein")
+            prompts.extend(self._validate_room(room))
+        normalized = [" ".join(prompt.split()).casefold() for prompt in prompts]
+        if len(set(normalized)) != len(normalized):
+            raise ValueError("Keine zwei Fragen dürfen denselben Text haben")
+        return self
+
+    def _validate_room(self, room: EscapeRoom) -> list[str]:
+        if self.mode == "solo":
+            if self.team_size is not None:
+                raise ValueError("team_size gehört nur zum Gruppenmodus")
+            if room.questions is None or room.puzzle is not None:
+                raise ValueError(f"{room.id} braucht questions im Einzelspieler")
+            ordinals = [question.ordinal for question in room.questions]
+            if sorted(ordinals) != list(range(1, len(ordinals) + 1)):
+                raise ValueError(f"{room.id}: Frage ordinal muss lückenlos ab 1 sein")
+            return [question.prompt for question in room.questions]
+
+        if self.team_size not in {2, 3}:
+            raise ValueError("Gruppenmodus braucht team_size 2 oder 3")
+        if room.puzzle is None or room.questions is not None:
+            raise ValueError(f"{room.id} braucht ein puzzle im Gruppenmodus")
+        puzzle = room.puzzle
+        expected_seats = ["A", "B", "C"][: self.team_size]
+        if [entry.seat for entry in puzzle.clues] != expected_seats:
+            raise ValueError(
+                f"{room.id}: Hinweise müssen zu den Sitzen "
+                f"{', '.join(expected_seats)} in Reihenfolge gehören"
+            )
+        answer = normalize_escape_answer(puzzle.answer)
+        if answer in normalize_escape_answer(puzzle.prompt):
+            raise ValueError(f"{room.id}: der Prompt darf die Lösung nicht nennen")
+        for entry in puzzle.clues:
+            for line in entry.lines:
+                if answer in normalize_escape_answer(line):
+                    raise ValueError(
+                        f"{room.id}: Hinweis von Sitz {entry.seat} verrät die Lösung"
+                    )
+        if puzzle.kind == "cipher":
+            if puzzle.cipher_shift is None:
+                raise ValueError(f"{room.id}: cipher braucht cipher_shift")
+            if not re.fullmatch(CIPHER_PATTERN, puzzle.answer):
+                raise ValueError(
+                    f"{room.id}: cipher-Lösung darf nur Buchstaben, Ziffern und "
+                    "einzelne Leerzeichen haben"
+                )
+            encoded = caesar_encode(puzzle.answer, puzzle.cipher_shift)
+            if normalize_escape_answer(encoded) == answer:
+                raise ValueError(
+                    f"{room.id}: cipher_shift darf die Lösung nicht unverändert lassen"
+                )
+            holders = [
+                entry.seat
+                for entry in puzzle.clues
+                if any(encoded.casefold() in line.casefold() for line in entry.lines)
+            ]
+            if len(holders) != 1:
+                raise ValueError(
+                    f"{room.id}: cipher braucht die verschlüsselte Botschaft "
+                    "bei genau einem Sitz"
+                )
+        else:
+            if puzzle.cipher_shift is not None:
+                raise ValueError(f"{room.id}: cipher_shift gehört nur zu cipher")
+            if not re.fullmatch(CODE_ANSWER_PATTERN, puzzle.answer):
+                raise ValueError(
+                    f"{room.id}: code-Lösung muss 2 bis 12 Zeichen haben und darf "
+                    "nur Buchstaben und Ziffern enthalten"
+                )
+        return [puzzle.prompt]
+
+    def to_public(
+        self, seat: str | None = None, released_seats: list[str] | None = None
+    ) -> PublicEscapeRoomGame:
+        """Spieler-Sicht: im Gruppenmodus nur die eigenen Hinweise (und die
+        freigegebener Sitze), nie Lösung, Erklärung oder fremde Hinweise."""
+        released = set(released_seats or [])
+        visible = ({seat} if seat else set()) | released
+        rooms: list[PublicEscapeRoom] = []
+        for room in self.rooms:
+            public_questions: list[PublicQuestion] = []
+            public_puzzle: PublicEscapePuzzle | None = None
+            if self.mode == "solo":
+                public_questions = [
+                    _escape_public_question(question, self.game_id, room.ordinal)
+                    for question in (room.questions or [])
+                ]
+            elif room.puzzle is not None:
+                public_puzzle = PublicEscapePuzzle(
+                    kind=room.puzzle.kind,
+                    prompt=room.puzzle.prompt,
+                    clues=[
+                        PublicEscapeClueSet(seat=entry.seat, lines=list(entry.lines))
+                        for entry in room.puzzle.clues
+                        if entry.seat in visible
+                    ],
+                )
+            rooms.append(
+                PublicEscapeRoom(
+                    id=room.id,
+                    ordinal=room.ordinal,
+                    name=room.name,
+                    intro=room.intro,
+                    questions=public_questions,
+                    puzzle=public_puzzle,
+                    door=PublicEscapeDoor(
+                        label=room.door.label,
+                        locked_text=room.door.locked_text,
+                        open_text=room.door.open_text,
+                    ),
+                    item=room.item,
+                )
+            )
+        return PublicEscapeRoomGame(
+            schema_version=self.schema_version,
+            game_id=self.game_id,
+            type=self.type,
+            mode=self.mode,
+            team_size=self.team_size,
+            title=self.title,
+            content_language=self.content_language,
+            ui_language=self.ui_language,
+            grade_level=self.grade_level,
+            rooms=rooms,
+            exit=self.exit,
+        )
+
+
+def _escape_public_question(
+    question: QuizQuestion, game_id: UUID, room_ordinal: int
+) -> PublicQuestion:
+    """Öffentliche Frage mit raumweit eindeutigem Misch-Seed, aber lokaler ordinal."""
+    shifted = question.model_copy(update={"ordinal": room_ordinal * 10 + question.ordinal})
+    public = shifted.to_public(game_id)
+    return public.model_copy(update={"ordinal": question.ordinal})
+
+
+class PublicEscapeClueSet(_BaseModel):
+    seat: SeatLetter
+    lines: list[str]
+
+
+class PublicEscapePuzzle(_BaseModel):
+    """Spieler-Sicht des Rätsels: Prompt und sichtbare Hinweise, keine Lösung."""
+
+    kind: EscapePuzzleKind = "code"
+    prompt: str
+    clues: list[PublicEscapeClueSet] = Field(default_factory=list)
+
+
+class PublicEscapeDoor(_BaseModel):
+    label: str
+    locked_text: str
+    open_text: str
+
+
+class PublicEscapeRoom(_BaseModel):
+    id: str
+    ordinal: int
+    name: str
+    intro: str
+    questions: list[PublicQuestion] = Field(default_factory=list)
+    puzzle: PublicEscapePuzzle | None = None
+    door: PublicEscapeDoor
+    item: EscapeItem
+
+
+class PublicEscapeRoomGame(_BaseModel):
+    """Spieler-Sicht des Escape Rooms — ohne Lösungen und fremde Hinweise."""
+
+    schema_version: Literal[2] = 2
+    game_id: UUID
+    type: Literal["escape_room"] = "escape_room"
+    mode: EscapeMode = "solo"
+    team_size: int | None = None
+    title: str
+    content_language: LanguageCode
+    ui_language: LanguageCode
+    grade_level: str
+    rooms: list[PublicEscapeRoom]
+    exit: EscapeExit
+
+
+class GeneratedEscapeDoor(_BaseModel):
+    label: str = Field(min_length=3, max_length=60)
+    locked_text: str = Field(min_length=10, max_length=200)
+    open_text: str = Field(min_length=10, max_length=200)
+
+
+class GeneratedEscapePuzzle(_BaseModel):
+    """Rätsel, wie das Modell es liefert; bei cipher steht ``{{encoded}}``
+    als Platzhalter für die vom Server verschlüsselte Botschaft."""
+
+    kind: EscapePuzzleKind = "code"
+    prompt: str = Field(min_length=10, max_length=600)
+    clues: list[EscapeClueSet] = Field(min_length=2, max_length=3)
+    answer: str = Field(min_length=2, max_length=CIPHER_MAX_CHARS)
+    explanation: str = Field(min_length=1, max_length=500)
+    cipher_shift: int | None = Field(default=None, ge=1, le=25)
+
+
+class GeneratedEscapeRoom(_BaseModel):
+    id: str = Field(pattern=r"^r[1-9]\d*$", max_length=10)
+    ordinal: int = Field(ge=1, le=6)
+    name: str = Field(min_length=3, max_length=60)
+    intro: str = Field(min_length=20, max_length=300)
+    puzzle: GeneratedEscapePuzzle | None = None
+    questions: list[GeneratedQuestion] = Field(default_factory=list, max_length=4)
+    door: GeneratedEscapeDoor
+    item: EscapeItem
+
+
+class GeneratedEscapeRoomGame(_BaseModel):
+    """Was das Modell für einen Escape Room liefert."""
+
+    rooms: list[GeneratedEscapeRoom] = Field(min_length=3, max_length=6)
+    exit: EscapeExit
+
+
+def assemble_escape_room_game(
+    game_id: UUID,
+    *,
+    title: str,
+    content_language: str,
+    ui_language: str,
+    grade_level: str,
+    mode: str,
+    team_size: int | None,
+    generated: GeneratedEscapeRoomGame,
+) -> EscapeRoomGame:
+    """Setzt Ordinalzahlen und Cipher-Botschaft und validiert das ganze Spiel."""
+    rooms: list[EscapeRoom] = []
+    for room in generated.rooms:
+        door = EscapeDoor(
+            label=room.door.label,
+            locked_text=room.door.locked_text,
+            open_text=room.door.open_text,
+        )
+        if mode == "team":
+            if room.puzzle is None:
+                raise ValueError(f"{room.id} braucht ein puzzle im Gruppenmodus")
+            raw = room.puzzle
+            encoded = ""
+            if raw.kind == "cipher":
+                if raw.cipher_shift is None:
+                    raise ValueError(f"{room.id}: cipher braucht cipher_shift")
+                if not re.fullmatch(CIPHER_PATTERN, raw.answer):
+                    raise ValueError(
+                        f"{room.id}: cipher-Lösung darf nur Buchstaben, Ziffern und "
+                        "einzelne Leerzeichen haben"
+                    )
+                encoded = caesar_encode(raw.answer, raw.cipher_shift)
+                holders = sum(
+                    1
+                    for entry in raw.clues
+                    if any(ENCODED_PLACEHOLDER in line for line in entry.lines)
+                )
+                if holders != 1:
+                    raise ValueError(
+                        f"{room.id}: {ENCODED_PLACEHOLDER} muss bei genau einem Sitz stehen"
+                    )
+            clues = [
+                EscapeClueSet(
+                    seat=entry.seat,
+                    lines=[
+                        line.replace(ENCODED_PLACEHOLDER, encoded)
+                        for line in entry.lines
+                    ],
+                )
+                for entry in raw.clues
+            ]
+            puzzle = EscapePuzzle(
+                kind=raw.kind,
+                prompt=raw.prompt,
+                clues=clues,
+                answer=raw.answer,
+                explanation=raw.explanation,
+                cipher_shift=raw.cipher_shift,
+            )
+            rooms.append(
+                EscapeRoom(
+                    id=room.id,
+                    ordinal=room.ordinal,
+                    name=room.name,
+                    intro=room.intro,
+                    puzzle=puzzle,
+                    door=door,
+                    item=room.item,
+                )
+            )
+        else:
+            questions = [
+                QuizQuestion(ordinal=position, **question.model_dump())
+                for position, question in enumerate(room.questions, start=1)
+            ]
+            rooms.append(
+                EscapeRoom(
+                    id=room.id,
+                    ordinal=room.ordinal,
+                    name=room.name,
+                    intro=room.intro,
+                    questions=questions,
+                    door=door,
+                    item=room.item,
+                )
+            )
+    return EscapeRoomGame(
+        schema_version=2,
+        game_id=game_id,
+        type="escape_room",
+        mode=mode,
+        team_size=team_size if mode == "team" else None,
+        title=title,
+        content_language=content_language,
+        ui_language=ui_language,
+        grade_level=grade_level,
+        rooms=rooms,
+        exit=generated.exit,
+    )
+
+
 # Erweiterungspunkt: neue Spieltypen kommen als weitere Modelle mit eigenem
 # ``type``-Literal in diese Union. Der Renderer verzweigt über ``type``.
-Game = Annotated[QuizRaceGame | MatchPairsGame, Field(discriminator="type")]
+Game = Annotated[
+    QuizRaceGame | MatchPairsGame | EscapeRoomGame, Field(discriminator="type")
+]

@@ -201,6 +201,7 @@ Ist die Generierung nicht konfiguriert, zeigt `/create` die Meldung des Backends
 | `/create` | Thema, Klassenstufe, Spieltyp, Generierung verfolgen | C |
 | `/probeklausuren` | Ablauf mit mehr Fragen und Materialien | C |
 | `/hausaufgaben` | Ablauf mit drei Fragen und sofortiger Rückmeldung | C |
+| `/escape-room` | Escape Room anlegen: Spielform, Anzahl Räume, Schwierigkeit | C |
 | `/game/{id}` | Vorschau, Link, QR Code, geheimer Auswertungslink | C |
 | `/game/demo` | Demo der Teilen Seite: Link und QR Platzhalter, Teil des Erstell Ablaufs | C |
 | `/results/{token}` | Teilnahme, Punkte, schwere Fragen | C |
@@ -237,7 +238,43 @@ zeigen immer auf `joinclassarcade.com`.
 
 ---
 
-## 8. Offen
+## 8. Escape Room
+
+Der Escape Room nutzt dieselben Bausteine wie das Quiz, nur die Hülle ist neu:
+
+- **Raumkarte:** eine `Card` mit Kicker (Spielname), Raumnamen als `h1`, Fortschritt
+  „Raum X von Y“ als `role="status"`, Szene (`intro`) und dem Punktestand als
+  Pill in `--primary-soft`.
+- **Türkarte:** eigene Karte am Ende des Raums mit `door.label` und
+  `door.locked_text`. Ist die Tür offen, ersetzt eine `--good-soft` Karte mit
+  `open_text`, Erklärung und Gegenstand sie; der Knopf „Weiter“ setzt den Fokus
+  auf die nächste Raumüberschrift.
+- **Hinweiskarten:** je Sitz eine Karte in `--violet-soft` mit gestrichelter
+  `--violet` Linie, Sitzbeschriftung in Großbuchstaben und den Hinweiszeilen als
+  Liste. Eigene Hinweise heißen „Deine Hinweise · Sitz A“, freigegebene
+  „Hinweise von Sitz B (freigegeben)“.
+- **Antwortfeld:** `Input` mit `maxLength=24` für gemeinsame Lösungen, darunter
+  der Hauptknopf „Lösung prüfen“ in voller Breite und der Fehlversuchszähler.
+- **Inventar:** Leiste mit einem Platz je Raum. Leere Plätze sind gestrichelt
+  und in `--muted`, belegte sind Knöpfe in `--honey-soft` mit mindestens 44 px
+  Höhe. Ein Tippen öffnet ein Panel mit Beschreibung; `Esc` schließt es und
+  setzt den Fokus zurück.
+- **Teamleiste:** Mitglieder als Pillen mit Sitzbuchstabe, freie Sitze
+  gestrichelt, Einladen Bereich mit QR Code und Teamlink, Aktionen
+  „Team einladen“, „Aktualisieren“ und „Sitz freigeben“ als leise Knöpfe.
+- **Ausgang:** Abschlusskarte mit Ausgangstext, Punktestand, Inventar und einer
+  Übersicht „Eure Reise“ je Raum (gelöst oder offen).
+- **Auswertung:** Kacheln (Teilgenommen, Ø Punkte, Türen geöffnet, Rätsel),
+  Teamkarten mit Mitgliedern, Inventar und Türversuchen, Teilnahmetabelle und
+  Raumdetails mit Hinweisen je Sitz, Lösung und Erklärung.
+
+Zustandsänderungen (Tür offen, Gegenstand erhalten, Raumwechsel) werden über
+eine `aria-live` Region angesagt. Kein Polling: der Zustand reist in der Antwort
+mit, Aktualisieren holt ihn über `GET /state`.
+
+---
+
+## 9. Offen
 
 - [ ] Tokens in `frontend/app/globals.css` angleichen
 - [ ] Abnahme durch Stream B und C

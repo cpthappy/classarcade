@@ -1,0 +1,726 @@
+{
+  "$defs": {
+    "ClozeBlank": {
+      "additionalProperties": false,
+      "description": "Eine Lücke im Lückentext mit eigenen Optionen.",
+      "properties": {
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "minItems": 2,
+          "title": "Options",
+          "type": "array"
+        },
+        "correct_index": {
+          "minimum": 0,
+          "title": "Correct Index",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "options",
+        "correct_index"
+      ],
+      "title": "ClozeBlank",
+      "type": "object"
+    },
+    "EscapeClueSet": {
+      "additionalProperties": false,
+      "description": "Hinweiszeilen eines Sitzes für das gemeinsame Rätsel.",
+      "properties": {
+        "seat": {
+          "enum": [
+            "A",
+            "B",
+            "C"
+          ],
+          "title": "Seat",
+          "type": "string"
+        },
+        "lines": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "minItems": 3,
+          "title": "Lines",
+          "type": "array"
+        }
+      },
+      "required": [
+        "seat",
+        "lines"
+      ],
+      "title": "EscapeClueSet",
+      "type": "object"
+    },
+    "EscapeDoor": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "maxLength": 60,
+          "minLength": 3,
+          "title": "Label",
+          "type": "string"
+        },
+        "locked_text": {
+          "maxLength": 200,
+          "minLength": 10,
+          "title": "Locked Text",
+          "type": "string"
+        },
+        "open_text": {
+          "maxLength": 200,
+          "minLength": 10,
+          "title": "Open Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "locked_text",
+        "open_text"
+      ],
+      "title": "EscapeDoor",
+      "type": "object"
+    },
+    "EscapeExit": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "maxLength": 60,
+          "minLength": 3,
+          "title": "Label",
+          "type": "string"
+        },
+        "finish_text": {
+          "maxLength": 200,
+          "minLength": 10,
+          "title": "Finish Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "finish_text"
+      ],
+      "title": "EscapeExit",
+      "type": "object"
+    },
+    "EscapeItem": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 10,
+          "pattern": "^i[1-9]\\d*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 40,
+          "minLength": 2,
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 200,
+          "minLength": 10,
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description"
+      ],
+      "title": "EscapeItem",
+      "type": "object"
+    },
+    "EscapePuzzle": {
+      "additionalProperties": false,
+      "description": "Gemeinsames Rätsel eines Raums im Gruppenmodus mit verteilten Hinweisen.\n\nAlle sehen denselben Prompt, jede Person aber nur ihre eigenen Hinweise.\nDie gemeinsame Lösung öffnet die Tür.",
+      "properties": {
+        "kind": {
+          "default": "code",
+          "enum": [
+            "cipher",
+            "code"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "prompt": {
+          "maxLength": 600,
+          "minLength": 10,
+          "title": "Prompt",
+          "type": "string"
+        },
+        "clues": {
+          "items": {
+            "$ref": "#/$defs/EscapeClueSet"
+          },
+          "maxItems": 3,
+          "minItems": 2,
+          "title": "Clues",
+          "type": "array"
+        },
+        "answer": {
+          "description": "Gemeinsame Lösung; öffnet die Tür. code: 2 bis 12 Zeichen, cipher: bis 24 Zeichen, Wörter mit einzelnen Leerzeichen",
+          "maxLength": 24,
+          "minLength": 2,
+          "title": "Answer",
+          "type": "string"
+        },
+        "explanation": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Explanation",
+          "type": "string"
+        },
+        "cipher_shift": {
+          "anyOf": [
+            {
+              "maximum": 25,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cipher Shift"
+        }
+      },
+      "required": [
+        "prompt",
+        "clues",
+        "answer",
+        "explanation"
+      ],
+      "title": "EscapePuzzle",
+      "type": "object"
+    },
+    "EscapeRoom": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 10,
+          "pattern": "^r[1-9]\\d*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "maximum": 6,
+          "minimum": 1,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "name": {
+          "maxLength": 60,
+          "minLength": 3,
+          "title": "Name",
+          "type": "string"
+        },
+        "intro": {
+          "maxLength": 300,
+          "minLength": 20,
+          "title": "Intro",
+          "type": "string"
+        },
+        "questions": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/QuizQuestion"
+              },
+              "maxItems": 4,
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Nur Einzelspieler: 2 bis 4 Fragen je Raum",
+          "title": "Questions"
+        },
+        "puzzle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EscapePuzzle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Nur Gruppenmodus: ein gemeinsames Rätsel mit verteilten Hinweisen"
+        },
+        "door": {
+          "$ref": "#/$defs/EscapeDoor"
+        },
+        "item": {
+          "$ref": "#/$defs/EscapeItem"
+        }
+      },
+      "required": [
+        "id",
+        "ordinal",
+        "name",
+        "intro",
+        "door",
+        "item"
+      ],
+      "title": "EscapeRoom",
+      "type": "object"
+    },
+    "HotspotArea": {
+      "additionalProperties": false,
+      "description": "Zielbereich auf einem Diagramm/Bild, normiert auf 0..1.",
+      "properties": {
+        "x": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        },
+        "radius": {
+          "maximum": 0.5,
+          "minimum": 0.01,
+          "title": "Radius",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "radius"
+      ],
+      "title": "HotspotArea",
+      "type": "object"
+    },
+    "QuizQuestion": {
+      "additionalProperties": false,
+      "description": "Eine Frage im Quiz-Rennen.",
+      "properties": {
+        "type": {
+          "default": "single_choice",
+          "description": "single_choice: genau eine Antwort; multi_select: mehrere; ordering: options in richtige Reihenfolge bringen; anagram: Lösungswort; true_false: Aussage richtig/falsch; cloze: Lückentext; short_answer: freie Kurzantwort mit akzeptierten Schreibweisen; numeric: Zahl mit Toleranz; hotspot: Tippen auf eine Stelle im Diagramm",
+          "enum": [
+            "single_choice",
+            "multi_select",
+            "ordering",
+            "anagram",
+            "true_false",
+            "cloze",
+            "short_answer",
+            "numeric",
+            "hotspot"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "prompt": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Prompt",
+          "type": "string"
+        },
+        "options": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 6,
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Antwortmöglichkeiten (single/multi) bzw. Elemente in richtiger Reihenfolge (ordering); bei anagram/cloze/true_false/short_answer/numeric nicht gesetzt",
+          "title": "Options"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "cloze: Lückentext mit Platzhaltern {{1}}, {{2}} …",
+          "title": "Text"
+        },
+        "blanks": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/ClozeBlank"
+              },
+              "maxItems": 4,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "cloze: eine Lücke pro Platzhalter",
+          "title": "Blanks"
+        },
+        "passage_id": {
+          "anyOf": [
+            {
+              "maxLength": 10,
+              "pattern": "^p[1-9]\\d*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optionaler Verweis auf eine gemeinsame Passage am Spiel",
+          "title": "Passage Id"
+        },
+        "explanation": {
+          "description": "2 bis 3 Sätze: warum die richtige Antwort stimmt und warum die naheliegendste falsche nicht; erscheint erst nach der Antwort",
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Explanation",
+          "type": "string"
+        },
+        "time_limit_seconds": {
+          "default": 20,
+          "maximum": 120,
+          "minimum": 5,
+          "title": "Time Limit Seconds",
+          "type": "integer"
+        },
+        "skill": {
+          "default": "understand",
+          "description": "Kognitive Stufe: recall, understand, apply, analyze",
+          "enum": [
+            "recall",
+            "understand",
+            "apply",
+            "analyze"
+          ],
+          "title": "Skill",
+          "type": "string"
+        },
+        "format": {
+          "default": "markdown",
+          "description": "markdown: **fett**, Listen und Formeln in $...$ / $$...$$",
+          "enum": [
+            "plain",
+            "markdown"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "diagram_svg": {
+          "anyOf": [
+            {
+              "maxLength": 20000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optionales, serverseitig bereinigtes SVG-Diagramm",
+          "title": "Diagram Svg"
+        },
+        "alt_text": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Alternativtext; Pflicht, sobald diagram_svg gesetzt ist",
+          "title": "Alt Text"
+        },
+        "image_url": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Serverseitig gesetzt: URL eines hochgeladenen Bildes; vom Modell weglassen",
+          "title": "Image Url"
+        },
+        "image_alt": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Alternativtext zum hochgeladenen Bild",
+          "title": "Image Alt"
+        },
+        "hotspot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HotspotArea"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "hotspot: Zielbereich x/y/radius normiert auf 0..1 relativ zu diagram_svg; nie an Spieler:innen ausliefern"
+        },
+        "correct_index": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "single_choice: Index in options; nie an Spieler:innen ausliefern",
+          "title": "Correct Index"
+        },
+        "correct_indices": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "multi_select: mindestens zwei Indizes in options",
+          "title": "Correct Indices"
+        },
+        "solution": {
+          "anyOf": [
+            {
+              "maxLength": 30,
+              "minLength": 2,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "anagram: Lösungswort (nur Buchstaben, 2–30 Zeichen)",
+          "title": "Solution"
+        },
+        "correct_value": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "true_false: true = Aussage stimmt, false = stimmt nicht; numeric: richtige Zahl",
+          "title": "Correct Value"
+        },
+        "accepted_answers": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 6,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "short_answer: 1 bis 6 akzeptierte Schreibweisen (erste ist die Lösung); Vergleich ohne Groß und Kleinschreibung; nie an Spieler:innen ausliefern",
+          "title": "Accepted Answers"
+        },
+        "tolerance": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "numeric: erlaubte Abweichung vom correct_value (inklusive)",
+          "title": "Tolerance"
+        },
+        "ordinal": {
+          "description": "Position im Spiel, beginnend bei 1",
+          "minimum": 1,
+          "title": "Ordinal",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "prompt",
+        "explanation",
+        "ordinal"
+      ],
+      "title": "QuizQuestion",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Vollständiges Spiel-JSON v2 für den Escape Room.",
+  "properties": {
+    "schema_version": {
+      "const": 2,
+      "default": 2,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "game_id": {
+      "format": "uuid",
+      "title": "Game Id",
+      "type": "string"
+    },
+    "type": {
+      "const": "escape_room",
+      "default": "escape_room",
+      "title": "Type",
+      "type": "string"
+    },
+    "mode": {
+      "default": "solo",
+      "enum": [
+        "solo",
+        "team"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "team_size": {
+      "anyOf": [
+        {
+          "maximum": 3,
+          "minimum": 2,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Team Size"
+    },
+    "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "content_language": {
+      "description": "Sprache des Spiels",
+      "examples": [
+        "de",
+        "en",
+        "fr-CA"
+      ],
+      "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+      "title": "Content Language",
+      "type": "string"
+    },
+    "ui_language": {
+      "description": "Sprache der Oberfläche",
+      "examples": [
+        "de",
+        "en",
+        "fr-CA"
+      ],
+      "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+      "title": "Ui Language",
+      "type": "string"
+    },
+    "grade_level": {
+      "examples": [
+        "Klasse 7"
+      ],
+      "maxLength": 50,
+      "minLength": 1,
+      "title": "Grade Level",
+      "type": "string"
+    },
+    "rooms": {
+      "items": {
+        "$ref": "#/$defs/EscapeRoom"
+      },
+      "maxItems": 6,
+      "minItems": 3,
+      "title": "Rooms",
+      "type": "array"
+    },
+    "exit": {
+      "$ref": "#/$defs/EscapeExit"
+    }
+  },
+  "required": [
+    "game_id",
+    "title",
+    "content_language",
+    "ui_language",
+    "grade_level",
+    "rooms",
+    "exit"
+  ],
+  "title": "EscapeRoomGame",
+  "type": "object"
+}

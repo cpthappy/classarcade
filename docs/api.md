@@ -976,6 +976,89 @@ ausgewertet. Kein Modellaufruf, kein Tagesbudget; die DoS-Middleware gilt.
 
 Fehler: 404 `template_not_found` bei unbekannter `id`.
 
+### 4.10 Escape Room (`type: "escape_room"`) — §4.1, §4.2 und §4.6 ergänzt
+
+Siehe [`escape-room-konzept.md`](escape-room-konzept.md) §8.
+
+**Anlegen (§4.1):** `type: "escape_room"` mit `mode: "solo" | "team"` (Default
+`solo`), `room_count: 3 | 4 | 5 | 6` (Default 3) und im Gruppenmodus
+`team_size: 2 | 3`. `question_count` ist bei `team` `room_count` × `team_size`
+und bei `solo` 2 bis 4 × `room_count`; `stimulus` ist nicht erlaubt.
+Das Spiel-JSON hat `schema_version: 2` (`docs/schema/game.v2.escape_room.json`).
+
+**Spieler-Sicht (§4.2):** `GET /api/games/{id}/play` liefert Räume, Türen und
+Gegenstände, im Gruppenmodus ohne Hinweise (`rooms[].puzzle.clues = []`) und nie
+mit `answer` oder `explanation`. Die Sicht pro Sitz samt eigenen Hinweisen kommt
+aus `GET /api/games/{id}/state`.
+
+Im Gruppenmodus hat jeder Raum **ein gemeinsames Rätsel** (`puzzle`) mit
+`kind` (`cipher` oder `code`), `prompt` und `clues`. Jede Person sieht nur ihre
+eigenen Hinweiszeilen, freigegebene Sitze werden mitgezeigt. Erst alle Hinweise
+zusammen ergeben die Lösung; sie öffnet die Tür für das ganze Team.
+`prompt` hat 10 bis 600 Zeichen, jeder Sitz 3 bis 6 Hinweiszeilen. `answer`
+hat bei `code` 2 bis 12 Zeichen (Buchstaben und Ziffern, keine Leerzeichen),
+bei `cipher` 2 bis 24 Zeichen aus ASCII Buchstaben, Ziffern und einzelnen
+Leerzeichen für mehrwortige Botschaften; die Caesar Verschiebung lässt
+Leerzeichen stehen, Umlaute sind nicht erlaubt.
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| `POST` | `/api/games/{id}/teams` | Team anlegen, Sitz A belegen (`TeamCreate` → 201 `TeamView`) |
+| `POST` | `/api/games/{id}/teams/join` | Mit Code beitreten (`TeamJoin` → 200 `TeamView`) |
+| `POST` | `/api/games/{id}/teams/release-seat` | Sitz freigeben (`ReleaseSeat` → `EscapeState`) |
+| `GET` | `/api/games/{id}/state?player_id=<uuid>&player_name=<optional>&state_token=<optional>` | Zustand laden oder anlegen (`EscapeState`) |
+
+- `TeamView` enthält `team_id`, sechsstelligen `code`, `seat` (`A`/`B`/`C`) und
+  den vollständigen `EscapeState`.
+- `EscapeState` enthält `player_id`, `state_token`, `score`, `mode`, `seat`,
+  `team_id`, `team_code`, `team_size`, `current_room`, `unlocked_rooms`,
+  `solved_items` (`r1_puzzle`, …), `released_seats`, `inventory`, `attempts`,
+  `door_attempts`, `room_ready`, `finished`, `members` und `game` (Sicht des
+  Sitzes). `attempts` ist im Einzelspieler die Fehlversuche je Frage und im
+  Gruppenmodus leer; dort zählt `door_attempts` die Fehlversuche am aktuellen
+  Rätsel. `room_ready` ist `true`, wenn der aktuelle Raum gelöst ist
+  beziehungsweise der Ausgang erreicht wurde.
+- `state_token` wird beim ersten Anlegen eines Spielstands erzeugt und mit
+  jeder Zustandsantwort zurückgegeben. Ein bestehender Spielstand verlangt bei
+  `GET /state`, `POST /answers`, `POST /teams`, `POST /teams/join` und
+  `POST /teams/release-seat` das passende `state_token`; sonst 403
+  `state_forbidden`. So schützt der Spielstand auch dann, wenn `player_id` aus
+  der Rangliste bekannt ist.
+- Fehler: 409 `mode_not_supported` (kein Gruppenmodus), 409 `game_not_ready`,
+  404 `team_not_found`, 409 `team_full`, 409 `seat_taken` (paralleler Beitritt
+  oder Unique Verletzung), 409 `already_in_team`, 409 `team_required`, 409
+  `own_seat`, 404 `seat_not_found`, 400 `state_not_supported` (kein Escape
+  Room), 403 `state_forbidden`, 503 `upstream_unavailable` (Teamcode konnte
+  nicht erzeugt werden), 410 `game_expired`/`game_closed`.
+- Sitz freigeben: ein noch freier oder besetzter Sitz (nie der eigene). Ein
+  besetzter Sitz wird dabei wirklich frei, die Person verliert ihren Platz und
+  kann nicht mehr antworten; seine Hinweise bleiben für das Team sichtbar. Ein
+  späterer Beitritt auf denselben Sitz entfernt ihn wieder aus
+  `released_seats`.
+- Teamcode: genau 6 Zeichen aus dem Alphabet ohne leicht verwechselbare
+  Zeichen; `TeamJoin.code` wird in Großschreibung verglichen.
+
+**Antworten (§4.6):** `item_ref` ist `r<raum>_puzzle` im Gruppenmodus mit
+`given: {"text": "<lösung>"}`, im Einzelspieler `r<raum>_q<n>` wie bisher.
+Der Body trägt optional `state_token`; für bestehende Spielstände ist er
+Pflicht (siehe oben). Falsche Lösungen dürfen wiederholt werden und verraten
+weder Lösung noch Erklärung; sie verbrauchen das Antwort Budget.
+`door_attempts` zählt die Fehlversuche am aktuellen Rätsel, die Auswertung
+summiert sie über alle Räume. Bei richtiger Lösung rückt der Raum für das ganze
+Team vor, jeder bekommt 2 Punkte und den Gegenstand; ein späterer Beitritt setzt
+den Teamfortschritt nicht zurück. Die Antwort enthält zusätzlich `door_opened`,
+`item_gained`, `room_ready`, `finished` und `state` (ohne `game`).
+Fehler: 409 `team_required`, 409 `room_locked`, 409 `game_finished`, 409
+`answer_already_submitted`, 403 `state_forbidden`, 404 `question_not_found`,
+429 `rate_limited`/`budget_answers_exhausted`.
+
+**Auswertung (§4.7):** `ResultsView` bekommt `escape_rooms` (Räume mit Tür,
+Gegenstand und im Gruppenmodus `puzzle` samt Hinweisen je Sitz, Lösung,
+Erklärung und Zahl der Teams, die es gelöst haben) und `escape_teams` (Teams
+mit Code, Fortschritt, Inventar, Fehlversuchen und Mitgliedern); `game.mode`
+und `game.team_size` sowie je Person `seat`, `team_code`, `current_room` und
+`inventory`. Der CSV-Export listet je Person und Raum das Rätsel.
+
 ---
 
 ## 5. Querschnitt: Verfall

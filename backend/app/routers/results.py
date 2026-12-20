@@ -26,12 +26,25 @@ from app.i18n import (
     CSV_YES,
     DEFAULT_LOCALE,
     locale_from_request,
+    t,
 )
-from app.models import Answer, Game, GamePlayer
-from app.views import game_passages, match_pairs_of, questions_from_rows, utc
+from app.models import Answer, Game, GamePlayer, PlayerState, Team, TeamProgress
+from app.views import (
+    escape_game,
+    game_passages,
+    match_pairs_of,
+    questions_from_rows,
+    utc,
+)
 from schemas.api import (
     PassageSummary,
     PlayerAnswer,
+    ResultEscapeClueSet,
+    ResultEscapeMember,
+    ResultEscapePuzzle,
+    ResultEscapeQuestion,
+    ResultEscapeRoom,
+    ResultEscapeTeam,
     ResultGame,
     ResultPair,
     ResultPlayer,
@@ -39,7 +52,7 @@ from schemas.api import (
     ResultsView,
     SkillSummary,
 )
-from schemas.game import Skill, match_pairs_public_rights
+from schemas.game import QuizQuestion, Skill, match_pairs_public_rights
 
 router = APIRouter(tags=["results"])
 
@@ -205,6 +218,59 @@ def results_csv(view: ResultsView, locale: str = DEFAULT_LOCALE) -> bytes:
     buffer = io.StringIO()
     writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
     writer.writerow(CSV_HEADER.get(locale) or CSV_HEADER[DEFAULT_LOCALE])
+    if view.escape_rooms:
+        for player in view.players:
+            by_ordinal = {answer.ordinal: answer for answer in player.answers}
+            for room in view.escape_rooms:
+                if room.puzzle is not None:
+                    answer = by_ordinal.get(room.ordinal * 10 + 9)
+                    writer.writerow(
+                        [
+                            _csv_text(player.player_name),
+                            t("csv.escape_puzzle", locale, room=room.ordinal),
+                            "understand",
+                            _csv_text(room.puzzle.prompt),
+                            _csv_text(answer.given_text or "" if answer else ""),
+                            _csv_text(room.puzzle.answer),
+                            ""
+                            if answer is None
+                            else (
+                                _label(CSV_YES, locale)
+                                if answer.correct
+                                else _label(CSV_NO, locale)
+                            ),
+                            "" if answer is None else answer.points,
+                        ]
+                    )
+                    continue
+                for entry in room.questions:
+                    question = entry.question
+                    ordinal = room.ordinal * 10 + question.ordinal
+                    answer = by_ordinal.get(ordinal)
+                    writer.writerow(
+                        [
+                            _csv_text(player.player_name),
+                            t(
+                                "csv.escape_question",
+                                locale,
+                                room=room.ordinal,
+                                question=question.ordinal,
+                            ),
+                            question.skill,
+                            _csv_text(question.prompt),
+                            _csv_text(_given_text(question, answer, locale)),
+                            _csv_text(_solution_text(question, locale)),
+                            ""
+                            if answer is None
+                            else (
+                                _label(CSV_YES, locale)
+                                if answer.correct
+                                else _label(CSV_NO, locale)
+                            ),
+                            "" if answer is None else answer.points,
+                        ]
+                    )
+        return ("﻿" + buffer.getvalue()).encode("utf-8")
     questions = sorted(view.questions, key=lambda q: q.ordinal)
     for player in view.players:
         by_ordinal = {answer.ordinal: answer for answer in player.answers}
@@ -267,6 +333,340 @@ def _given_point(answer: Answer) -> tuple[float | None, float | None]:
     ):
         return None, None
     return float(x), float(y)
+
+
+def _player_answer(answer: Answer, ordinal: int) -> PlayerAnswer:
+    given_index, given_indices = _given_fields(answer)
+    given_order, given_text = _given_order_text(answer)
+    given_value, given_blanks = _given_value_blanks(answer)
+    given_number = _given_number(answer)
+    given_x, given_y = _given_point(answer)
+    return PlayerAnswer(
+        ordinal=ordinal,
+        given_index=given_index,
+        given_indices=given_indices,
+        given_order=given_order,
+        given_text=given_text,
+        given_value=given_value,
+        given_number=given_number,
+        given_blanks=given_blanks,
+        given_x=given_x,
+        given_y=given_y,
+        attempts=answer.attempts or 1,
+        correct=answer.correct,
+        points=answer.points,
+    )
+
+
+def _question_row(question: QuizQuestion, given: list[Answer]) -> ResultQuestion:
+    options = list(question.options or [])
+    blanks = question.blanks or []
+    counts = [0] * len(options)
+    blank_counts: list[list[int]] | None = None
+    if question.type == "ordering":
+        # Zählt, wie oft die Option an der richtigen Position stand.
+        for answer in given:
+            order = answer.given.get("order")
+            if not isinstance(order, list):
+                continue
+            for position, option_index in enumerate(order):
+                if (
+                    isinstance(option_index, int)
+                    and 0 <= option_index < len(counts)
+                    and option_index == position
+                ):
+                    counts[option_index] += 1
+    elif question.type == "true_false":
+        counts = [0, 0]  # [falsch, richtig]
+        for answer in given:
+            value = answer.given.get("value")
+            if isinstance(value, bool):
+                counts[1 if value else 0] += 1
+    elif question.type == "cloze":
+        counts = []
+        blank_counts = [[0] * len(blank.options) for blank in blanks]
+        for answer in given:
+            chosen = answer.given.get("blanks")
+            if not isinstance(chosen, list):
+                continue
+            for position, value in enumerate(chosen):
+                if (
+                    isinstance(value, int)
+                    and position < len(blank_counts)
+                    and 0 <= value < len(blank_counts[position])
+                ):
+                    blank_counts[position][value] += 1
+    else:
+        for answer in given:
+            for index in _given_indices(answer):
+                if 0 <= index < len(counts):
+                    counts[index] += 1
+    answered = len(given)
+    correct = sum(1 for answer in given if answer.correct)
+    return ResultQuestion(
+        ordinal=question.ordinal,
+        type=question.type,
+        skill=question.skill,
+        passage_id=question.passage_id,
+        prompt=question.prompt,
+        options=options,
+        correct_index=question.correct_index,
+        correct_indices=question.correct_indices,
+        correct_order=list(range(len(options))) if question.type == "ordering" else None,
+        solution=question.solution if question.type == "anagram" else None,
+        text=question.text if question.type == "cloze" else None,
+        blanks=[list(blank.options) for blank in blanks]
+        if question.type == "cloze"
+        else None,
+        correct_value=question.correct_value
+        if question.type in {"true_false", "numeric"}
+        else None,
+        accepted_answers=question.accepted_answers
+        if question.type == "short_answer"
+        else None,
+        tolerance=question.tolerance if question.type == "numeric" else None,
+        correct_blanks=[blank.correct_index for blank in blanks]
+        if question.type == "cloze"
+        else None,
+        blank_counts=blank_counts,
+        hotspot=question.hotspot if question.type == "hotspot" else None,
+        explanation=question.explanation,
+        format=question.format,
+        answered=answered,
+        correct=correct,
+        correct_rate=(correct / answered) if answered else None,
+        given_counts=counts,
+    )
+
+
+def _result_game(
+    game: Game, *, mode: str | None = None, team_size: int | None = None
+) -> ResultGame:
+    return ResultGame(
+        game_id=game.id,
+        type=game.type,
+        title=game.title,
+        topic=game.topic,
+        grade_level=game.grade_level,
+        content_language=game.content_language,
+        ui_language=game.ui_language,
+        difficulty=game.difficulty or "medium",
+        compact=bool(game.compact),
+        stimulus=bool(game.stimulus) or bool(game.passages),
+        feedback=game.feedback or "immediate",
+        time_limit_seconds=game.time_limit_seconds or 20,
+        mode=mode,
+        team_size=team_size,
+        status=game.status,
+        closed_at=utc(game.closed_at) if game.closed_at else None,
+        created_at=utc(game.created_at),
+        expires_at=utc(game.expires_at),
+    )
+
+
+async def _escape_results(
+    session: AsyncSession,
+    game: Game,
+    answers: list[Answer],
+    players: dict[UUID, ResultPlayer],
+) -> ResultsView:
+    """Auswertung des Escape Rooms: Räume, Fragen, Teams und Fortschritt."""
+    states = list(
+        (
+            await session.execute(
+                select(PlayerState).where(PlayerState.game_id == game.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if not game.rooms or not game.escape_exit:
+        for state in states:
+            player = players.get(state.player_id)
+            if player is None:
+                players[state.player_id] = ResultPlayer(
+                    player_id=state.player_id,
+                    player_name=state.player_name,
+                    answered=0,
+                    correct=0,
+                    score=0,
+                    seat=state.seat,
+                    current_room=state.current_room,
+                    inventory=list(state.inventory or []),
+                )
+            else:
+                player.player_name = state.player_name or player.player_name
+                player.seat = state.seat
+                player.current_room = state.current_room
+                player.inventory = list(state.inventory or [])
+        return ResultsView(
+            game=_result_game(
+                game, mode=game.escape_mode, team_size=game.team_size
+            ),
+            players=sorted(players.values(), key=lambda p: (-p.score, p.player_name)),
+            questions=[],
+        )
+
+    escape = escape_game(game)
+    teams = list(
+        (await session.execute(select(Team).where(Team.game_id == game.id)))
+        .scalars()
+        .all()
+    )
+    progress_rows = list(
+        (
+            await session.execute(
+                select(TeamProgress).where(TeamProgress.game_id == game.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    progress_by_team = {row.team_id: row for row in progress_rows}
+    team_by_id = {team.id: team for team in teams}
+
+    for state in states:
+        player = players.get(state.player_id)
+        if player is None:
+            player = ResultPlayer(
+                player_id=state.player_id,
+                player_name=state.player_name,
+                answered=0,
+                correct=0,
+                score=0,
+            )
+            players[state.player_id] = player
+        player.player_name = state.player_name or player.player_name
+        player.seat = state.seat
+        team = team_by_id.get(state.team_id) if state.team_id else None
+        player.team_code = team.code if team else None
+        progress = progress_by_team.get(state.team_id) if state.team_id else None
+        if progress is not None:
+            player.current_room = progress.current_room
+            player.inventory = list(progress.inventory or [])
+        else:
+            player.current_room = state.current_room
+            player.inventory = list(state.inventory or [])
+        player.finished = player.current_room == "exit"
+
+    answers_by_ref: dict[str, list[Answer]] = {}
+    for answer in answers:
+        answers_by_ref.setdefault(answer.item_ref, []).append(answer)
+
+    room_rows: list[ResultEscapeRoom] = []
+    for room in escape.rooms:
+        question_rows: list[ResultEscapeQuestion] = []
+        puzzle_row: ResultEscapePuzzle | None = None
+        if escape.mode == "team" and room.puzzle is not None:
+            ref = f"r{room.ordinal}_puzzle"
+            given = answers_by_ref.get(ref, [])
+            for answer in given:
+                player = players.get(answer.player_id)
+                if player is not None:
+                    player.answers.append(
+                        _player_answer(answer, room.ordinal * 10 + 9)
+                    )
+            solved_teams = sum(
+                1
+                for progress in progress_rows
+                if ref in (progress.solved_items or [])
+            )
+            puzzle_row = ResultEscapePuzzle(
+                kind=room.puzzle.kind,
+                prompt=room.puzzle.prompt,
+                answer=room.puzzle.answer,
+                explanation=room.puzzle.explanation,
+                clues=[
+                    ResultEscapeClueSet(seat=entry.seat, lines=list(entry.lines))
+                    for entry in room.puzzle.clues
+                ],
+                solved=solved_teams,
+            )
+        elif escape.mode == "solo":
+            for question in room.questions or []:
+                ref = f"r{room.ordinal}_q{question.ordinal}"
+                given = answers_by_ref.get(ref, [])
+                for answer in given:
+                    player = players.get(answer.player_id)
+                    if player is not None:
+                        player.answers.append(
+                            _player_answer(answer, room.ordinal * 10 + question.ordinal)
+                        )
+                question_rows.append(
+                    ResultEscapeQuestion(
+                        item_ref=ref,
+                        question=_question_row(question, given),
+                    )
+                )
+        room_rows.append(
+            ResultEscapeRoom(
+                id=room.id,
+                ordinal=room.ordinal,
+                name=room.name,
+                intro=room.intro,
+                door_label=room.door.label,
+                item_id=room.item.id,
+                item_name=room.item.name,
+                item_description=room.item.description,
+                questions=question_rows,
+                puzzle=puzzle_row,
+            )
+        )
+
+    team_rows: list[ResultEscapeTeam] = []
+    if escape.mode == "team":
+        for team in teams:
+            progress = progress_by_team.get(team.id)
+            if progress is None:
+                continue
+            solved = list(progress.solved_items or [])
+            solved_rooms = sum(1 for item in solved if item.endswith("_puzzle"))
+            members: list[ResultEscapeMember] = []
+            for seat in ["A", "B", "C"][: escape.team_size or 0]:
+                state = next(
+                    (
+                        entry
+                        for entry in states
+                        if entry.team_id == team.id and entry.seat == seat
+                    ),
+                    None,
+                )
+                member_player = players.get(state.player_id) if state else None
+                members.append(
+                    ResultEscapeMember(
+                        seat=seat,
+                        player_id=state.player_id if state else None,
+                        player_name=state.player_name if state else None,
+                        occupied=state is not None,
+                        solved=solved_rooms if state is not None else 0,
+                        score=member_player.score if member_player else 0,
+                    )
+                )
+            team_rows.append(
+                ResultEscapeTeam(
+                    team_id=team.id,
+                    code=team.code,
+                    current_room=progress.current_room,
+                    unlocked_rooms=list(progress.unlocked_rooms or []),
+                    solved_items=solved,
+                    released_seats=list(progress.released_seats or []),
+                    inventory=list(progress.inventory or []),
+                    door_attempts=progress.door_attempts or 0,
+                    finished=progress.current_room == "exit",
+                    members=members,
+                )
+            )
+
+    for player in players.values():
+        player.answers.sort(key=lambda entry: entry.ordinal)
+
+    return ResultsView(
+        game=_result_game(game, mode=escape.mode, team_size=escape.team_size),
+        players=sorted(players.values(), key=lambda p: (-p.score, p.player_name)),
+        questions=[],
+        escape_rooms=room_rows,
+        escape_teams=sorted(team_rows, key=lambda team: team.code),
+    )
 
 
 @router.get("/results/{token}", response_model=ResultsView)
@@ -340,28 +740,9 @@ async def _load_view(token: str, session: AsyncSession) -> ResultsView:
                 )
             )
             continue
-        given_index, given_indices = _given_fields(answer)
-        given_order, given_text = _given_order_text(answer)
-        given_value, given_blanks = _given_value_blanks(answer)
-        given_number = _given_number(answer)
-        given_x, given_y = _given_point(answer)
-        player.answers.append(
-            PlayerAnswer(
-                ordinal=int(answer.item_ref[1:]),
-                given_index=given_index,
-                given_indices=given_indices,
-                given_order=given_order,
-                given_text=given_text,
-                given_value=given_value,
-                given_number=given_number,
-                given_blanks=given_blanks,
-                given_x=given_x,
-                given_y=given_y,
-                attempts=answer.attempts or 1,
-                correct=answer.correct,
-                points=answer.points,
-            )
-        )
+        if game.type == "escape_room":
+            continue
+        player.answers.append(_player_answer(answer, int(answer.item_ref[1:])))
 
     game_players = (
         (
@@ -450,95 +831,17 @@ async def _load_view(token: str, session: AsyncSession) -> ResultsView:
         )
         return view
 
+    if game.type == "escape_room":
+        return await _escape_results(session, game, answers, players)
+
     per_question: dict[int, list[Answer]] = {}
     for answer in answers:
         per_question.setdefault(int(answer.item_ref[1:]), []).append(answer)
 
-    question_rows = []
-    for question in questions:
-        given = per_question.get(question.ordinal, [])
-        options = list(question.options or [])
-        blanks = question.blanks or []
-        counts = [0] * len(options)
-        blank_counts: list[list[int]] | None = None
-        if question.type == "ordering":
-            # Zählt, wie oft die Option an der richtigen Position stand.
-            for answer in given:
-                order = answer.given.get("order")
-                if not isinstance(order, list):
-                    continue
-                for position, option_index in enumerate(order):
-                    if (
-                        isinstance(option_index, int)
-                        and 0 <= option_index < len(counts)
-                        and option_index == position
-                    ):
-                        counts[option_index] += 1
-        elif question.type == "true_false":
-            counts = [0, 0]  # [falsch, richtig]
-            for answer in given:
-                value = answer.given.get("value")
-                if isinstance(value, bool):
-                    counts[1 if value else 0] += 1
-        elif question.type == "cloze":
-            counts = []
-            blank_counts = [[0] * len(blank.options) for blank in blanks]
-            for answer in given:
-                chosen = answer.given.get("blanks")
-                if not isinstance(chosen, list):
-                    continue
-                for position, value in enumerate(chosen):
-                    if (
-                        isinstance(value, int)
-                        and position < len(blank_counts)
-                        and 0 <= value < len(blank_counts[position])
-                    ):
-                        blank_counts[position][value] += 1
-        else:
-            for answer in given:
-                for index in _given_indices(answer):
-                    if 0 <= index < len(counts):
-                        counts[index] += 1
-        answered = len(given)
-        correct = sum(1 for answer in given if answer.correct)
-        question_rows.append(
-            ResultQuestion(
-                ordinal=question.ordinal,
-                type=question.type,
-                skill=question.skill,
-                passage_id=question.passage_id,
-                prompt=question.prompt,
-                options=options,
-                correct_index=question.correct_index,
-                correct_indices=question.correct_indices,
-                correct_order=list(range(len(options)))
-                if question.type == "ordering"
-                else None,
-                solution=question.solution if question.type == "anagram" else None,
-                text=question.text if question.type == "cloze" else None,
-                blanks=[list(blank.options) for blank in blanks]
-                if question.type == "cloze"
-                else None,
-                correct_value=question.correct_value
-                if question.type in {"true_false", "numeric"}
-                else None,
-                accepted_answers=question.accepted_answers
-                if question.type == "short_answer"
-                else None,
-                tolerance=question.tolerance if question.type == "numeric" else None,
-                correct_blanks=[blank.correct_index for blank in blanks]
-                if question.type == "cloze"
-                else None,
-                blank_counts=blank_counts,
-                hotspot=question.hotspot if question.type == "hotspot" else None,
-                explanation=question.explanation,
-                format=question.format,
-                answered=answered,
-                correct=correct,
-                correct_rate=(correct / answered) if answered else None,
-                given_counts=counts,
-            )
-        )
+    question_rows = [
+        _question_row(question, per_question.get(question.ordinal, []))
+        for question in questions
+    ]
 
     skill_order = list(get_args(Skill))
     skill_totals: dict[str, dict[str, int]] = {}

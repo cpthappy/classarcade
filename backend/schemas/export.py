@@ -23,8 +23,10 @@ from pydantic import BaseModel
 
 from schemas import api
 from schemas.game import (
+    EscapeRoomGame,
     GeneratedQuestion,
     MatchPairsGame,
+    PublicEscapeRoomGame,
     PublicMatchPairsGame,
     PublicQuizRaceGame,
     QuizRaceGame,
@@ -93,6 +95,11 @@ def main() -> None:
         _write(
             "game.v1.match_pairs.public.json",
             PublicMatchPairsGame.model_json_schema(),
+        ),
+        _write("game.v2.escape_room.json", EscapeRoomGame.model_json_schema()),
+        _write(
+            "game.v2.escape_room.public.json",
+            PublicEscapeRoomGame.model_json_schema(),
         ),
         _write("question.v1.json", GeneratedQuestion.model_json_schema()),
         _write("api.v1.json", api_schema()),

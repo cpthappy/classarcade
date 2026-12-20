@@ -21,6 +21,7 @@ const MODE_ICONS: Record<ModeId, typeof IconQuiz> = {
   quiz: IconQuiz,
   probeklausuren: IconExam,
   hausaufgaben: IconHomework,
+  escape_room: IconDoor,
 };
 
 type AppSidebarProps = {
@@ -90,24 +91,7 @@ export function AppSidebar({ collapsed, mobileOpen }: AppSidebarProps) {
           );
         })}
 
-        <span
-          className={styles.item}
-          aria-disabled="true"
-          title={t("nav.inPreparation", { name: t("nav.escapeRoom") })}
-        >
-          <span className={styles.icon}>
-            <IconDoor />
-          </span>
-          <span className={styles.itemText}>
-            <span className={styles.itemName}>{t("nav.escapeRoom")}</span>
-            <span className={styles.itemDescription}>
-              {t("nav.inPreparationDescription")}
-            </span>
-          </span>
-          <span className={styles.badge}>{t("nav.soon")}</span>
-        </span>
-
-        <span className={styles.groupLabel}>{t("nav.library")}</span>
+<span className={styles.groupLabel}>{t("nav.library")}</span>
         <Link
           href="/meine-spiele"
           className={styles.item}

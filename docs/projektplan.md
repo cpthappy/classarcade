@@ -130,7 +130,7 @@ Details und JSON-Beispiele in `spieltypen.md`.
 | **Quiz-Rennen** (`quiz_race`) | MVP, umgesetzt | M2–M3 | — |
 | **Zuordnungsspiel** (`match_pairs`) | geplant, nach MVP; Tickets #50 und #82 sind doppelt | nach M4 | Demo-Story läuft ohne ihn; Renderer 1–2 Tage |
 | **Lückentext** (`cloze`) | als Fragetyp umgesetzt (#48), nicht als eigener Spieltyp | — | Renderer umgesetzt (#95) |
-| **Escape Room** | geparkt, in der Leiste als „in Vorbereitung“ sichtbar; Konzept in #83 | nicht im Buildathon | eigene `player_state`-Tabelle nötig |
+| **Escape Room** (`escape_room`) | umgesetzt im Gruppenmodus und Einzelspieler (#83, Branch `feat/escape-room-gruppenmodus`) | nach M4 | Schema v2, eigene `player_state`-Tabelle |
 
 **Fragetypen im Quiz-Rennen:** `single_choice`, `multi_select`, `ordering`, `anagram`,
 `true_false`, `cloze`, `short_answer`, `numeric` und `hotspot` sind im Backend

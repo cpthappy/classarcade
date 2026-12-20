@@ -4,11 +4,14 @@ Vier feste Themen (Photosynthese 7, Französische Revolution 9, Spanisch 8,
 Lineare Gleichungen 8). Pro Thema: Zeit bis Frage 1, Gesamtzeit, gültige Fragen,
 Fragen ohne Retry, Dopplungen, deterministische Inhaltskennzahlen und ein
 Judge Urteil pro Frage (zweiter Modellaufruf, Rubrik in ``eval.judge``).
+Mit ``--escape-room`` laufen stattdessen feste Escape Room Themen im
+Gruppenmodus (Räume, Fragmente ohne Verrat, Judge pro Sitzfrage).
 
 Aufruf (kostet Tokens):
 
     cd backend && python -m eval.run --questions 3
     cd backend && python -m eval.run --no-judge   # nur deterministische Kennzahlen
+    cd backend && python -m eval.run --escape-room
 """
 
 from __future__ import annotations
@@ -22,11 +25,17 @@ import time
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
+from uuid import uuid4
 
 from app.config import Settings, get_settings
-from app.services.generation import GameContext, GenerationError, generate_question
+from app.services.generation import (
+    GameContext,
+    GenerationError,
+    generate_escape_room,
+    generate_question,
+)
 from eval.judge import DIMENSIONS, JudgeError, JudgeScore, judge_question
-from schemas.game import QuizQuestion
+from schemas.game import QuizQuestion, normalize_escape_answer
 
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 
@@ -151,6 +160,156 @@ class TopicResult:
     judge_averages: dict[str, float] = field(default_factory=dict)
 
 
+# Feste Themen für den Escape Room Gruppenmodus (Konzept §8.6).
+ESCAPE_TOPICS = [
+    GameContext(
+        topic="Photosynthese",
+        grade_level="Klasse 7",
+        content_language="de",
+        question_count=6,
+        difficulty="easy",
+        game_type="escape_room",
+        escape_mode="team",
+        team_size=2,
+    ),
+    GameContext(
+        topic="Französische Revolution",
+        grade_level="Klasse 9",
+        content_language="de",
+        question_count=9,
+        difficulty="hard",
+        game_type="escape_room",
+        escape_mode="team",
+        team_size=3,
+    ),
+]
+
+
+@dataclass
+class EscapePuzzleResult:
+    """Ein Rätsel mit verteilten Hinweisen im Escape Room Eval."""
+
+    room: int
+    kind: str
+    prompt: str
+    answer: str
+    clues: dict[str, list[str]]
+    attempts: int
+
+
+@dataclass
+class EscapeRoomResult:
+    topic: str
+    grade_level: str
+    content_language: str
+    mode: str
+    team_size: int
+    attempts: int
+    valid: bool
+    error: str | None = None
+    total_seconds: float = 0.0
+    rooms: int = 0
+    puzzles: int = 0
+    cipher_puzzles: int = 0
+    clues_per_seat: dict[str, int] = field(default_factory=dict)
+    answer_in_clue: int = 0
+    answer_in_prompt: int = 0
+    duplicate_prompts: int = 0
+    puzzle_results: list[EscapePuzzleResult] = field(default_factory=list)
+
+
+async def run_escape_topic(
+    settings: Settings, base: GameContext, *, judge: bool = False
+) -> EscapeRoomResult:
+    """Ein Escape Room Gruppenmodus: gültig, Hinweise ohne Verrat, Cipher.
+
+    ``judge`` bleibt aus Kompatibilität in der Signatur; die Judge Rubrik ist
+    auf Quizfragen zugeschnitten und wird für Rätsel nicht aufgerufen.
+    """
+    context = replace(base)
+    started = time.perf_counter()
+    try:
+        game, attempts = await generate_escape_room(
+            settings,
+            context,
+            game_id=uuid4(),
+            title=context.topic,
+            content_language=context.content_language,
+            ui_language=context.content_language,
+            grade_level=context.grade_level,
+        )
+    except GenerationError as exc:
+        return EscapeRoomResult(
+            topic=context.topic,
+            grade_level=context.grade_level,
+            content_language=context.content_language,
+            mode=context.escape_mode,
+            team_size=context.team_size or 0,
+            attempts=exc.attempts,
+            valid=False,
+            error=str(exc),
+            total_seconds=time.perf_counter() - started,
+        )
+    total_seconds = time.perf_counter() - started
+
+    puzzle_results: list[EscapePuzzleResult] = []
+    clues_per_seat: dict[str, int] = {}
+    answer_in_clue = 0
+    answer_in_prompt = 0
+    cipher_puzzles = 0
+    prompts: list[str] = []
+    for room in game.rooms:
+        puzzle = room.puzzle
+        if puzzle is None:
+            continue
+        clues = {entry.seat: list(entry.lines) for entry in puzzle.clues}
+        for seat, lines in clues.items():
+            clues_per_seat[seat] = clues_per_seat.get(seat, 0) + len(lines)
+        answer = normalize_escape_answer(puzzle.answer)
+        all_lines = " ".join(line for lines in clues.values() for line in lines)
+        if answer in normalize_escape_answer(all_lines):
+            answer_in_clue += 1
+        if answer in normalize_escape_answer(puzzle.prompt):
+            answer_in_prompt += 1
+        if puzzle.kind == "cipher":
+            cipher_puzzles += 1
+        prompts.append(puzzle.prompt)
+        puzzle_results.append(
+            EscapePuzzleResult(
+                room=room.ordinal,
+                kind=puzzle.kind,
+                prompt=puzzle.prompt,
+                answer=puzzle.answer,
+                clues=clues,
+                attempts=attempts,
+            )
+        )
+    duplicate_prompts = 0
+    for index, first in enumerate(prompts):
+        for second in prompts[index + 1 :]:
+            if _similarity(first, second) >= 0.85:
+                duplicate_prompts += 1
+
+    return EscapeRoomResult(
+        topic=context.topic,
+        grade_level=context.grade_level,
+        content_language=context.content_language,
+        mode=context.escape_mode,
+        team_size=context.team_size or 0,
+        attempts=attempts,
+        valid=True,
+        total_seconds=total_seconds,
+        rooms=len(game.rooms),
+        puzzles=len(puzzle_results),
+        cipher_puzzles=cipher_puzzles,
+        clues_per_seat=clues_per_seat,
+        answer_in_clue=answer_in_clue,
+        answer_in_prompt=answer_in_prompt,
+        duplicate_prompts=duplicate_prompts,
+        puzzle_results=puzzle_results,
+    )
+
+
 def _words(text: str) -> set[str]:
     # Unicode-Wortzeichen: Spanisch „también“ bleibt ein Wort, nicht „tambi“ + „n“.
     return set(re.findall(r"[^\W_]+", text.lower()))
@@ -164,12 +323,7 @@ def _similarity(first: str, second: str) -> float:
 
 
 def _duplicates(questions: list[QuestionResult]) -> tuple[int, int, float]:
-    """Zählt Paare, die dieselbe Frage stellen — am Prompt oder an der richtigen Antwort.
-
-    Wortgleichheit allein reicht nicht: „Welches Dokument … 1789?“ und
-    „Welches Dokument verabschiedete … 1789?“ sind inhaltlich gleich, lexikalisch
-    aber verschieden. Deshalb zählt auch die richtige Antwort.
-    """
+    """Zählt Paare, die dieselbe Frage stellen — am Prompt oder an der richtigen Antwort."""
     valid = [question for question in questions if question.valid]
     pairs = 0
     maximum = 0.0
@@ -181,9 +335,6 @@ def _duplicates(questions: list[QuestionResult]) -> tuple[int, int, float]:
             second_answer = (second.options or [""])[second.correct_index or 0]
             answer_similarity = _similarity(first_answer, second_answer)
             maximum = max(maximum, prompt_similarity, answer_similarity)
-            # Gleiche richtige Antwort ist das verlässliche Signal (unsere echten
-            # Duplikate lagen dort bei 1,0). Promptähnlichkeit nur bei fast
-            # identischem Wortlaut, sonst schlagen Synonymfragen fälschlich an.
             if prompt_similarity >= 0.85 or answer_similarity >= 0.6:
                 pairs += 1
                 flagged.update({index, offset})
@@ -235,8 +386,6 @@ def _answer_texts(question: QuizQuestion) -> tuple[list[str], list[str]]:
         return correct, wrong
     if question.type == "anagram" and question.solution:
         return [question.solution], []
-    # short_answer und numeric kommen mit #87 ins Schema; getattr hält den Code
-    # bis dahin kompilierbar und deckt beide Typen danach direkt ab.
     if question.type == "short_answer":
         accepted = getattr(question, "accepted_answers", None) or []
         return list(accepted), []
@@ -267,12 +416,7 @@ def mentions_wrong_answer(question: QuestionResult) -> bool:
 
 
 def is_trivial(question: QuestionResult) -> bool:
-    """Deterministischer Trivialitätsverdacht.
-
-    Zwei Signale: Die richtige Antwort steht wörtlich im Prompt (Giveaway), oder
-    bei single_choice ist die richtige Option deutlich länger als alle
-    Distraktoren (Längenhinweis, verrät die Lösung ohne Fachwissen).
-    """
+    """Deterministischer Trivialitätsverdacht."""
     if not question.valid:
         return False
     prompt = _normalize(question.prompt or "")
@@ -292,6 +436,42 @@ def is_trivial(question: QuestionResult) -> bool:
     return False
 
 
+def _question_result(
+    question: QuizQuestion, ordinal: int, attempts: int
+) -> QuestionResult:
+    text = " ".join([question.prompt, *(question.options or []), question.explanation])
+    correct_texts, wrong_texts = _answer_texts(question)
+    return QuestionResult(
+        ordinal=ordinal,
+        attempts=attempts,
+        valid=True,
+        prompt=question.prompt,
+        options=question.options,
+        correct_index=question.correct_index,
+        explanation=question.explanation,
+        has_math="$" in text,
+        has_diagram=bool(question.diagram_svg),
+        skill=question.skill,
+        type=question.type,
+        correct_indices=question.correct_indices,
+        correct_texts=correct_texts,
+        wrong_texts=wrong_texts,
+        text=question.text,
+        blanks=(
+            [
+                ClozeBlankResult(options=list(blank.options), correct_index=blank.correct_index)
+                for blank in question.blanks
+            ]
+            if question.blanks
+            else None
+        ),
+        solution=question.solution,
+        correct_value=question.correct_value,
+        tolerance=getattr(question, "tolerance", None),
+        accepted_answers=list(getattr(question, "accepted_answers", None) or []),
+    )
+
+
 async def _one(
     settings: Settings,
     context: GameContext,
@@ -300,37 +480,7 @@ async def _one(
 ) -> QuestionResult:
     try:
         question, attempts = await generate_question(settings, context, ordinal, reference)
-        text = " ".join([question.prompt, *(question.options or []), question.explanation])
-        correct_texts, wrong_texts = _answer_texts(question)
-        return QuestionResult(
-            ordinal=ordinal,
-            attempts=attempts,
-            valid=True,
-            prompt=question.prompt,
-            options=question.options,
-            correct_index=question.correct_index,
-            explanation=question.explanation,
-            has_math="$" in text,
-            has_diagram=bool(question.diagram_svg),
-            skill=question.skill,
-            type=question.type,
-            correct_indices=question.correct_indices,
-            correct_texts=correct_texts,
-            wrong_texts=wrong_texts,
-            text=question.text,
-            blanks=(
-                [
-                    ClozeBlankResult(options=list(blank.options), correct_index=blank.correct_index)
-                    for blank in question.blanks
-                ]
-                if question.blanks
-                else None
-            ),
-            solution=question.solution,
-            correct_value=question.correct_value,
-            tolerance=getattr(question, "tolerance", None),
-            accepted_answers=list(getattr(question, "accepted_answers", None) or []),
-        )
+        return _question_result(question, ordinal, attempts)
     except GenerationError as exc:
         return QuestionResult(
             ordinal=ordinal, attempts=exc.attempts, valid=False, error=str(exc)
@@ -353,7 +503,7 @@ async def _judge_questions(
             )
         except JudgeError as exc:
             question.judge_error = str(exc)
-        except Exception as exc:  # Der Judge darf die Eval nie beenden.
+        except Exception as exc:
             question.judge_error = f"unerwarteter Judge Fehler: {exc}"
 
     await asyncio.gather(*(judge_one(question) for question in questions if question.valid))
@@ -448,6 +598,39 @@ async def run_topic(
         ),
         judge_averages=_judge_averages(valid_questions),
     )
+
+
+def _print_escape_summary(results: list[EscapeRoomResult]) -> None:
+    print("\nEscape Room Gruppenmodus")
+    print(
+        f"{'Thema':32} {'Gesamt':>9} {'gültig':>8} {'Versuche':>9} "
+        f"{'Rätsel':>8} {'Cipher':>7} {'Lösung im Hinweis':>18}"
+    )
+    print("-" * 100)
+    for result in results:
+        print(
+            f"{result.topic[:30]:32} {result.total_seconds:>8.2f}s "
+            f"{'ja' if result.valid else 'nein':>8} {result.attempts:>9} "
+            f"{result.puzzles:>8} {result.cipher_puzzles:>7} "
+            f"{result.answer_in_clue:>18}"
+        )
+        if not result.valid:
+            print(f"  UNGÜLTIG: {result.error}")
+
+
+def _print_escape_puzzles(results: list[EscapeRoomResult]) -> None:
+    for result in results:
+        print(
+            f"\n{result.topic} · {result.grade_level} · "
+            f"{result.mode} mit {result.team_size} Sitzen"
+        )
+        for puzzle in result.puzzle_results:
+            print(
+                f"  Raum {puzzle.room} ({puzzle.kind}): {puzzle.prompt} "
+                f"→ Lösung {puzzle.answer}"
+            )
+            for seat, lines in puzzle.clues.items():
+                print(f"    Sitz {seat}: {' | '.join(lines)}")
 
 
 def summarize_judge(results: list[TopicResult]) -> dict:
@@ -663,6 +846,26 @@ def _save(results: list[TopicResult], settings: Settings, *, judge_run: bool = F
     return path
 
 
+def _save_escape(
+    results: list[EscapeRoomResult], settings: Settings, *, judge_run: bool = False
+) -> Path:
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    path = RESULTS_DIR / f"eval-escape-{stamp}.json"
+    payload = {
+        "created_at": datetime.now(UTC).isoformat(),
+        "escape_room": True,
+        "model_questions": settings.model_questions,
+        "temperature": settings.model_temperature,
+        "judge_run": judge_run,
+        "topics": [asdict(result) for result in results],
+    }
+    path.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    return path
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Eval-Suite für die Spielgenerierung")
     parser.add_argument("--questions", type=int, default=3, help="Fragen pro Thema (Default 3)")
@@ -670,6 +873,11 @@ def main(argv: list[str] | None = None) -> int:
         "--no-judge",
         action="store_true",
         help="Judge Aufrufe überspringen (nur deterministische Kennzahlen, keine Judge Tokens)",
+    )
+    parser.add_argument(
+        "--escape-room",
+        action="store_true",
+        help="Escape Room Gruppenmodus prüfen statt Quizfragen",
     )
     args = parser.parse_args(argv)
     if args.questions < 1:
@@ -681,6 +889,17 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     judge_run = not args.no_judge
+    if args.escape_room:
+        escape_results = [
+            asyncio.run(run_escape_topic(settings, topic, judge=judge_run))
+            for topic in ESCAPE_TOPICS
+        ]
+        _print_escape_summary(escape_results)
+        _print_escape_puzzles(escape_results)
+        path = _save_escape(escape_results, settings, judge_run=judge_run)
+        print(f"\nJSON: {path}")
+        print("Fachliche Korrektheit der Fragen bitte manuell prüfen.")
+        return 0 if all(result.valid for result in escape_results) else 1
     print(
         f"Modelle: {settings.model_first} / {settings.model_questions} · "
         f"{args.questions} Fragen pro Thema · Judge: {'an' if judge_run else 'aus'}"

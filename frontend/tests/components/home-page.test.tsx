@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import Home from "@/app/page";
 
 describe("Startseite", () => {
-  it("zeigt Hauptaktion und die drei Modi", () => {
+  it("zeigt Hauptaktion und die vier Modi", () => {
     render(<Home />);
 
     expect(
@@ -24,9 +24,8 @@ describe("Startseite", () => {
     const homework = screen.getByRole("link", { name: /Hausaufgaben/ });
     expect(homework).toHaveAttribute("href", "/hausaufgaben");
 
-    expect(
-      screen.queryByRole("link", { name: /Escape Room/ }),
-    ).not.toBeInTheDocument();
+    const escape = screen.getByRole("link", { name: /Escape Room/ });
+    expect(escape).toHaveAttribute("href", "/escape-room");
     expect(
       screen.getByRole("heading", { name: "Welcher Modus passt zur Stunde?" }),
     ).toBeInTheDocument();

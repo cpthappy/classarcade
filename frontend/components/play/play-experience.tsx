@@ -38,6 +38,7 @@ import {
 import { getRenderer } from "@/lib/renderers";
 import { useGameStream, type GameStreamEvent } from "@/lib/use-game-stream";
 
+import { EscapeRoomExperience } from "./escape-room-experience";
 import { ExamOverview } from "./exam-overview";
 import { FinishConfirmation } from "./finish-confirmation";
 import { Leaderboard } from "./leaderboard";
@@ -65,6 +66,10 @@ function mergeSnapshot(
   }
   if (!incoming.game) {
     return { ...incoming, game: current.game };
+  }
+  // Der Escape Room hat keine Fragenliste auf oberster Ebene und keinen Stream.
+  if (current.game.type === "escape_room" || incoming.game.type === "escape_room") {
+    return incoming;
   }
 
   const byOrdinal = new Map(
@@ -187,7 +192,11 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       }
 
       const data = (await response.json()) as PlaySnapshot;
-      const nextSignature = `${data.status}:${data.game?.questions.length ?? 0}`;
+      const nextSignature = `${data.status}:${
+        data.game?.type === "escape_room"
+          ? "escape"
+          : (data.game?.questions?.length ?? 0)
+      }`;
       if (nextSignature !== signature.current) {
         signature.current = nextSignature;
         lastActivity.current = Date.now();
@@ -217,7 +226,9 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
 
       if (event.kind === "snapshot") {
         signature.current = `${event.snapshot.status}:${
-          event.snapshot.game?.questions.length ?? 0
+          event.snapshot.game?.type === "escape_room"
+            ? "escape"
+            : (event.snapshot.game?.questions?.length ?? 0)
         }`;
         setSnapshot((current) => mergeSnapshot(current, event.snapshot));
         setLoadError(null);
@@ -714,7 +725,11 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
           <span className={styles.wordmark}>Class Arcade</span>
         </span>
         <span className={styles.spacer} />
-        {joined && snapshot && !loadError && displayScore !== null ? (
+        {joined &&
+        snapshot &&
+        !loadError &&
+        displayScore !== null &&
+        snapshot.game?.type !== "escape_room" ? (
           <span className={styles.score} aria-live="polite">
             {formatPoints(displayScore, locale)}
           </span>
@@ -804,6 +819,13 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
               </Button>
             </form>
           </Card>
+        ) : snapshot.game?.type === "escape_room" ? (
+          <EscapeRoomExperience
+            gameId={gameId}
+            snapshot={snapshot}
+            playerId={playerId}
+            playerName={playerName}
+          />
         ) : isEnd && resultCheck === "error" ? (
           <Card className={styles.card}>
             <h1 className={styles.title}>{t("common.failedTitle")}</h1>
@@ -830,12 +852,12 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
             <h1 className={styles.title}>{t("play.generationFailedTitle")}</h1>
             <p className={styles.lead}>{t("play.generationFailedLead")}</p>
           </Card>
-        ) : !Renderer ? (
+        ) : snapshot.game && !Renderer ? (
           <Card className={styles.card}>
             <h1 className={styles.title}>{t("play.unsupportedTypeTitle")}</h1>
             <p className={styles.lead}>{t("play.unsupportedTypeLead")}</p>
           </Card>
-        ) : currentQuestion && snapshot.game ? (
+        ) : currentQuestion && snapshot.game && Renderer ? (
           <Card className={styles.card}>
             {snapshot.status === "generating" ? (
               <p className={styles.notice} role="status">

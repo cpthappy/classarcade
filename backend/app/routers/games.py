@@ -201,6 +201,9 @@ async def _create_game_record(
                 format="plain",
             ).model_dump(mode="json")
         ]
+    question_count = payload.question_count
+    if payload.type == "escape_room" and payload.mode == "team":
+        question_count = payload.room_count * (payload.team_size or 2)
     game = Game(
         id=uuid4(),
         result_token=secrets.token_urlsafe(32),
@@ -211,7 +214,7 @@ async def _create_game_record(
         grade_level=payload.grade_level,
         content_language=payload.content_language,
         ui_language=payload.ui_language,
-        question_count=payload.question_count,
+        question_count=question_count,
         difficulty=payload.difficulty,
         compact=payload.compact,
         stimulus=payload.stimulus,
@@ -219,8 +222,17 @@ async def _create_game_record(
         passages=passages or None,
         time_limit_seconds=payload.time_limit_seconds,
         question_types=(
-            list(payload.question_types) if payload.type == "quiz_race" else None
+            list(payload.question_types)
+            if payload.type in {"quiz_race", "escape_room"}
+            else None
         ),
+        escape_mode=payload.mode if payload.type == "escape_room" else None,
+        team_size=(
+            payload.team_size
+            if payload.type == "escape_room" and payload.mode == "team"
+            else None
+        ),
+        room_count=payload.room_count if payload.type == "escape_room" else None,
         source_text=source.text if source else None,
         source_kind=source.kind if source else None,
         created_at=now,

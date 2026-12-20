@@ -26,11 +26,14 @@ import styles from "./page.module.css";
 
 type ResultGame = {
   game_id: string;
+  type?: string;
   title: string;
   topic: string;
   grade_level: string;
   content_language: string;
   ui_language: string;
+  mode?: "solo" | "team" | null;
+  team_size?: number | null;
   status: string;
   created_at: string;
   expires_at: string;
@@ -58,6 +61,10 @@ type ResultPlayer = {
   correct: number;
   score: number;
   answers: PlayerAnswer[];
+  seat?: string | null;
+  team_code?: string | null;
+  current_room?: string | null;
+  inventory?: string[];
 };
 
 type ResultQuestion = {
@@ -88,10 +95,66 @@ type ResultQuestion = {
   given_counts: number[];
 };
 
+type ResultEscapeQuestion = {
+  item_ref: string;
+  question: ResultQuestion;
+};
+
+type ResultEscapeClueSet = {
+  seat: string;
+  lines: string[];
+};
+
+type ResultEscapePuzzle = {
+  kind: string;
+  prompt: string;
+  answer: string;
+  explanation: string;
+  clues: ResultEscapeClueSet[];
+  solved: number;
+};
+
+type ResultEscapeRoom = {
+  id: string;
+  ordinal: number;
+  name: string;
+  intro: string;
+  door_label: string;
+  item_id: string;
+  item_name: string;
+  item_description: string;
+  questions: ResultEscapeQuestion[];
+  puzzle?: ResultEscapePuzzle | null;
+};
+
+type ResultEscapeMember = {
+  seat: string;
+  player_id: string | null;
+  player_name: string | null;
+  occupied: boolean;
+  solved: number;
+  score: number;
+};
+
+type ResultEscapeTeam = {
+  team_id: string;
+  code: string;
+  current_room: string;
+  unlocked_rooms: string[];
+  solved_items: string[];
+  released_seats: string[];
+  inventory: string[];
+  door_attempts: number;
+  finished: boolean;
+  members: ResultEscapeMember[];
+};
+
 type ResultsView = {
   game: ResultGame;
   players: ResultPlayer[];
   questions: ResultQuestion[];
+  escape_rooms?: ResultEscapeRoom[];
+  escape_teams?: ResultEscapeTeam[];
 };
 
 type ErrorKind = "not_found" | "expired" | "unavailable";
@@ -610,6 +673,462 @@ function statusTone(status: string): string {
   return styles.statusLive;
 }
 
+function roomsOpened(
+  currentRoom: string | null | undefined,
+  totalRooms: number,
+): number {
+  if (!currentRoom) {
+    return 0;
+  }
+  if (currentRoom === "exit") {
+    return totalRooms;
+  }
+  const match = /^r(\d+)$/.exec(currentRoom);
+  return match ? Math.min(Number(match[1]) - 1, totalRooms) : 0;
+}
+
+function roomLabel(
+  currentRoom: string | null | undefined,
+  t: ReturnType<typeof useI18n>["t"],
+): string {
+  if (!currentRoom) {
+    return "—";
+  }
+  if (currentRoom === "exit") {
+    return t("results.escape.exit");
+  }
+  const match = /^r(\d+)$/.exec(currentRoom);
+  return match
+    ? t("results.escape.roomNumber", { number: match[1] })
+    : currentRoom;
+}
+
+function EscapeReport({
+  results,
+  onReload,
+}: {
+  results: ResultsView;
+  onReload: () => void;
+}) {
+  const { locale, t } = useI18n();
+  const { game, players } = results;
+  const rooms = results.escape_rooms ?? [];
+  const teams = results.escape_teams ?? [];
+  const isTeam = game.mode === "team";
+  const itemNames = new Map(rooms.map((room) => [room.item_id, room.item_name]));
+  const totalRooms = rooms.length;
+  const totalQuestions = rooms.reduce(
+    (sum, room) => sum + (room.puzzle ? 1 : room.questions.length),
+    0,
+  );
+  const averageScore =
+    players.length > 0
+      ? players.reduce((sum, player) => sum + player.score, 0) / players.length
+      : null;
+  const groups = isTeam ? teams.length : players.length;
+  const openedTotal = isTeam
+    ? teams.reduce(
+        (sum, team) => sum + roomsOpened(team.current_room, totalRooms),
+        0,
+      )
+    : players.reduce(
+        (sum, player) => sum + roomsOpened(player.current_room, totalRooms),
+        0,
+      );
+  const statusKey = STATUS_KEYS[game.status];
+
+  return (
+    <div className={styles.page}>
+      <PageHead
+        breadcrumb={
+          <>
+            <span>{t("results.breadcrumb")}</span>
+            <span aria-hidden="true">›</span>
+            <span>{game.title}</span>
+          </>
+        }
+        title={game.title}
+        lead={`${game.topic} · ${game.grade_level} · ${t(
+          "results.escape.roomsCount",
+          { count: rooms.length },
+        )} · ${
+          isTeam
+            ? t("results.escape.teamOf", { size: game.team_size ?? 2 })
+            : t("results.escape.solo")
+        }`}
+        aside={
+          <div className={styles.headAside}>
+            <span className={`${styles.status} ${statusTone(game.status)}`}>
+              {statusKey ? t(statusKey) : game.status}
+            </span>
+            <span className={styles.created}>
+              {t("results.created", { date: formatDate(game.created_at, locale) })}
+            </span>
+          </div>
+        }
+      />
+
+      {game.status !== "ready" ? (
+        <div className={styles.liveNote} role="status">
+          <span>{t("results.liveNote")}</span>
+          <Button onClick={onReload}>{t("results.escape.reload")}</Button>
+        </div>
+      ) : null}
+
+      <section className={styles.tiles} aria-label={t("results.overview")}>
+        <Tile
+          label={t("results.participants")}
+          value={formatDecimal(players.length, 10, locale)}
+          note={
+            isTeam
+              ? t("results.escape.teamsCount", { count: teams.length })
+              : t("results.escape.solo")
+          }
+        />
+        <Tile
+          label={t("results.averagePoints")}
+          value={
+            averageScore === null
+              ? "—"
+              : formatDecimal(averageScore, 1, locale)
+          }
+          note={
+            averageScore === null
+              ? t("results.noAnswersYet")
+              : t("results.averageNote")
+          }
+        />
+        <Tile
+          label={t("results.escape.doorsOpened")}
+          value={formatDecimal(openedTotal, 10, locale)}
+          unit={t("results.escape.ofTotal", {
+            total: groups * Math.max(totalRooms, 1),
+          })}
+          note={
+            isTeam
+              ? t("results.escape.overTeams")
+              : t("results.escape.overPlayers")
+          }
+        />
+        <Tile
+          label={t("results.escape.puzzles")}
+          value={formatDecimal(totalQuestions, 10, locale)}
+          note={t("results.escape.onRooms", { count: totalRooms })}
+        />
+      </section>
+
+      {isTeam ? (
+        <section className={styles.section} aria-labelledby="teams-title">
+          <div className={styles.sectionHead}>
+            <h2 id="teams-title" className={styles.sectionTitle}>
+              {t("results.escape.teamsTitle")}
+            </h2>
+            <p className={styles.sectionLead}>
+              {t("results.escape.teamsLead")}
+            </p>
+          </div>
+
+          {teams.length === 0 ? (
+            <Card className={styles.empty}>
+              <p className={styles.emptyTitle}>
+                {t("results.escape.noTeamsTitle")}
+              </p>
+              <p className={styles.emptyText}>
+                {t("results.escape.noTeamsText")}
+              </p>
+            </Card>
+          ) : (
+            <div className={styles.questions}>
+              {teams.map((team) => (
+                <Card key={team.team_id} className={styles.question}>
+                  <div className={styles.questionTop}>
+                    <div className={styles.questionMeta}>
+                      <span className={styles.questionNum}>
+                        {t("results.escape.teamCode", { code: team.code })}
+                      </span>
+                      <span className={styles.typeChip}>
+                        {team.finished
+                          ? t("results.escape.reachedExit")
+                          : roomLabel(team.current_room, t)}
+                      </span>
+                    </div>
+                    <span className={styles.rate}>
+                      {t("results.escape.doorsProgress", {
+                        opened: formatDecimal(
+                          roomsOpened(team.current_room, totalRooms),
+                          10,
+                          locale,
+                        ),
+                        total: totalRooms,
+                      })}
+                    </span>
+                  </div>
+
+                  <ul className={styles.answerList}>
+                    {team.members.map((member) => (
+                      <li key={member.seat} className={styles.answerItem}>
+                        <span className={styles.answerQ}>
+                          {t("results.escape.seat", { seat: member.seat })}
+                        </span>
+                        <span className={styles.answerGiven}>
+                          {member.occupied
+                            ? member.player_name
+                            : t("results.escape.unoccupied")}
+                          {team.released_seats.includes(member.seat)
+                            ? ` · ${t("results.escape.released")}`
+                            : ""}
+                          {" · "}
+                          {t("common.points", { count: member.score })}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <p className={styles.distribution}>
+                    <span>
+                      {t("results.escape.inventory")}:{" "}
+                      {team.inventory.length > 0
+                        ? team.inventory
+                            .map((id) => itemNames.get(id) ?? id)
+                            .join(", ")
+                        : "—"}
+                    </span>
+                    <span>
+                      {t("results.escape.doorAttempts", {
+                        count: formatDecimal(team.door_attempts, 10, locale),
+                      })}
+                    </span>
+                  </p>
+                </Card>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : null}
+
+      <section className={styles.section} aria-labelledby="players-title">
+        <div className={styles.sectionHead}>
+          <h2 id="players-title" className={styles.sectionTitle}>
+            {t("results.participationTitle")}
+          </h2>
+          <p className={styles.sectionLead}>
+            {t("results.escape.participationLead")}
+          </p>
+        </div>
+
+        {players.length === 0 ? (
+          <Card className={styles.empty}>
+            <p className={styles.emptyTitle}>
+              {t("results.noAnswersTitle")}
+            </p>
+            <p className={styles.emptyText}>
+              {t("results.escape.noAnswersText")}
+            </p>
+          </Card>
+        ) : (
+          <Card className={styles.tableCard}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th scope="col" className={styles.rank}>
+                    {t("results.rank")}
+                  </th>
+                  <th scope="col">{t("results.escape.name")}</th>
+                  {isTeam ? (
+                    <>
+                      <th scope="col">{t("results.escape.teamColumn")}</th>
+                      <th scope="col">{t("results.escape.seatColumn")}</th>
+                    </>
+                  ) : null}
+                  <th scope="col">{t("results.escape.pointsColumn")}</th>
+                  <th scope="col">{t("results.escape.doorsColumn")}</th>
+                  <th scope="col">{t("results.escape.inventoryColumn")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {players.map((player, index) => (
+                  <tr key={player.player_id}>
+                    <td className={styles.rank}>{index + 1}</td>
+                    <td className={styles.name}>{player.player_name}</td>
+                    {isTeam ? (
+                      <>
+                        <td data-label={t("results.escape.teamColumn")}>
+                          {player.team_code ?? "—"}
+                        </td>
+                        <td data-label={t("results.escape.seatColumn")}>
+                          {player.seat ?? "—"}
+                        </td>
+                      </>
+                    ) : null}
+                    <td data-label={t("results.escape.pointsColumn")}>
+                      <b>{formatDecimal(player.score, 10, locale)}</b>
+                    </td>
+                    <td data-label={t("results.escape.doorsColumn")}>
+                      {t("results.escape.doorsProgress", {
+                        opened: formatDecimal(
+                          roomsOpened(player.current_room, totalRooms),
+                          10,
+                          locale,
+                        ),
+                        total: totalRooms,
+                      })}
+                    </td>
+                    <td data-label={t("results.escape.inventoryColumn")}>
+                      {(player.inventory ?? []).length > 0
+                        ? (player.inventory ?? [])
+                            .map((id) => itemNames.get(id) ?? id)
+                            .join(", ")
+                        : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+        )}
+      </section>
+
+      <section className={styles.section} aria-labelledby="rooms-title">
+        <div className={styles.sectionHead}>
+          <h2 id="rooms-title" className={styles.sectionTitle}>
+            {t("results.escape.roomsTitle")}
+          </h2>
+          <p className={styles.sectionLead}>
+            {t("results.escape.roomsLead")}
+          </p>
+        </div>
+
+        {rooms.length === 0 ? (
+          <Card className={styles.empty}>
+            <p className={styles.emptyTitle}>
+              {t("results.escape.noRoomsTitle")}
+            </p>
+            <p className={styles.emptyText}>
+              {t("results.escape.noRoomsText")}
+            </p>
+          </Card>
+        ) : (
+          <div className={styles.questions}>
+            {rooms.map((room) => (
+              <Card key={room.id} className={styles.question}>
+                <div className={styles.questionTop}>
+                  <div className={styles.questionMeta}>
+                    <span className={styles.questionNum}>
+                      {t("results.escape.roomNumber", { number: room.ordinal })}
+                    </span>
+                    <span className={styles.typeChip}>{room.name}</span>
+                  </div>
+                </div>
+
+                <p className={styles.prompt}>{room.intro}</p>
+                <p className={styles.distribution}>
+                  <span>
+                    {t("results.escape.door")}: <b>{room.door_label}</b>
+                  </span>
+                  <span>
+                    {t("results.escape.item")}: <b>{room.item_name}</b> ·{" "}
+                    {room.item_description}
+                  </span>
+                </p>
+
+                {room.puzzle ? (
+                  <div className={styles.explanation}>
+                    <span className={styles.explanationLabel}>
+                      {t("results.escape.sharedPuzzle", {
+                        kind:
+                          room.puzzle.kind === "cipher"
+                            ? t("results.escape.kindCipher")
+                            : t("results.escape.kindCode"),
+                      })}
+                    </span>
+                    <h3 className={styles.prompt}>{room.puzzle.prompt}</h3>
+                    <ul className={styles.answerList}>
+                      {room.puzzle.clues.map((clue) => (
+                        <li key={clue.seat} className={styles.answerItem}>
+                          <span className={styles.answerQ}>
+                            {t("results.escape.seat", { seat: clue.seat })}
+                          </span>
+                          <span className={styles.answerGiven}>
+                            {clue.lines.join(" · ")}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className={styles.correct}>
+                      <span className={styles.correctLabel}>
+                        {t("results.escape.solution")}
+                      </span>
+                      <span>
+                        <b>{room.puzzle.answer}</b>
+                      </span>
+                    </p>
+                    <p className={styles.distribution}>
+                      <span>{room.puzzle.explanation}</span>
+                      <span>
+                        {t("results.escape.solvedBy", {
+                          count: room.puzzle.solved,
+                        })}
+                      </span>
+                    </p>
+                  </div>
+                ) : null}
+
+                {room.questions.map((entry) => {
+                  const question = entry.question;
+                  const wrong = question.answered - question.correct;
+                  const open = Math.max(players.length - question.answered, 0);
+                  return (
+                    <div key={entry.item_ref} className={styles.explanation}>
+                      <span className={styles.explanationLabel}>
+                        {t("results.escape.questionNumber", {
+                          number: question.ordinal,
+                        })}
+                      </span>
+                      <h3 className={styles.prompt}>
+                        <RichText
+                          text={question.prompt}
+                          format={question.format}
+                          inline
+                        />
+                      </h3>
+                      <p className={styles.correct}>
+                        <span className={styles.correctLabel}>
+                          {t("results.escape.correctAnswer")}
+                        </span>
+                        <span>
+                          <RichText
+                            text={correctAnswerText(question, locale)}
+                            format={question.format}
+                            inline
+                          />
+                        </span>
+                      </p>
+                      <QuestionDistribution
+                        question={question}
+                        wrong={wrong}
+                        open={open}
+                      />
+                      {question.explanation ? (
+                        <div className={styles.explanation}>
+                          <b>{t("results.explanationLabel")}</b>{" "}
+                          <RichText
+                            text={question.explanation}
+                            format={question.format}
+                          />
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
 type ResultsReportProps = {
   token: string;
 };
@@ -699,6 +1218,9 @@ export function ResultsReport({ token }: ResultsReportProps) {
 
   const { results } = state;
   const { game, players, questions } = results;
+  if (game.type === "escape_room") {
+    return <EscapeReport results={results} onReload={reload} />;
+  }
   const totalAnswered = players.reduce((sum, player) => sum + player.answered, 0);
   const totalCorrect = players.reduce((sum, player) => sum + player.correct, 0);
   const averageScore =

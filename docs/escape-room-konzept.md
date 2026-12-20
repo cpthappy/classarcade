@@ -1,14 +1,18 @@
 # Class Arcade · Escape Room: Konzept und Planung
 
-**Stand:** 16.12.2026 · **Status:** geparkt, nur Konzept, kein Code
+**Stand:** 20.12.2026 · **Status:** umgesetzt auf `feat/escape-room-gruppenmodus`
 **Grundlage:** Issue #83, `spieltypen.md` §5, `architektur.md` §2.4/§2.5, `api.md` §4
 
-> **Geparkt.** Dieses Dokument beschreibt die bewusst kleine Version eines
-> Escape Rooms als eigenständigen Spieltyp `escape_room`. Er ist **nicht Teil des
-> Buildathon MVP** und wird erst umgesetzt, wenn M4 steht und das Team es
-> entscheidet (Issue #83). Bis dahin bleibt er in der Spieltypen Leiste als
-> „in Vorbereitung" sichtbar (`projektplan.md` §3). Kein Code und kein Frontend
-> hängt an diesem Konzept.
+> **Entscheidung 19.12.2026:** Der Escape Room bekommt einen Gruppenmodus
+> (`mode: "team"`, 2 bis 3 Personen, Wissenslücke mit verteilten Hinweisen, siehe
+> §8). Der bisher beschriebene Einzelspieler bleibt als `mode: "solo"` erhalten.
+
+> **Umgesetzt.** Der Escape Room ist als eigenständiger Spieltyp `escape_room`
+> gebaut: Schema v2, Generierung, Teams und Zustand, Renderer, Anlegen,
+> Auswertung und Eval Fall liegen auf dem Branch `feat/escape-room-gruppenmodus`
+> (siehe §8.8). Die Abschnitte 1 bis 7 beschreiben den Einzelspieler und die
+> gemeinsame Grundlage, §8 den Gruppenmodus. Er ist nicht Teil des Buildathon MVP
+> und wird nach M4 gemergt (Issue #83).
 
 ---
 
@@ -415,35 +419,182 @@ bei `match_pairs`, deshalb bleibt der Escape Room geparkt.
 
 ---
 
-## 8. Offene Punkte fürs Team
+## 8. Gruppenmodus (`mode: "team"`)
 
-Alles hier ist bewusst noch nicht entschieden und gehört zur Umsetzung nach
-dem Buildathon (Issue #83).
+**Entschieden am 19.12.2026, überarbeitet am 19.12.2026.** Der Escape Room kann
+zusätzlich als Team von 2 bis 3 Personen gespielt werden. Der Kern ist ein
+**gemeinsames Rätsel mit verteilten Hinweisen**: Jeder Raum hat genau ein
+Rätsel, das alle sehen, aber jede Person kennt nur ihre eigenen Hinweise. Erst
+alle Hinweise zusammen ergeben die Lösung, und die öffnet die Tür für das ganze
+Team. Niemand kann ein Rätsel allein lösen, die Gruppe muss sich absprechen.
 
-- [ ] Gegenstände nur sammeln oder später als Schlüssel für Türen nutzen?
-      Die kleine Version sammelt nur. Schlüssel wären eine eigene Erweiterung
-      mit zusätzlicher Graph Validierung.
-- [ ] Wiederholung nach falscher Antwort bestätigen. Das Konzept erlaubt sie,
-      damit niemand in einem Raum feststeckt. Alternative wäre, die Tür nach
-      dem Beantworten aller Fragen zu öffnen, unabhängig von richtig oder
-      falsch. Empfehlung: Wiederholung bis richtig.
-- [ ] `schema_version` 2 für `escape_room` mit Stream B abnehmen, oder eigener
-      Export `game.escape_room.v1.json` ohne die globale Version zu erhöhen.
-- [ ] Genaue Form der Auswertung für `escape_room` mit Stream C abstimmen
-      (Inventar, Räume, Fehlversuche, Zeit pro Raum).
-- [ ] Prompt und Testthema für die Eval Suite festlegen, inklusive
-      Erzählbogen über die drei Räume.
-- [ ] Latenz Ziel 20 Sekunden bestätigen oder Fragezahl auf 2 pro Raum senken.
-- [ ] Verhalten bei `regenerate` einer Frage, deren Raum schon gelöst wurde:
-      nur im Vorschau Modus vor dem Teilen erlauben, sonst sperren.
-- [ ] Ob `close` mitten im Escape Room den Zustand nur einfriert (empfohlen)
-      oder die Spieler:innen in den aktuellen Raum zurückholt.
+### 8.1 Ablauf
+
+1. Die Lehrkraft wählt beim Anlegen `mode: "team"`, `team_size` (2 oder 3) und
+   die Anzahl der Räume (`room_count`, 3 bis 6, Standard 3).
+   `mode: "solo"` ist der bisherige Ablauf aus §2 und bleibt unverändert.
+2. `/play/{id}` zeigt zuerst die Teamauswahl. Die erste Person legt ein Team an
+   und bekommt einen Beitrittscode (6 Zeichen, eindeutig je Spiel) sowie einen
+   Team-Link und QR-Code (`/play/{id}?team=CODE`). Die übrigen Personen öffnen
+   Link oder QR und sind automatisch im Team; einen Code tippt niemand ein.
+3. Jede Person sieht im Raum denselben Rätsel Prompt und nur ihre eigenen
+   Hinweiszeilen. Der Teamstatus zeigt, wer dabei ist.
+4. Falsche Lösungen kosten nichts und dürfen wiederholt werden
+   (`door_attempts` zählt Fehlversuche). Die richtige Lösung öffnet die Tür für
+   alle, gibt jedem 2 Punkte und den Gegenstand des Raums.
+5. Fehlt eine Person, kann ein Sitz freigegeben werden (§8.4). Seine Hinweise
+   werden dann für alle sichtbar.
+
+### 8.2 Schema
+
+`EscapeRoomGame` hat `mode: "solo" | "team"` und bei `team` die Felder
+`team_size` (2 oder 3) und pro Raum `puzzle` statt einer Fragenliste:
+
+```jsonc
+{
+  "schema_version": 2,
+  "type": "escape_room",
+  "mode": "team",
+  "team_size": 2,
+  "rooms": [
+    {
+      "id": "r1",
+      "ordinal": 1,
+      "name": "Die dunkle Kammer",
+      "intro": "Du erwachst in einem Raum ohne Licht.",
+      "puzzle": {
+        "kind": "code",                    // "code" oder "cipher"
+        "prompt": "Findet den zweistelligen Code für das erste Schloss.",
+        "answer": "47",
+        "explanation": "Vier Himmelsrichtungen und sieben Wochentage ergeben 47.",
+        "cipher_shift": null,
+        "clues": [
+          { "seat": "A", "lines": ["Die erste Ziffer ist die Zahl der Himmelsrichtungen."] },
+          { "seat": "B", "lines": ["Die zweite Ziffer ist die Zahl der Wochentage."] }
+        ]
+      },
+      "door": { "label": "Tür zur grünen Kammer", "locked_text": "…", "open_text": "…" },
+      "item": { "id": "i1", "name": "Blattlinse", "description": "…" }
+    }
+  ],
+  "exit": { "label": "Ausgang", "finish_text": "…" }
+}
+```
+
+Regeln, die der Validator prüft:
+
+1. `team_size` ist 2 oder 3, `clues` hat genau `team_size` Einträge mit `seat`
+   `A`, `B`, `C` in dieser Reihenfolge, je 3 bis 6 Zeilen (höchstens 200 Zeichen).
+2. `prompt` hat 10 bis 600 Zeichen. `answer` steht weder im `prompt` noch in
+   einer Hinweiszeile wörtlich.
+3. `kind: "cipher"`: `answer` ist der Klartext, 2 bis 24 Zeichen, ASCII
+   Buchstaben, Ziffern und einzelne Leerzeichen (mehrere Wörter wie
+   `DAS LICHT KOMMT`).
+   `cipher_shift` ist 1 bis 25, Leerzeichen bleiben bei der Verschiebung stehen.
+   Das Modell schreibt `{{encoded}}` als Platzhalter in genau eine Hinweiszeile
+   eines Sitzes; der Server ersetzt ihn durch die Caesar-verschlüsselte Lösung.
+   Die anderen Sitze bekommen den Schlüssel oder Teilhinweise. Der Klartext
+   selbst darf in keiner Hinweiszeile stehen.
+4. `kind: "code"`: `answer` hat 2 bis 12 Zeichen (Buchstaben und Ziffern, keine
+   Leerzeichen), `cipher_shift` bleibt leer. Die Hinweise zusammen müssen die
+   Lösung eindeutig bestimmen, ein Sitz allein reicht nicht.
+5. Die Räume sind `r1` bis `r{room_count}` (3 bis 6), Namen eindeutig, keine
+   zwei Rätsel mit demselben Prompt.
+
+### 8.3 Sichtbarkeit pro Sitz
+
+`to_public(seat, released_seats)` zeigt nur die Hinweise der eigenen Sitzes und
+freigegebener Sitze. `answer`, `explanation` und fremde Hinweise verlassen das
+Backend nie vor der richtigen Lösung. Der Teamstatus in `GET /state` zeigt
+Besetzung, gelöste Räume und Fortschritt, keine fremden Hinweise.
+
+### 8.4 Teamzustand und Endpunkte
+
+Tabellen `teams` und `team_progress` (inklusive `released_seats`,
+`door_attempts` gesamt und `room_attempts` je Raum) sowie `player_state` mit
+`team_id`, `seat`, `secret` und Unique `(game_id, team_id, seat)`. Jeder
+Spielstand trägt ein serverseitig erzeugtes `state_token`, das `GET /state`,
+`POST /answers` und die Team Endpunkte für bestehende Spielstände verlangen
+(403 `state_forbidden`). So ist `player_id` allein, etwa aus der Rangliste,
+kein Zugang mehr.
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| `POST` | `/api/games/{id}/teams` | Team anlegen, Sitz A belegen, Code zurückgeben |
+| `POST` | `/api/games/{id}/teams/join` | Mit Code aus dem Team-Link beitreten |
+| `POST` | `/api/games/{id}/teams/release-seat` | Einen Sitz freigeben und die Person entfernen |
+| `GET` | `/api/games/{id}/state` | Zustand und Sitzsicht laden (`player_id`, `state_token`) |
+| `POST` | `/api/answers` | Rätsel lösen (`r1_puzzle`, `given: {"text": "47"}`, `state_token`) |
+
+Falsche Lösungen verbrauchen das Antwort Budget. Ein gelöstes Rätsel lehnt
+abweichende Antworten mit 409 ab. Ein späterer Beitritt setzt den
+Teamfortschritt nicht zurück und überschreibt keine fremden Antworten.
+
+### 8.5 Punkte
+
+2 Punkte für jede Person je gelöstem Rätsel, Fehlversuche kosten nichts.
+
+### 8.6 Generierung
+
+Der Prompt erzeugt `room_count` Räume mit gemeinsamen Rätseln, verteilten
+Hinweisen und mindestens einem `cipher` und einem `code`. Er fordert echte
+Mehrschritt Rätsel (Logikgitter mit mehreren Bedingungen je Person,
+Rechenketten mit Zwischenschritten) und richtet die Tiefe nach der
+Schwierigkeit: leicht 3 Hinweiszeilen je Sitz, mittel 3 bis 4, schwer 5 bis 6.
+Der Validator prüft die Regeln aus §8.2; schlägt das fehl, greift der Retry.
+Der Eval-Fall (`python -m eval.run --escape-room`) misst Gültigkeit, Hinweise
+pro Sitz, Cipher-Anteil und ob eine Lösung im Prompt oder in Hinweisen steht.
+
+### 8.7 Renderer
+
+Die Raumansicht zeigt das gemeinsame Rätsel mit eigenem Prompt, den eigenen
+Hinweiskarten (freigegebene Sitze beschriftet), einem Antwortfeld und dem
+Fehlversuchszähler. Nach der richtigen Lösung erscheint die Erklärung und der
+neue Gegenstand, dann der nächste Raum. Dazu Teamlobby mit QR-Code und
+Team-Link, Teamstatus, Sitz freigeben und Inventar.
+
+### 8.8 Aufwand
+
+Umgesetzt auf dem Branch `feat/escape-room-gruppenmodus`: Schema, Validator,
+Generierung, Zustand, Türlogik, Renderer, Anlegen, Auswertung und Eval-Fall.
 
 ---
 
-## 9. Verwandte Dokumente
+## 9. Entscheidungen und offene Punkte
 
-- `spieltypen.md` §5: Einordnung und Empfehlung, warum der Escape Room parkt
+**Entschieden für die Umsetzung auf dem Branch `feat/escape-room-gruppenmodus`:**
+
+- [x] Gegenstände werden gesammelt, nicht als Schlüssel verwendet.
+- [x] Falsche Antworten dürfen wiederholt werden, bis die Lösung stimmt.
+      Fehlversuche kosten keine Punkte und verraten weder Lösung noch
+      Erklärung.
+- [x] `schema_version` 2 für `escape_room`, mit eigenen Exporten
+      `game.v2.escape_room.json` und `game.v2.escape_room.public.json`.
+- [x] Auswertung: `escape_rooms` mit Rätsel, Hinweisen, Lösung und Zahl der
+      lösenden Teams, `escape_teams` mit Fortschritt, Inventar, Fehlversuchen
+      und Mitgliedern, CSV Zeilen je Person und Raum.
+- [x] Eval Suite: feste Themen Photosynthese (leicht, Team zu 2) und
+      Französische Revolution (schwer, Team zu 3).
+- [x] Latenz Ziel unter 20 Sekunden für den ganzen Escape Room, erste Inhalte
+      weiter unter 3 Sekunden.
+- [x] `close` friert den Zustand ein; `regenerate` bleibt auf Quizspiele
+      beschränkt.
+
+**Weiter offen für das Team:**
+
+- [ ] `close` mitten im Escape Room: Rückkehr in den aktuellen Raum oder
+      eingefrorener Zustand endgültig bestätigen.
+- [ ] `regenerate` einzelner Räume im Vorschau Modus, falls der Wunsch nach
+      Nachbesserung vor dem Teilen kommt.
+- [ ] Latenz und Rätseltiefe mit einem echten Modelllauf (`make eval`) messen
+      und das Ziel bestätigen.
+
+---
+
+## 10. Verwandte Dokumente
+
+- §8: Gruppenmodus (`mode: "team"`), Entscheidung vom 19.12.2026
+- `spieltypen.md` §5: Einordnung und Umsetzungsstand des Escape Rooms
 - `architektur.md` §2.4/§2.5: Tabellen und Spiel JSON Hülle
 - `api.md` §4.6: bestehendes `POST /answers`, auf dem §5.2 aufsetzt
 - `projektplan.md` §3: Roadmap der Spieltypen, Escape Room geparkt

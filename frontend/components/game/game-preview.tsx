@@ -10,7 +10,11 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { apiFetch } from "@/lib/api";
 import { formatTolerance } from "@/lib/format";
-import type { FullGameView, PreviewQuestion } from "@/lib/game-preview-types";
+import type {
+  FullGameView,
+  PreviewEscapeRoom,
+  PreviewQuestion,
+} from "@/lib/game-preview-types";
 import { useI18n } from "@/lib/i18n/context";
 import {
   resolveLocalText,
@@ -304,6 +308,102 @@ function QuestionAnswers({ question }: { question: PreviewQuestion }) {
   );
 }
 
+function EscapeRooms({
+  rooms,
+  mode,
+}: {
+  rooms: PreviewEscapeRoom[];
+  mode: "solo" | "team" | null | undefined;
+}) {
+  const { t } = useI18n();
+  return (
+    <ol className={styles.questions}>
+      {rooms.map((room) => (
+        <li key={room.id} className={styles.questionItem}>
+          <div className={styles.question}>
+            <div className={styles.questionHead}>
+              <div className={styles.questionMeta}>
+                <span className={styles.number}>
+                  {t("gamePreview.escapeRoomNumber", { number: room.ordinal })}
+                </span>
+                <span className={styles.typeChip}>{room.name}</span>
+              </div>
+              <span className={styles.typeChip}>
+                {t("gamePreview.escapeItem", { name: room.item.name })}
+              </span>
+            </div>
+
+            <p className={styles.prompt}>{room.intro}</p>
+            <p className={styles.meta}>{room.item.description}</p>
+
+            <div className={styles.explanation}>
+              <span className={styles.explanationLabel}>
+                {t("gamePreview.escapeDoor")}
+              </span>
+              <p>
+                {room.door.label} · {room.door.locked_text}
+              </p>
+            </div>
+
+            {mode === "team" && room.puzzle ? (
+              <div className={styles.explanation}>
+                <span className={styles.explanationLabel}>
+                  {t("gamePreview.escapeSharedPuzzle", {
+                    kind:
+                      room.puzzle.kind === "cipher"
+                        ? t("gamePreview.escapeKindCipher")
+                        : t("gamePreview.escapeKindCode"),
+                  })}
+                </span>
+                <p className={styles.prompt}>{room.puzzle.prompt}</p>
+                {room.puzzle.clues.map((clue) => (
+                  <div key={clue.seat}>
+                    <p className={styles.meta}>
+                      {t("gamePreview.escapeSeat", { seat: clue.seat })}
+                    </p>
+                    <ul>
+                      {clue.lines.map((line, index) => (
+                        <li key={index}>{line}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+                <p>
+                  {t("gamePreview.escapeSolution")}:{" "}
+                  <b>{room.puzzle.answer}</b>
+                </p>
+                <RichText text={room.puzzle.explanation} format="markdown" />
+              </div>
+            ) : (
+              (room.questions ?? []).map((question) => (
+                <div key={question.ordinal} className={styles.explanation}>
+                  <span className={styles.explanationLabel}>
+                    {t("gamePreview.escapeQuestion", {
+                      number: question.ordinal,
+                    })}
+                  </span>
+                  <p className={styles.prompt}>
+                    <RichText
+                      text={question.prompt}
+                      format={question.format}
+                      inline
+                    />
+                  </p>
+                  <QuestionAnswers question={question} />
+                  <RichText
+                    text={question.explanation}
+                    format={question.format}
+                  />
+                </div>
+              ))
+            )}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function GamePreview({ gameId }: GamePreviewProps) {
   const { locale, t } = useI18n();
   // undefined: noch nicht aus dem Speicher gelesen, null: nicht vorhanden.
@@ -573,8 +673,19 @@ export function GamePreview({ gameId }: GamePreviewProps) {
     );
   }
 
+  const isEscape =
+    view.game?.type === "escape_room" || view.expected_room_count != null;
+  const escapeRooms = view.game?.rooms ?? [];
+  const expectedRooms = view.expected_room_count ?? 3;
   const expected = view.expected_question_count;
-  const readyCount = questionsByOrdinal.size;
+  const readyCount = isEscape ? escapeRooms.length : questionsByOrdinal.size;
+  const progressMax = Math.max(isEscape ? expectedRooms : expected, 1);
+  const progressLabel = isEscape
+    ? t("gamePreview.escapeProgress", {
+        ready: escapeRooms.length,
+        expected: expectedRooms,
+      })
+    : `${readyCount} von ${expected} Fragen fertig`;
   const status = view.status;
   const title = view.game?.title ?? t("gamePreview.yourGame");
   const readyLabel = t("gamePreview.readyCount", {
@@ -593,7 +704,12 @@ export function GamePreview({ gameId }: GamePreviewProps) {
               {title}
             </h2>
             <p className={styles.meta}>
-              {view.game?.grade_level ?? t("gamePreview.gradeOpen")} · {readyLabel}
+              {view.game?.grade_level ?? t("gamePreview.gradeOpen")} ·{" "}
+              {isEscape
+                ? progressLabel
+                : `${readyCount} von ${expected} ${
+                    expected === 1 ? "Frage" : "Fragen"
+                  } fertig`}
             </p>
           </div>
           <span className={`${styles.status} ${styles[status]}`} role="status">
@@ -601,7 +717,7 @@ export function GamePreview({ gameId }: GamePreviewProps) {
           </span>
         </div>
 
-        <Progress value={readyCount} max={Math.max(expected, 1)} label={readyLabel} />
+        <Progress value={readyCount} max={progressMax} label={progressLabel} />
 
         {status === "generating" ? (
           <p className={styles.notice} role="status">
@@ -616,9 +732,14 @@ export function GamePreview({ gameId }: GamePreviewProps) {
         ) : null}
 
         {status === "failed" ? (
-          <p className={styles.error} role="alert">
-            {t("gamePreview.failedNotice")}
-          </p>
+          <div className={styles.error} role="alert">
+            <p>{t("gamePreview.failedNotice")}</p>
+            {isEscape ? (
+              <Link className={styles.linkButton} href="/create">
+                {t("notFound.create")}
+              </Link>
+            ) : null}
+          </div>
         ) : null}
 
         {streamError ? (
@@ -652,6 +773,9 @@ export function GamePreview({ gameId }: GamePreviewProps) {
         ) : null}
       </div>
 
+      {isEscape ? (
+        <EscapeRooms rooms={escapeRooms} mode={view.game?.mode} />
+      ) : (
       <ol className={styles.questions}>
         {Array.from({ length: expected }, (_, index) => index + 1).map((ordinal) => {
           const question = questionsByOrdinal.get(ordinal);
@@ -763,6 +887,7 @@ export function GamePreview({ gameId }: GamePreviewProps) {
           );
         })}
       </ol>
+      )}
     </section>
   );
 }

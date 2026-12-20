@@ -311,6 +311,95 @@ STRINGS: dict[str, dict[str, str]] = {
         "de": "Die Quelle konnte nicht gelesen werden.",
         "en": "The source could not be read.",
     },
+    # Escape Room (escape_room.py, answers.py, results.py)
+    "escape_no_team_mode": {
+        "de": "Dieses Spiel hat keinen Gruppenmodus.",
+        "en": "This game has no team mode.",
+    },
+    "escape_not_ready": {
+        "de": "Das Spiel wird noch erzeugt.",
+        "en": "The game is still being generated.",
+    },
+    "escape_team_not_found": {
+        "de": "Diesen Teamcode gibt es nicht.",
+        "en": "This team code does not exist.",
+    },
+    "escape_already_in_team": {
+        "de": "Diese Person ist schon in einem anderen Team.",
+        "en": "This person is already in another team.",
+    },
+    "escape_team_full": {
+        "de": "Dieses Team ist schon voll.",
+        "en": "This team is already full.",
+    },
+    "escape_seat_taken": {
+        "de": "Dieser Sitz ist schon belegt.",
+        "en": "This seat is already taken.",
+    },
+    "escape_team_required": {
+        "de": "Tritt zuerst einem Team bei.",
+        "en": "Join a team first.",
+    },
+    "escape_seat_not_found": {
+        "de": "Diesen Sitz gibt es nicht.",
+        "en": "This seat does not exist.",
+    },
+    "escape_own_seat": {
+        "de": "Den eigenen Sitz kann man nicht freigeben.",
+        "en": "You cannot release your own seat.",
+    },
+    "escape_state_not_supported": {
+        "de": "Dieses Spiel hat keinen Escape Room Zustand.",
+        "en": "This game has no escape room state.",
+    },
+    "escape_state_forbidden": {
+        "de": "Der Zugang zu diesem Spielstand ist ungültig.",
+        "en": "Access to this game state is invalid.",
+    },
+    "escape_team_code_failed": {
+        "de": "Der Teamcode konnte nicht erzeugt werden.",
+        "en": "The team code could not be generated.",
+    },
+    "escape_team_create_failed": {
+        "de": "Das Team konnte nicht angelegt werden.",
+        "en": "The team could not be created.",
+    },
+    "escape_puzzle_not_found": {
+        "de": "Dieses Rätsel gibt es nicht.",
+        "en": "This puzzle does not exist.",
+    },
+    "escape_expected_text": {
+        "de": "Das Rätsel erwartet eine Antwort.",
+        "en": "The puzzle expects an answer.",
+    },
+    "escape_team_finished": {
+        "de": "Das Spiel ist für dieses Team beendet.",
+        "en": "The game is finished for this team.",
+    },
+    "escape_wrong_team": {
+        "de": "Das ist noch nicht die Lösung. Sprecht euch noch einmal ab und versucht es erneut.",
+        "en": "That is not the solution yet. Talk it over and try again.",
+    },
+    "escape_wrong_solo": {
+        "de": "Das ist noch nicht richtig. Versuch es noch einmal.",
+        "en": "Not quite right yet. Try again.",
+    },
+    "escape_already_solved": {
+        "de": "Das Rätsel wurde schon gelöst.",
+        "en": "The puzzle has already been solved.",
+    },
+    "escape_room_locked": {
+        "de": "Dieser Raum ist noch nicht freigeschaltet.",
+        "en": "This room is not unlocked yet.",
+    },
+    "csv.escape_puzzle": {
+        "de": "Raum {room} Rätsel",
+        "en": "Room {room} puzzle",
+    },
+    "csv.escape_question": {
+        "de": "Raum {room} Frage {question}",
+        "en": "Room {room} question {question}",
+    },
 }
 
 CSV_HEADER: dict[str, list[str]] = {

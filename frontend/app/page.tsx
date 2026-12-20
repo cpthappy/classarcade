@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import {
   IconChevronRight,
+  IconDoor,
   IconExam,
   IconHomework,
   IconPlus,
@@ -17,6 +18,7 @@ import styles from "./page.module.css";
 const quiz = getMode("quiz");
 const exam = getMode("probeklausuren");
 const homework = getMode("hausaufgaben");
+const escape = getMode("escape_room");
 
 const MODE_CARDS = [
   { mode: quiz, Icon: IconQuiz, iconClassName: styles.modeIcon },
@@ -29,6 +31,11 @@ const MODE_CARDS = [
     mode: homework,
     Icon: IconHomework,
     iconClassName: `${styles.modeIcon} ${styles.homeworkIcon}`,
+  },
+  {
+    mode: escape,
+    Icon: IconDoor,
+    iconClassName: `${styles.modeIcon} ${styles.escapeIcon}`,
   },
 ];
 

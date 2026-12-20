@@ -4,14 +4,23 @@ from __future__ import annotations
 
 import asyncio
 import json
+from uuid import uuid4
 
 import pytest
 
 from app.config import Settings
 from app.services.generation import GameContext, GenerationError
 from eval import run as eval_run
-from eval.run import QuestionResult, TopicResult, _one, run_topic
-from schemas.game import QuizQuestion
+from eval.run import (
+    ESCAPE_TOPICS,
+    QuestionResult,
+    TopicResult,
+    _one,
+    run_escape_topic,
+    run_topic,
+)
+from schemas.game import EscapeRoomGame, QuizQuestion
+from tests.conftest import escape_exit_payload, escape_team_rooms
 
 CONTEXT = GameContext(
     topic="Photosynthese",
@@ -237,6 +246,99 @@ def test_main_ungueltige_fragen_exitcode_1(tmp_path, monkeypatch: pytest.MonkeyP
 def test_main_lehnt_null_fragen_ab() -> None:
     with pytest.raises(SystemExit):
         eval_run.main(["--questions", "0"])
+
+
+def _escape_game(team_size: int = 2) -> EscapeRoomGame:
+    return EscapeRoomGame.model_validate(
+        {
+            "schema_version": 2,
+            "game_id": str(uuid4()),
+            "type": "escape_room",
+            "mode": "team",
+            "team_size": team_size,
+            "title": "Photosynthese",
+            "content_language": "de",
+            "ui_language": "de",
+            "grade_level": "Klasse 7",
+            "rooms": escape_team_rooms(team_size),
+            "exit": escape_exit_payload(),
+        }
+    )
+
+
+def test_escape_eval_misst_gueltigkeit_und_hinweise(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def fake(
+        settings, context, *, game_id, title, content_language, ui_language, grade_level
+    ):
+        return _escape_game(2), 1
+
+    monkeypatch.setattr(eval_run, "generate_escape_room", fake)
+
+    result = asyncio.run(
+        run_escape_topic(Settings(fireworks_api_key="x"), ESCAPE_TOPICS[0])
+    )
+
+    assert result.valid is True
+    assert result.attempts == 1
+    assert result.rooms == 3
+    assert result.puzzles == 3
+    assert result.cipher_puzzles == 1
+    assert result.clues_per_seat == {"A": 9, "B": 9}
+    assert result.answer_in_clue == 0
+    assert result.answer_in_prompt == 0
+    assert result.duplicate_prompts == 0
+    assert [puzzle.kind for puzzle in result.puzzle_results] == [
+        "code",
+        "cipher",
+        "code",
+    ]
+    assert result.puzzle_results[1].answer == "MOND"
+    assert "PRQG" in result.puzzle_results[1].clues["A"][0]
+
+
+def test_escape_eval_ungueltig(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fake(settings, context, **kwargs):
+        raise GenerationError("kaputt", attempts=2)
+
+    monkeypatch.setattr(eval_run, "generate_escape_room", fake)
+
+    result = asyncio.run(
+        run_escape_topic(Settings(fireworks_api_key="x"), ESCAPE_TOPICS[0])
+    )
+
+    assert result.valid is False
+    assert result.attempts == 2
+    assert "kaputt" in (result.error or "")
+
+
+def test_main_escape_room_speichert_json(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    monkeypatch.setattr(eval_run, "get_settings", lambda: Settings(fireworks_api_key="x"))
+    monkeypatch.setattr(eval_run, "RESULTS_DIR", tmp_path)
+
+    async def fake_topic(settings, topic, judge=False):
+        return eval_run.EscapeRoomResult(
+            topic=topic.topic,
+            grade_level=topic.grade_level,
+            content_language=topic.content_language,
+            mode=topic.escape_mode,
+            team_size=topic.team_size or 0,
+            attempts=1,
+            valid=True,
+            rooms=3,
+            puzzles=3,
+            cipher_puzzles=1,
+        )
+
+    monkeypatch.setattr(eval_run, "run_escape_topic", fake_topic)
+
+    assert eval_run.main(["--escape-room"]) == 0
+    output = capsys.readouterr().out
+    assert "Escape Room Gruppenmodus" in output
+    assert list(tmp_path.glob("eval-escape-*.json"))
 
 
 def test_run_topic_zaehlt_skills(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -29,11 +29,14 @@ from app.config import Settings
 from app.models import Game, GameQuestion
 from app.services.events import EventBus
 from schemas.game import (
+    EscapeRoomGame,
+    GeneratedEscapeRoomGame,
     GeneratedMatchPairs,
     GeneratedQuestion,
     GeneratedStimulus,
     Passage,
     QuizQuestion,
+    assemble_escape_room_game,
 )
 
 logger = logging.getLogger(__name__)
@@ -72,6 +75,9 @@ class GameContext:
     passage_id: str | None = None
     game_type: str = "quiz_race"
     feedback: str = "immediate"
+    escape_mode: str = "solo"
+    team_size: int | None = None
+    room_count: int = 3
 
 
 DIFFICULTY_HINTS = {
@@ -80,6 +86,23 @@ DIFFICULTY_HINTS = {
     "hard": (
         "schwer: Transfer und Analyse, nah beieinanderliegende Distraktoren, "
         "keine Fangfragen"
+    ),
+}
+
+ESCAPE_DEPTH_HINTS = {
+    "easy": (
+        "Tiefe bei einfacher Schwierigkeit: 3 Hinweiszeilen je Sitz, ein bis "
+        "zwei klare Schritte bis zur Lösung."
+    ),
+    "medium": (
+        "Tiefe bei mittlerer Schwierigkeit: 3 bis 4 Hinweiszeilen je Sitz, "
+        "mindestens zwei Schritte bis zur Lösung."
+    ),
+    "hard": (
+        "Tiefe bei schwerer Schwierigkeit: 5 bis 6 Hinweiszeilen je Sitz und "
+        "echte Mehrschritt Rätsel, zum Beispiel ein Logikgitter mit 3 bis 4 "
+        "Bedingungen je Person oder eine Rechenkette mit mehreren "
+        "Zwischenschritten."
     ),
 }
 
@@ -106,6 +129,9 @@ def context_from_game(game: Game) -> GameContext:
         passage_id=passage_id,
         game_type=game.type,
         feedback=game.feedback or "immediate",
+        escape_mode=game.escape_mode or "solo",
+        team_size=game.team_size,
+        room_count=game.room_count or 3,
     )
 
 
@@ -408,6 +434,157 @@ async def generate_match_pairs(
                 },
             ]
     raise GenerationError("Paare konnten nicht erzeugt werden", attempts=2)
+
+
+def build_escape_room_prompt(context: GameContext) -> str:
+    team = context.escape_mode == "team"
+    team_size = context.team_size or 2
+    room_count = context.room_count or 3
+    per_room = context.question_count // room_count if not team else team_size
+    room_ids = ", ".join(f"r{i}" for i in range(1, room_count + 1))
+    room_ordinals = ", ".join(str(i) for i in range(1, room_count + 1))
+    item_ids = ", ".join(f"i{i}" for i in range(1, room_count + 1))
+    lines = [
+        f"Thema: {context.topic}",
+        f"Klassenstufe: {context.grade_level}",
+        f"Sprache: {context.content_language}",
+        f"Erzeuge einen linearen Escape Room mit genau {room_count} Räumen in "
+        f"fester Reihenfolge: ids {room_ids} und ordinal {room_ordinals}. Die "
+        "Räume erzählen eine kleine Geschichte mit Anfang, Mitte und Ende.",
+        "Jeder Raum hat einen eindeutigen Namen (3–60 Zeichen), eine kurze Szene "
+        "als intro (20–300 Zeichen), eine Tür mit label (3–60), locked_text "
+        "(10–200) und open_text (10–200), sowie genau einen Gegenstand: id "
+        f"{item_ids} passend zum Raum, name (2–40 Zeichen), description "
+        "(10–200 Zeichen).",
+        "Die exit-Texte label (3–60) und finish_text (10–200) schließen das Spiel ab.",
+        f"Schwierigkeit: {DIFFICULTY_HINTS.get(context.difficulty, DIFFICULTY_HINTS['medium'])}",
+    ]
+    if team:
+        seats = ", ".join(["A", "B", "C"][:team_size])
+        lines.extend(
+            [
+                f"Gruppenmodus mit {team_size} Personen. Jeder Raum hat genau ein "
+                "gemeinsames Rätsel (puzzle), das alle sehen. Jede Person sieht aber "
+                "nur ihre eigenen Hinweise und muss sie den anderen mitteilen. Erst "
+                "zusammen ergibt sich die Lösung, die die Tür öffnet.",
+                f"puzzle.clues hat genau {team_size} Einträge mit seat in Reihenfolge: "
+                f"{seats}. Jeder Sitz hat 3 bis 6 Hinweiszeilen (höchstens 200 "
+                "Zeichen). Die Hinweise eines Sitzes allein dürfen die Lösung nicht "
+                "ergeben; die Hinweise aller Sitze zusammen müssen die Lösung eindeutig "
+                "bestimmen.",
+                ESCAPE_DEPTH_HINTS.get(
+                    context.difficulty, ESCAPE_DEPTH_HINTS["medium"]
+                ),
+                "puzzle.prompt ist die Aufgabe (10 bis 600 Zeichen). puzzle.answer ist "
+                "die gemeinsame Lösung. Bei kind \"code\" hat sie 2 bis 12 Zeichen, "
+                "nur Buchstaben und Ziffern, keine Leerzeichen (z. B. \"4712\", "
+                "\"BLATT\"). Bei kind \"cipher\" darf sie aus mehreren Wörtern "
+                "bestehen und bis zu 24 Zeichen lang sein, Wörter mit einzelnen "
+                "Leerzeichen (z. B. \"DAS LICHT KOMMT\"). Die Lösung darf weder im "
+                "prompt noch in irgendeiner Hinweiszeile wörtlich vorkommen. "
+                "puzzle.explanation erklärt in 2 bis 3 Sätzen, warum die Lösung "
+                "stimmt, und erscheint erst nach dem Lösen.",
+                "puzzle.kind ist entweder \"code\" oder \"cipher\". Nutze über die "
+                "Räume beide Arten mindestens einmal.",
+                "kind \"code\": ein Denk- oder Logikrätsel mit mehreren Schritten, zum "
+                "Beispiel ein Logikgitter mit 3 bis 4 Bedingungen pro Person oder eine "
+                "Rechenkette mit Zwischenschritten, keine einzelne Faktenabfrage. Die "
+                "Hinweise werden sinnvoll auf die Sitze verteilt, sodass jede Person "
+                "nur einen Teil der Bedingungen kennt. Setze cipher_shift nicht.",
+                "kind \"cipher\": eine Geheimbotschaft mit Caesar-Verschiebung. "
+                "puzzle.answer ist der Klartext, ein Wort oder ein kurzer Satz aus 2 "
+                "bis 24 Zeichen. puzzle.cipher_shift ist eine Zahl von 1 bis 25. "
+                "Leerzeichen bleiben bei der Verschiebung stehen. Genau ein Sitz "
+                "bekommt in einer Hinweiszeile den Platzhalter {{encoded}} — der "
+                "Server ersetzt ihn durch den verschlüsselten Text. Die anderen Sitze "
+                "bekommen den Schlüssel als Text (zum Beispiel \"Verschiebe jeden "
+                "Buchstaben um 3 Stellen zurück.\") oder Teilhinweise zum Wort. Der "
+                "Klartext selbst darf in keiner Hinweiszeile stehen.",
+                "Die Räume bauen aufeinander auf und passen fachlich zum Thema "
+                f"{context.topic} und zur Klassenstufe.",
+            ]
+        )
+    else:
+        allowed_types = ", ".join(context.question_types or ("single_choice",))
+        lines.extend(
+            [
+                f"Erlaubte Fragetypen: {allowed_types}. Jede Frage erfüllt die Regeln "
+                "ihres Fragetyps (z. B. single_choice: options mit genau einem "
+                "correct_index; short_answer: accepted_answers). explanation hat 2–3 "
+                "Sätze.",
+                f"Einzelspieler: jeder Raum hat genau {per_room} questions "
+                "(2 bis 4). Die Tür öffnet sich, sobald alle Fragen des Raums richtig "
+                "gelöst sind. Setze puzzle nicht.",
+            ]
+        )
+    if context.source_text:
+        lines.extend(
+            [
+                "Grundlage ist ausschließlich dieses Material:",
+                context.source_text[:PROMPT_SOURCE_CHARS],
+                "Erfinde keine Fakten, die nicht im Material stehen.",
+            ]
+        )
+    lines.append("Antworte nur mit JSON nach dem Schema.")
+    return "\n".join(lines)
+
+
+async def generate_escape_room(
+    settings: Settings,
+    context: GameContext,
+    *,
+    game_id: UUID,
+    title: str,
+    content_language: str,
+    ui_language: str,
+    grade_level: str,
+) -> tuple[EscapeRoomGame, int]:
+    prompt = build_escape_room_prompt(context)
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": prompt},
+    ]
+    for attempt in (1, 2):
+        content = await call_model(
+            settings,
+            messages,
+            1,
+            schema_name="escape_room",
+            schema=GeneratedEscapeRoomGame.model_json_schema(),
+        )
+        try:
+            generated = GeneratedEscapeRoomGame.model_validate(json.loads(content))
+            if len(generated.rooms) != (context.room_count or 3):
+                raise ValueError(
+                    f"{len(generated.rooms)} Räume statt {context.room_count or 3} geliefert"
+                )
+            assembled = assemble_escape_room_game(
+                game_id,
+                title=title,
+                content_language=content_language,
+                ui_language=ui_language,
+                grade_level=grade_level,
+                mode=context.escape_mode,
+                team_size=context.team_size,
+                generated=generated,
+            )
+            return assembled, attempt
+        except (json.JSONDecodeError, ValidationError, ValueError) as exc:
+            if attempt == 2:
+                raise GenerationError(
+                    f"Escape Room blieb ungültig: {exc}", attempts=2
+                ) from exc
+            messages = [
+                *messages,
+                {"role": "assistant", "content": content},
+                {
+                    "role": "user",
+                    "content": (
+                        f"Die Ausgabe war ungültig: {exc}. Antworte erneut nur mit JSON."
+                    ),
+                },
+            ]
+    raise GenerationError("Escape Room konnte nicht erzeugt werden", attempts=2)
 
 
 TRANSIENT_STATUS = {408, 429}
@@ -723,6 +900,9 @@ class GenerationService:
             if context.game_type == "match_pairs":
                 await self._generate_match_pairs(game_id, context)
                 return
+            if context.game_type == "escape_room":
+                await self._generate_escape_room(game_id, context)
+                return
 
             if context.stimulus and not context.passage_text:
                 new_context = await self._generate_stimulus(game_id, context)
@@ -797,6 +977,45 @@ class GenerationService:
                 return
             game.pairs = [pair.model_dump(mode="json") for pair in generated.pairs]
             game.extra_right = list(generated.extra_right)
+            await session.commit()
+
+    async def _generate_escape_room(
+        self, game_id: UUID, context: GameContext
+    ) -> None:
+        async with self._session_factory() as session:
+            game = await session.get(Game, game_id)
+            if game is None or game.closed_at is not None:
+                return
+            title = game.title
+            content_language = game.content_language
+            ui_language = game.ui_language
+            grade_level = game.grade_level
+        try:
+            async with self._semaphore:
+                escape_game, attempts = await generate_escape_room(
+                    self._settings,
+                    context,
+                    game_id=game_id,
+                    title=title,
+                    content_language=content_language,
+                    ui_language=ui_language,
+                    grade_level=grade_level,
+                )
+        except GenerationError as exc:
+            logger.warning(
+                "Escape Room für Spiel %s bleibt offen: %s", game_id, exc
+            )
+            return
+        if attempts > 1:
+            logger.info(
+                "Escape Room für Spiel %s brauchte %s Versuche", game_id, attempts
+            )
+        async with self._session_factory() as session:
+            game = await session.get(Game, game_id)
+            if game is None or game.closed_at is not None:
+                return
+            game.rooms = [room.model_dump(mode="json") for room in escape_game.rooms]
+            game.escape_exit = escape_game.exit.model_dump(mode="json")
             await session.commit()
 
     async def _generate_stimulus(
@@ -920,6 +1139,8 @@ class GenerationService:
                 return
             if game.type == "match_pairs":
                 game.status = "ready" if game.pairs else "failed"
+            elif game.type == "escape_room":
+                game.status = "ready" if game.rooms and game.escape_exit else "failed"
             else:
                 rows = (
                     await session.execute(

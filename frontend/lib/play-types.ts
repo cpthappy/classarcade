@@ -43,6 +43,40 @@ export type PublicQuestion = {
   image_alt: string | null;
 };
 
+export type PublicEscapeClueSet = {
+  seat: string;
+  lines: string[];
+};
+
+export type PublicEscapePuzzle = {
+  kind: "cipher" | "code";
+  prompt: string;
+  clues: PublicEscapeClueSet[];
+};
+
+export type PublicEscapeDoor = {
+  label: string;
+  locked_text: string;
+  open_text: string;
+};
+
+export type EscapeItem = {
+  id: string;
+  name: string;
+  description: string;
+};
+
+export type PublicEscapeRoom = {
+  id: string;
+  ordinal: number;
+  name: string;
+  intro: string;
+  questions: PublicQuestion[];
+  puzzle?: PublicEscapePuzzle | null;
+  door: PublicEscapeDoor;
+  item: EscapeItem;
+};
+
 export type PublicGame = {
   schema_version: number;
   game_id: string;
@@ -53,6 +87,51 @@ export type PublicGame = {
   grade_level: string;
   feedback: FeedbackMode;
   questions: PublicQuestion[];
+  // escape_room: Schema v2, siehe docs/escape-room-konzept.md §8
+  mode?: "solo" | "team";
+  team_size?: number | null;
+  rooms?: PublicEscapeRoom[];
+  exit?: { label: string; finish_text: string };
+};
+
+export type EscapeTeamMember = {
+  seat: string;
+  player_name: string | null;
+  occupied: boolean;
+  solved_count: number;
+  current_room: string | null;
+};
+
+export type EscapeState = {
+  game_id: string;
+  player_id: string;
+  state_token?: string | null;
+  score?: number;
+  mode: "solo" | "team";
+  seat: string | null;
+  team_id: string | null;
+  team_code: string | null;
+  team_size: number | null;
+  current_room: string;
+  unlocked_rooms: string[];
+  solved_items: string[];
+  released_seats: string[];
+  inventory: string[];
+  attempts: Record<string, number>;
+  door_attempts: number;
+  room_ready: boolean;
+  finished: boolean;
+  members: EscapeTeamMember[];
+  game: PublicGame | null;
+};
+
+export type TeamView = {
+  game_id: string;
+  team_id: string;
+  code: string;
+  seat: string;
+  team_size: number;
+  state: EscapeState;
 };
 
 export type PlaySnapshot = {
@@ -75,7 +154,8 @@ export type AnswerGiven =
   | { value: number }
   | { blanks: number[] }
   | { text: string }
-  | { x: number; y: number };
+  | { x: number; y: number }
+  | { code: string };
 
 export type HotspotArea = {
   x: number;
@@ -99,6 +179,11 @@ export type AnswerFeedback = {
   explanation: string;
   points: number;
   total_score: number;
+  door_opened?: boolean;
+  item_gained?: string | null;
+  room_ready?: boolean;
+  finished?: boolean;
+  state?: EscapeState | null;
 };
 
 // Schlanke Antwort im Modus feedback="end" — ohne jede Lösung.

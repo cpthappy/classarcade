@@ -1,6 +1,6 @@
 import type { MessageKey } from "./i18n/translate";
 
-export type ModeId = "quiz" | "probeklausuren" | "hausaufgaben";
+export type ModeId = "quiz" | "probeklausuren" | "hausaufgaben" | "escape_room";
 
 export type Mode = {
   id: ModeId;
@@ -38,6 +38,15 @@ export const MODES: Mode[] = [
     descriptionKey: "modes.hausaufgaben.description",
     detailKey: "modes.hausaufgaben.detail",
     questionCount: 3,
+    available: true,
+  },
+  {
+    id: "escape_room",
+    href: "/escape-room",
+    nameKey: "modes.escape_room.name",
+    descriptionKey: "modes.escape_room.description",
+    detailKey: "modes.escape_room.detail",
+    questionCount: 6,
     available: true,
   },
 ];

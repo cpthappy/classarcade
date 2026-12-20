@@ -124,6 +124,11 @@
   color: var(--teal);
 }
 
+.escapeIcon {
+  background: var(--coral-soft);
+  color: var(--coral);
+}
+
 .modeText {
   display: grid;
   gap: var(--s-1);

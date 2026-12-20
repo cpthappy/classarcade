@@ -7,9 +7,13 @@ from datetime import UTC, datetime
 from app.models import Game, GameQuestion
 from schemas.api import FullGameView, GameView, PlaySnapshot
 from schemas.game import (
+    EscapeExit,
+    EscapeRoom,
+    EscapeRoomGame,
     MatchPair,
     MatchPairsGame,
     Passage,
+    PublicEscapeRoomGame,
     PublicMatchPairsGame,
     PublicPassage,
     PublicQuizRaceGame,
@@ -52,13 +56,37 @@ def match_pairs_game(game: Game) -> MatchPairsGame:
     )
 
 
+def escape_rooms_of(game: Game) -> list[EscapeRoom]:
+    return [EscapeRoom.model_validate(item) for item in (game.rooms or [])]
+
+
+def escape_game(game: Game) -> EscapeRoomGame:
+    return EscapeRoomGame(
+        schema_version=2,
+        game_id=game.id,
+        type="escape_room",
+        mode=game.escape_mode or "solo",
+        team_size=game.team_size,
+        title=game.title,
+        content_language=game.content_language,
+        ui_language=game.ui_language,
+        grade_level=game.grade_level,
+        rooms=escape_rooms_of(game),
+        exit=EscapeExit.model_validate(game.escape_exit or {}),
+    )
+
+
 def public_game(
     game: Game, questions: list[QuizQuestion]
-) -> PublicQuizRaceGame | PublicMatchPairsGame | None:
+) -> PublicQuizRaceGame | PublicMatchPairsGame | PublicEscapeRoomGame | None:
     if game.type == "match_pairs":
         if not game.pairs:
             return None
         return match_pairs_game(game).to_public()
+    if game.type == "escape_room":
+        if not game.rooms or not game.escape_exit:
+            return None
+        return escape_game(game).to_public()
     if not questions:
         return None
     passages = game_passages(game)
@@ -124,6 +152,28 @@ def full_view(game: Game, questions: list[QuizQuestion]) -> dict:
             if has_content
             else None
         )
+    elif game.type == "escape_room":
+        missing = []
+        has_content = bool(game.rooms) and bool(game.escape_exit)
+        game_view = (
+            GameView(
+                schema_version=2,
+                game_id=game.id,
+                type=game.type,
+                title=game.title,
+                topic=game.topic,
+                content_language=game.content_language,
+                ui_language=game.ui_language,
+                grade_level=game.grade_level,
+                feedback=game.feedback or "immediate",
+                mode=game.escape_mode or "solo",
+                team_size=game.team_size,
+                rooms=escape_rooms_of(game),
+                time_limit_seconds=game.time_limit_seconds or 20,
+            )
+            if has_content
+            else None
+        )
     else:
         game_view = (
             GameView(
@@ -145,6 +195,11 @@ def full_view(game: Game, questions: list[QuizQuestion]) -> dict:
     view = FullGameView(
         status=game.status,
         expected_question_count=game.question_count,
+        expected_room_count=(
+            len(game.rooms or []) or game.room_count
+            if game.type == "escape_room"
+            else None
+        ),
         stimulus=bool(game.stimulus) or bool(game.passages),
         feedback=game.feedback or "immediate",
         time_limit_seconds=game.time_limit_seconds or 20,

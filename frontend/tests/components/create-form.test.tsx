@@ -12,6 +12,7 @@ const EXPECTED_FEEDBACK: Record<ModeId, FeedbackMode> = {
   quiz: "immediate",
   probeklausuren: "end",
   hausaufgaben: "immediate",
+  escape_room: "immediate",
 };
 
 const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }));
@@ -226,7 +227,9 @@ describe("CreateForm Optionen", () => {
     },
   );
 
-  it.each(MODES.filter((mode) => mode.id !== "quiz"))(
+  it.each(
+    MODES.filter((mode) => mode.id !== "quiz" && mode.id !== "escape_room"),
+  )(
     "sendet feedback=$id im Upload-Weg passend zum Modus",
     async (mode) => {
       const user = userEvent.setup();
@@ -376,5 +379,107 @@ describe("CreateForm Optionen", () => {
       "aria-pressed",
       "true",
     );
+  });
+
+  it("zeigt im Escape Room die Spielform und sendet Modus und Teamgröße", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetch).mockResolvedValue(
+      okResponse({ game_id: "g2", result_token: "t2" }),
+    );
+
+    render(<CreateForm mode={getMode("escape_room")} />);
+
+    expect(screen.getByRole("button", { name: "Team zu 2" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.queryByRole("switch", { name: "Kurzmodus" })).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Thema"), "Photosynthese");
+    await user.click(screen.getByRole("button", { name: "Team zu 3" }));
+    await user.click(screen.getByRole("button", { name: "Spiel erzeugen" }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    const [url, init] = vi.mocked(fetch).mock.calls[0];
+    expect(url).toBe("/api/games");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      type: "escape_room",
+      mode: "team",
+      team_size: 3,
+      room_count: 3,
+      topic: "Photosynthese",
+      grade_level: "Klasse 7",
+      question_count: 9,
+      content_language: "de",
+      ui_language: "de",
+      difficulty: "medium",
+      compact: false,
+      feedback: "immediate",
+      question_types: ["single_choice"],
+    });
+    await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/game/g2"));
+  });
+
+  it("blendet im Escape Room Team die Quiz Felder aus und zeigt den Modus Umschalter", () => {
+    render(<CreateForm mode={getMode("escape_room")} />);
+
+    expect(screen.getByRole("link", { name: "Escape Room" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Quiz" })).toHaveAttribute(
+      "href",
+      "/create",
+    );
+    expect(screen.queryByText("Fragetypen")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Anzahl Räume").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "3 Räume" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(
+      screen.getByText(/jede Person kennt nur ihre eigenen Hinweise/),
+    ).toBeInTheDocument();
+  });
+
+  it("sendet im Escape Room allein keinen team_size", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetch).mockResolvedValue(
+      okResponse({ game_id: "g3", result_token: "t3" }),
+    );
+
+    render(<CreateForm mode={getMode("escape_room")} />);
+
+    await user.type(screen.getByLabelText("Thema"), "Photosynthese");
+    await user.click(screen.getByRole("button", { name: "Allein" }));
+    await user.click(screen.getByRole("button", { name: "Spiel erzeugen" }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    const [, init] = vi.mocked(fetch).mock.calls[0];
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    expect(body.type).toBe("escape_room");
+    expect(body.mode).toBe("solo");
+    expect(body.room_count).toBe(3);
+    expect(body.question_count).toBe(6);
+    expect(body).not.toHaveProperty("team_size");
+  });
+
+  it("erlaubt im Escape Room 3 bis 6 Räume und rechnet die Fragen mit", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetch).mockResolvedValue(
+      okResponse({ game_id: "g4", result_token: "t4" }),
+    );
+
+    render(<CreateForm mode={getMode("escape_room")} />);
+
+    await user.type(screen.getByLabelText("Thema"), "Photosynthese");
+    await user.click(screen.getByRole("button", { name: "5 Räume" }));
+    await user.click(screen.getByRole("button", { name: "Spiel erzeugen" }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    const [, init] = vi.mocked(fetch).mock.calls[0];
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    expect(body.room_count).toBe(5);
+    expect(body.question_count).toBe(10);
   });
 });

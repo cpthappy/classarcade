@@ -943,6 +943,26 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
   </div>
 </div>
 
+<section class="section" id="escape-room">
+  <h2>Escape Room Bausteine</h2>
+  <p class="sub">Raumkarte, Türkarte, Hinweiskarten, Inventar und Teamleiste.</p>
+  <div class="panel" style="display:grid;gap:12px">
+    <div class="feedback good"><b>Tür geöffnet.</b> Ein Klicken, die Tür schwingt auf. Gegenstand gefunden: Blattlinse.</div>
+    <div class="panel" style="border:1px dashed var(--violet);background:var(--violet-soft)">
+      <span style="font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--violet)">Deine Hinweise · Sitz A</span>
+      <ul style="margin:8px 0 0;padding-left:1.1rem;line-height:1.45">
+        <li>Die erste Ziffer ist die Zahl der Himmelsrichtungen.</li>
+        <li>Die erste Ziffer ist gerade.</li>
+        <li>Sie ist kleiner als fünf.</li>
+      </ul>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <span class="btn" style="min-height:44px;background:var(--honey-soft);color:var(--honey)">Blattlinse</span>
+      <span class="btn ghost" style="min-height:44px;border:1px dashed var(--line-strong);color:var(--muted)">Noch leer</span>
+      <button class="btn" type="button" style="min-height:44px">Lösung prüfen</button>
+    </div>
+  </div>
+</section>
 <script>
 (function () {
   "use strict";
