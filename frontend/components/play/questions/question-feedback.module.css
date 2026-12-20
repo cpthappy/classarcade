@@ -21,14 +21,6 @@
   width: 100%;
 }
 
-@media (max-width: 860px) {
-  .continue {
-    position: sticky;
-    bottom: calc(var(--s-4) + env(safe-area-inset-bottom, 0px));
-    z-index: 2;
-  }
-}
-
 .error {
   padding: 11px 13px;
   border-left: 3px solid var(--bad);
