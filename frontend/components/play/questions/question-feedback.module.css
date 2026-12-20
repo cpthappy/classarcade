@@ -57,13 +57,13 @@
 }
 
 .markGood {
-  background: var(--good-soft);
-  color: var(--good);
+  background: var(--good);
+  color: var(--surface);
 }
 
 .markBad {
-  background: var(--bad-soft);
-  color: var(--bad);
+  background: var(--bad);
+  color: var(--surface);
 }
 
 .srOnly {
