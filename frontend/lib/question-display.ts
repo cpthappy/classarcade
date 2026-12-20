@@ -1,43 +1,53 @@
 // Gemeinsame Anzeigehilfen für Vorschau und Auswertung. Die Fragetypen kommen
-// aus dem Spiel-JSON (backend/schemas/game.py); hier stehen nur die deutschen
+// aus dem Spiel-JSON (backend/schemas/game.py); hier stehen nur die
 // Bezeichnungen und das Zerlegen von Lückentexten.
 
+import { intlLocale, type Locale } from "./i18n/locale";
+import { translate, type MessageKey } from "./i18n/translate";
 import type { QuestionType } from "./play-types";
 
-export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
-  single_choice: "Eine Antwort",
-  multi_select: "Mehrfachauswahl",
-  ordering: "Sortieren",
-  anagram: "Anagramm",
-  true_false: "Richtig oder falsch",
-  cloze: "Lückentext",
-  short_answer: "Kurzantwort",
-  numeric: "Zahl",
-  hotspot: "Hotspot",
+export const QUESTION_TYPE_KEYS: Record<QuestionType, MessageKey> = {
+  single_choice: "questionType.single_choice",
+  multi_select: "questionType.multi_select",
+  ordering: "questionType.ordering",
+  anagram: "questionType.anagram",
+  true_false: "questionType.true_false",
+  cloze: "questionType.cloze",
+  short_answer: "questionType.short_answer",
+  numeric: "questionType.numeric",
+  hotspot: "questionType.hotspot",
 };
 
 export function normalizeQuestionType(type: string | null | undefined): QuestionType {
-  return type && type in QUESTION_TYPE_LABELS
+  return type && type in QUESTION_TYPE_KEYS
     ? (type as QuestionType)
     : "single_choice";
 }
 
-export function questionTypeLabel(type: string | null | undefined): string {
-  return QUESTION_TYPE_LABELS[normalizeQuestionType(type)];
+export function questionTypeLabel(
+  type: string | null | undefined,
+  locale: Locale = "de",
+): string {
+  return translate(locale, QUESTION_TYPE_KEYS[normalizeQuestionType(type)]);
 }
 
 export function formatDecimal(
   value: number,
   maximumFractionDigits = 10,
+  locale: Locale = "de",
 ): string {
-  return new Intl.NumberFormat("de-DE", { maximumFractionDigits }).format(value);
+  return new Intl.NumberFormat(intlLocale(locale), {
+    maximumFractionDigits,
+  }).format(value);
 }
 
 export function formatPercent(
   value: number,
   maximumFractionDigits = 2,
+  locale: Locale = "de",
 ): string {
-  return `${formatDecimal(value * 100, maximumFractionDigits)} %`;
+  const formatted = formatDecimal(value * 100, maximumFractionDigits, locale);
+  return locale === "en" ? `${formatted}%` : `${formatted} %`;
 }
 
 export type ClozeSegment =

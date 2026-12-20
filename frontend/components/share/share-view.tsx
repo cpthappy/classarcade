@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Card } from "@/components/ui/card";
 import { joinBaseUrl, teacherBaseUrl } from "@/lib/hosts";
+import { useI18n } from "@/lib/i18n/context";
 import { readResultToken } from "@/lib/share";
 
 import { QrCode } from "./qr-code";
@@ -17,6 +18,7 @@ type ShareViewProps = {
 };
 
 export function ShareView({ gameId }: ShareViewProps) {
+  const { t } = useI18n();
   const [origin, setOrigin] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
 
@@ -35,30 +37,29 @@ export function ShareView({ gameId }: ShareViewProps) {
       <Card className={styles.main}>
         <div className={styles.qrBlock}>
           <div className={styles.qrText}>
-            <span className={styles.eyebrow}>Für den Beamer</span>
-            <h2 className={styles.title}>QR Code scannen</h2>
-            <p className={styles.lead}>
-              Mit der Handykamera scannen, dann ist die Klasse direkt im Spiel.
-            </p>
+            <span className={styles.eyebrow}>{t("share.forProjector")}</span>
+            <h2 className={styles.title}>{t("share.scanTitle")}</h2>
+            <p className={styles.lead}>{t("share.scanLead")}</p>
           </div>
           {playUrl ? (
-            <QrCode value={playUrl} label={`QR Code für ${playUrl}`} />
+            <QrCode
+              value={playUrl}
+              label={t("share.qrLabel", { url: playUrl })}
+            />
           ) : (
             <div className={styles.qrPlaceholder} aria-hidden="true" />
           )}
         </div>
 
         <div className={styles.linkBlock}>
-          <span className={styles.eyebrow}>Zum Teilen</span>
-          <h2 className={styles.title}>Link zum Spiel</h2>
-          <p className={styles.lead}>
-            Der Link öffnet das Spiel auf jedem Gerät. Er ist für die ganze Klasse gedacht.
-          </p>
+          <span className={styles.eyebrow}>{t("share.toShare")}</span>
+          <h2 className={styles.title}>{t("share.linkTitle")}</h2>
+          <p className={styles.lead}>{t("share.linkLead")}</p>
           {playUrl ? (
             <ShareLink url={playUrl} />
           ) : (
             <p className={styles.pending} role="status">
-              Link wird vorbereitet
+              {t("share.linkPending")}
             </p>
           )}
         </div>
@@ -66,27 +67,23 @@ export function ShareView({ gameId }: ShareViewProps) {
 
       <div className={styles.side}>
         <Card className={styles.secret}>
-          <h2 className={styles.secretTitle}>Auswertung</h2>
-          <p className={styles.secretLead}>
-            Dieser Link zeigt Ergebnisse und Lösungen. Zeige ihn nicht am Beamer und gib ihn
-            nicht an die Klasse weiter.
-          </p>
+          <h2 className={styles.secretTitle}>{t("share.reportTitle")}</h2>
+          <p className={styles.secretLead}>{t("share.reportLead")}</p>
           {resultUrl ? (
             <SecretLink url={resultUrl} />
           ) : (
             <p className={styles.secretMissing} role="status">
-              Der Auswertungslink ist auf diesem Gerät nicht gespeichert. Öffne diese Seite auf
-              dem Gerät, auf dem du das Spiel erzeugt hast.
+              {t("share.reportMissing")}
             </p>
           )}
         </Card>
 
         <Card className={styles.steps}>
-          <h2 className={styles.stepsTitle}>So geht es weiter</h2>
+          <h2 className={styles.stepsTitle}>{t("share.nextTitle")}</h2>
           <ol className={styles.stepsList}>
-            <li>QR Code zeigen</li>
-            <li>Klasse spielt am Handy</li>
-            <li>Auswertung öffnen</li>
+            <li>{t("share.nextQr")}</li>
+            <li>{t("share.nextPlay")}</li>
+            <li>{t("share.nextReport")}</li>
           </ol>
         </Card>
       </div>

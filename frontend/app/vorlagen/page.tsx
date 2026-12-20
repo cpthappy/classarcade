@@ -7,6 +7,8 @@ import { PageHead } from "@/components/page-head";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api";
+import { useI18n } from "@/lib/i18n/context";
+import type { MessageKey } from "@/lib/i18n/translate";
 import { saveResultToken } from "@/lib/share";
 
 import styles from "./page.module.css";
@@ -36,19 +38,17 @@ type LoadState =
   | { phase: "loading" }
   | { phase: "empty" }
   | { phase: "ready"; templates: TemplateSummary[] }
-  | { phase: "error"; message: string };
+  | { phase: "error"; messageKey: MessageKey };
 
-const LOAD_ERROR =
-  "Die Vorlagen lassen sich gerade nicht laden. Das kann am Netz oder am Server liegen. Versuche es gleich noch einmal.";
-const COPY_ERROR =
-  "Das Spiel konnte nicht angelegt werden. Bitte versuche es gleich noch einmal.";
+type CopyError = { key: MessageKey } | { text: string };
 
 export default function VorlagenPage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [state, setState] = useState<LoadState>({ phase: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
   const [copyingId, setCopyingId] = useState<string | null>(null);
-  const [copyError, setCopyError] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<CopyError | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,7 +57,7 @@ export default function VorlagenPage() {
       try {
         const response = await apiFetch("/api/templates", { cache: "no-store" });
         if (!response.ok) {
-          throw new Error(LOAD_ERROR);
+          throw new Error("templates_load_failed");
         }
         const body = (await response.json()) as TemplateList;
         const templates = Array.isArray(body.templates) ? body.templates : [];
@@ -71,7 +71,7 @@ export default function VorlagenPage() {
         );
       } catch {
         if (!cancelled) {
-          setState({ phase: "error", message: LOAD_ERROR });
+          setState({ phase: "error", messageKey: "templates.loadError" });
         }
       }
     }
@@ -93,7 +93,7 @@ export default function VorlagenPage() {
     }
     setCopyingId(template.id);
     setCopyError(null);
-    let message = COPY_ERROR;
+    let message: CopyError = { key: "templates.copyError" };
     try {
       const response = await apiFetch(
         `/api/templates/${encodeURIComponent(template.id)}/copy`,
@@ -104,9 +104,9 @@ export default function VorlagenPage() {
           error?: { message?: string };
         } | null;
         if (body?.error?.message) {
-          message = body.error.message;
+          message = { text: body.error.message };
         }
-        throw new Error(message);
+        throw new Error("templates_copy_failed");
       }
       const created = (await response.json()) as GameCreated;
       saveResultToken(created.game_id, created.result_token);
@@ -123,39 +123,39 @@ export default function VorlagenPage() {
       <PageHead
         breadcrumb={
           <>
-            <span>Bibliothek</span>
+            <span>{t("nav.library")}</span>
             <span aria-hidden="true">›</span>
-            <span>Vorlagen</span>
+            <span>{t("nav.templates")}</span>
           </>
         }
-        title="Vorlagen"
-        lead="Fertige Quiz, die ohne Warten sofort startklar sind. Nutze eine Vorlage und teile sie mit deiner Klasse."
+        title={t("nav.templates")}
+        lead={t("templates.lead")}
       />
 
       {copyError ? (
         <p className={styles.error} role="alert">
-          {copyError}
+          {"key" in copyError ? t(copyError.key) : copyError.text}
         </p>
       ) : null}
 
       {state.phase === "loading" ? (
         <Card className={styles.state}>
-          <p role="status">Vorlagen werden geladen…</p>
+          <p role="status">{t("templates.loading")}</p>
         </Card>
       ) : null}
 
       {state.phase === "error" ? (
         <Card className={styles.state}>
-          <p role="alert">{state.message}</p>
+          <p role="alert">{t(state.messageKey)}</p>
           <Button variant="ghost" onClick={reload}>
-            Erneut versuchen
+            {t("templates.retry")}
           </Button>
         </Card>
       ) : null}
 
       {state.phase === "empty" ? (
         <Card className={styles.state}>
-          <p>Es gibt gerade keine Vorlagen.</p>
+          <p>{t("templates.empty")}</p>
         </Card>
       ) : null}
 
@@ -172,14 +172,16 @@ export default function VorlagenPage() {
                 <p className={styles.description}>{template.description}</p>
                 <div className={styles.footer}>
                   <span className={styles.count}>
-                    {template.question_count} Fragen
+                    {t("common.questions", { count: template.question_count })}
                   </span>
                   <Button
                     variant="primary"
                     onClick={() => void copyTemplate(template)}
                     disabled={copyingId !== null}
                   >
-                    {copyingId === template.id ? "Quiz wird vorbereitet…" : "Quiz nutzen"}
+                    {copyingId === template.id
+                      ? t("templates.preparing")
+                      : t("templates.use")}
                   </Button>
                 </div>
               </Card>
