@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import { useI18n } from "./i18n/context";
-import { getClientLocale, type Locale } from "./i18n/locale";
+import type { Locale } from "./i18n/locale";
 import type { PlaySnapshot, PublicQuestion } from "./play-types";
 
 export type GameStreamEvent =
@@ -37,7 +37,7 @@ export function useGameStream(
 
     let source: EventSource;
     try {
-      source = new EventSource(gameEventsUrl(gameId, getClientLocale()));
+      source = new EventSource(gameEventsUrl(gameId, locale));
     } catch {
       return;
     }
