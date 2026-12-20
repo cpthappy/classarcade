@@ -665,6 +665,12 @@
   font-size: 0.94rem;
 }
 
+.stateMessage {
+  color: var(--ink);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
 .stateHint {
   padding: var(--s-3);
   border-radius: var(--r-sm);

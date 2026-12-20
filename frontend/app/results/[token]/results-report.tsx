@@ -673,22 +673,19 @@ export function ResultsReport({ token }: ResultsReportProps) {
     const keys = ERROR_KEYS[state.kind];
 
     return (
-      <div className={styles.stateWrap}>
+      <div className={styles.stateWrap} role="alert">
         <Card className={styles.stateCard}>
           <span className={styles.stateMark} aria-hidden="true">
             CA
           </span>
-          <h1 className={styles.stateTitle} role="alert">
-            {state.message ?? t(keys.title)}
-          </h1>
-          {state.message ? null : (
-            <>
-              <p className={styles.stateText}>{t(keys.text)}</p>
-              {keys.hint ? (
-                <p className={styles.stateHint}>{t(keys.hint)}</p>
-              ) : null}
-            </>
-          )}
+          <h1 className={styles.stateTitle}>{t(keys.title)}</h1>
+          <p className={styles.stateText}>{t(keys.text)}</p>
+          {state.message ? (
+            <p className={styles.stateMessage}>{state.message}</p>
+          ) : null}
+          {keys.hint ? (
+            <p className={styles.stateHint}>{t(keys.hint)}</p>
+          ) : null}
           {state.kind === "unavailable" ? (
             <Button variant="primary" onClick={reload}>
               {t("results.retry")}
