@@ -5,6 +5,7 @@ import { useState } from "react";
 import { QuizRaceRenderer } from "@/components/play/quiz-race-renderer";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n/context";
+import type { MessageKey } from "@/lib/i18n/translate";
 import type {
   AnswerFeedback,
   AnswerGiven,
@@ -17,7 +18,7 @@ import styles from "./question-demos.module.css";
 type Sample = {
   id: string;
   label?: string;
-  labelKey?: "dev.unknownTypeFallback";
+  labelKey?: MessageKey;
   question: PublicQuestion;
   evaluate: (given: AnswerGiven) => AnswerFeedback;
 };
@@ -262,7 +263,7 @@ const SAMPLES: Sample[] = [
   },
   {
     id: "unknown",
-    labelKey: "dev.unknownTypeFallback" as const,
+    labelKey: "dev.unknownTypeFallback",
     question: question({
       ordinal: 10,
       type: "unbekannt" as unknown as PublicQuestion["type"],

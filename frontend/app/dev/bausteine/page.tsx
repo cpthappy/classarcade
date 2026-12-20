@@ -12,13 +12,14 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Tile } from "@/components/ui/tile";
 import { useI18n } from "@/lib/i18n/context";
+import { formatDecimal } from "@/lib/question-display";
 
 import { QuestionDemos } from "./question-demos";
 import styles from "./page.module.css";
 
 // Arbeitsseite fuer die Entwicklung, in der Produktion nicht erreichbar.
 export default function BausteinePage() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
 
   if (process.env.NODE_ENV === "production") {
     notFound();
@@ -110,7 +111,7 @@ export default function BausteinePage() {
           />
           <Tile
             label={t("dev.tileAverage")}
-            value="7,8"
+            value={formatDecimal(7.8, 1, locale)}
             unit="/ 10"
             note={t("dev.tileAverageNote")}
           />

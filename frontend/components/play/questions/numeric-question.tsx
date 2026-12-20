@@ -6,7 +6,9 @@ import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { formatTolerance } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
+import type { MessageKey } from "@/lib/i18n/translate";
 import { formatDecimal } from "@/lib/question-display";
 import type { RendererProps } from "@/lib/renderers";
 
@@ -36,7 +38,7 @@ export function NumericQuestion({
   const headingId = useId();
   const inputId = useId();
   const [text, setText] = useState("");
-  const [inputError, setInputError] = useState<string | null>(null);
+  const [inputError, setInputError] = useState<MessageKey | null>(null);
 
   useEffect(() => {
     setText("");
@@ -45,7 +47,7 @@ export function NumericQuestion({
 
   const shownText =
     feedback && given && "value" in given && typeof given.value === "number"
-      ? String(given.value)
+      ? formatDecimal(given.value, 10, locale)
       : text;
   const correctValue =
     feedback && typeof feedback.correct_value === "number"
@@ -60,7 +62,7 @@ export function NumericQuestion({
     }
     const value = parseNumber(text);
     if (value === null) {
-      setInputError(t("question.numeric.invalid"));
+      setInputError("question.numeric.invalid");
       return;
     }
     setInputError(null);
@@ -93,7 +95,7 @@ export function NumericQuestion({
         />
         {inputError ? (
           <p className={shared.error} role="alert">
-            {inputError}
+            {t(inputError)}
           </p>
         ) : null}
         {feedback ? null : (
@@ -111,12 +113,7 @@ export function NumericQuestion({
       {feedback && correctValue !== null ? (
         <p className={styles.solution}>
           <span className={styles.solutionLabel}>{t("question.solution")}</span>{" "}
-          <b>
-            {formatDecimal(correctValue, 10, locale)}
-            {tolerance !== null && tolerance > 0
-              ? ` ± ${formatDecimal(tolerance, 10, locale)}`
-              : ""}
-          </b>
+          <b>{formatTolerance(correctValue, tolerance, locale)}</b>
         </p>
       ) : null}
 

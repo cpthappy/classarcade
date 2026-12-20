@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tile } from "@/components/ui/tile";
 import { apiFetch } from "@/lib/api";
-import { formatPoints } from "@/lib/format";
+import { formatPoints, formatTolerance } from "@/lib/format";
 import { useDocumentTitle, useI18n } from "@/lib/i18n/context";
 import { intlLocale, type Locale } from "@/lib/i18n/locale";
 import { translate, type MessageKey } from "@/lib/i18n/translate";
@@ -249,11 +249,7 @@ function correctAnswerText(question: ResultQuestion, locale: Locale): string {
       return noSolution;
     }
     const tolerance = question.tolerance ?? null;
-    return `${formatDecimal(question.correct_value, 10, locale)}${
-      tolerance !== null && tolerance > 0
-        ? ` ± ${formatDecimal(tolerance, 10, locale)}`
-        : ""
-    }`;
+    return formatTolerance(question.correct_value, tolerance, locale);
   }
 
   if (type === "hotspot") {
@@ -261,7 +257,7 @@ function correctAnswerText(question: ResultQuestion, locale: Locale): string {
     if (!target) {
       return noSolution;
     }
-    return translate(locale, "results.hotspot", {
+    return translate(locale, "common.hotspotSolution", {
       x: formatPercent(target.x, 2, locale),
       y: formatPercent(target.y, 2, locale),
       radius: formatPercent(target.radius, 2, locale),

@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  getClientLocale,
   intlLocale,
+  LOCALE_STORAGE_KEY,
   localeFromAcceptLanguage,
   localeFromBrowserLanguages,
-  localeFromCookieHeader,
   resolveLocaleTag,
+  resolveServerLocale,
+  setActiveLocale,
 } from "@/lib/i18n/locale";
 import { translate } from "@/lib/i18n/translate";
 
@@ -37,16 +40,61 @@ describe("Spracherkennung", () => {
     expect(localeFromBrowserLanguages(undefined)).toBe("de");
   });
 
-  it("liest die gespiegelte Sprache aus dem Cookie-Header", () => {
-    expect(localeFromCookieHeader("classarcade.locale=en; other=1")).toBe("en");
-    expect(localeFromCookieHeader("other=1")).toBeNull();
-    expect(localeFromCookieHeader("classarcade.locale=fr")).toBeNull();
-    expect(localeFromCookieHeader(null)).toBeNull();
+  it("bevorzugt serverseitig das Cookie vor Accept-Language", () => {
+    expect(resolveServerLocale("en", "de-DE")).toBe("en");
+    expect(resolveServerLocale("fr", "en-US")).toBe("en");
+    expect(resolveServerLocale(undefined, "de-DE,de;q=0.9")).toBe("de");
+    expect(resolveServerLocale(undefined, null)).toBe("de");
   });
 
   it("liefert die Intl-Locale für Deutsch und Englisch", () => {
     expect(intlLocale("de")).toBe("de-DE");
     expect(intlLocale("en")).toBe("en-GB");
+  });
+
+  it("bevorzugt im Client die gespeicherte Wahl vor der aktiven Sprache", () => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, "en");
+    document.documentElement.lang = "de";
+    setActiveLocale("de");
+    expect(getClientLocale()).toBe("en");
+    localStorage.clear();
+    expect(getClientLocale()).toBe("de");
+    setActiveLocale(null);
+  });
+
+  it("nutzt ohne Wahl und ohne aktive Sprache die Browsersprache", () => {
+    const originalLanguage = Object.getOwnPropertyDescriptor(
+      window.navigator,
+      "language",
+    );
+    const originalLanguages = Object.getOwnPropertyDescriptor(
+      window.navigator,
+      "languages",
+    );
+    Object.defineProperty(window.navigator, "language", {
+      value: "en-US",
+      configurable: true,
+    });
+    Object.defineProperty(window.navigator, "languages", {
+      value: ["en-US", "en"],
+      configurable: true,
+    });
+    try {
+      document.documentElement.lang = "";
+      setActiveLocale(null);
+      expect(getClientLocale()).toBe("en");
+    } finally {
+      Object.defineProperty(
+        window.navigator,
+        "language",
+        originalLanguage ?? { value: "de-DE", configurable: true },
+      );
+      Object.defineProperty(
+        window.navigator,
+        "languages",
+        originalLanguages ?? { value: ["de-DE", "de"], configurable: true },
+      );
+    }
   });
 });
 

@@ -13,7 +13,11 @@ import { Input } from "@/components/ui/input";
 import { apiFetch } from "@/lib/api";
 import { formatBytes } from "@/lib/format-bytes";
 import { useI18n } from "@/lib/i18n/context";
-import type { Locale } from "@/lib/i18n/locale";
+import {
+  resolveLocalText,
+  type LocalText,
+} from "@/lib/i18n/local-text";
+import { LOCALES, type Locale } from "@/lib/i18n/locale";
 import type { MessageKey } from "@/lib/i18n/translate";
 import type { Mode } from "@/lib/modes";
 import { saveResultToken } from "@/lib/share";
@@ -57,11 +61,7 @@ type CreateFormProps = {
   mode: Mode;
 };
 
-type Status = {
-  tone: "error" | "info";
-  key?: MessageKey;
-  text?: string;
-};
+type Status = { tone: "error" | "info" } & LocalText;
 
 type ApiErrorBody = {
   error?: {
@@ -265,7 +265,7 @@ export function CreateForm({ mode }: CreateFormProps) {
               {t("create.gameLanguage.label")}
             </legend>
             <div className={styles.segmentTrack}>
-              {(["de", "en"] as const).map((value) => (
+              {LOCALES.map((value) => (
                 <Chip
                   key={value}
                   selected={contentLanguage === value}
@@ -476,7 +476,7 @@ export function CreateForm({ mode }: CreateFormProps) {
             className={status.tone === "error" ? styles.error : styles.info}
             role={status.tone === "error" ? "alert" : "status"}
           >
-            {status.key ? t(status.key) : status.text}
+            {resolveLocalText(status, t)}
           </p>
         ) : null}
 

@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PlayExperience } from "@/components/play/play-experience";
 import { I18nProvider } from "@/lib/i18n/context";
-import { LOCALE_STORAGE_KEY } from "@/lib/i18n/locale";
+import {
+  LOCALE_COOKIE_NAME,
+  LOCALE_STORAGE_KEY,
+} from "@/lib/i18n/locale";
 import type { PlaySnapshot, PublicQuestion } from "@/lib/play-types";
 
 const GAME_ID = "123e4567-e89b-12d3-a456-426614174000";
@@ -94,6 +97,39 @@ describe("Sprache der Spieleransicht", () => {
     expect(await screen.findByLabelText("Your number")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Submit" })).toBeInTheDocument();
     await waitFor(() => expect(document.documentElement.lang).toBe("en"));
+    expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBeNull();
+    expect(document.cookie).not.toContain(`${LOCALE_COOKIE_NAME}=en`);
+  });
+
+  it("nimmt die Übernahme der Spielsprache beim Verlassen zurück", async () => {
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === `/api/games/${GAME_ID}/play`) {
+        return okResponse(snapshot("en"));
+      }
+      throw new Error(`Unerwarteter Aufruf: ${url}`);
+    });
+
+    function Wrapper({ showPlay }: { showPlay: boolean }) {
+      return (
+        <I18nProvider initialLocale="de">
+          {showPlay ? (
+            <PlayExperience gameId={GAME_ID} />
+          ) : (
+            <span>left play</span>
+          )}
+        </I18nProvider>
+      );
+    }
+
+    const { rerender } = render(<Wrapper showPlay />);
+
+    await screen.findByLabelText("Your number");
+    await waitFor(() => expect(document.documentElement.lang).toBe("en"));
+
+    rerender(<Wrapper showPlay={false} />);
+
+    await waitFor(() => expect(document.documentElement.lang).toBe("de"));
     expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBeNull();
   });
 

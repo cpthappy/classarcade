@@ -243,7 +243,6 @@ export const en: Record<TranslationKey, string> = {
   "results.answerNumber": "Answer {number}",
   "results.noAnswer": "No answer",
   "results.elementNumber": "Item {number}",
-  "results.hotspot": "x {x}, y {y}, radius {radius}",
   "results.hotspotCoords": "x {x}, y {y}",
   "results.correctTag": "correct",
   "results.nobodyAnswered": "Nobody answered this question.",
@@ -535,7 +534,6 @@ export const en: Record<TranslationKey, string> = {
   "gamePreview.or": " or ",
   "gamePreview.solution": "Solution",
   "gamePreview.targetArea": "Target area",
-  "gamePreview.hotspotSolution": "x {x}, y {y}, radius {radius}",
   "gamePreview.clozeSolution": "Fill-in-the-blank text with solution",
   "gamePreview.blank": "Blank {number}",
   "gamePreview.accessInvalid": "Access to this game is no longer valid.",
@@ -634,6 +632,7 @@ export const en: Record<TranslationKey, string> = {
   "questionType.hotspot": "Hotspot",
 
   "common.grade": "Grade {grade}",
+  "common.hotspotSolution": "x {x}, y {y}, radius {radius}",
   "common.questions_one": "{count} question",
   "common.questions_other": "{count} questions",
   "common.points_one": "{count} point",

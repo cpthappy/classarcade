@@ -73,8 +73,6 @@ export function I18nProvider({
     if (storedValue) {
       setStored(storedValue);
       persistLocale(storedValue);
-    } else {
-      applyDocumentLocale(locale);
     }
     // Nur beim Start: spätere Änderungen kommen über setLocale.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -82,6 +80,12 @@ export function I18nProvider({
 
   useEffect(() => {
     applyDocumentLocale(locale);
+    if (typeof document !== "undefined") {
+      const meta = document.querySelector('meta[name="description"]');
+      if (meta) {
+        meta.setAttribute("content", translate(locale, "meta.description"));
+      }
+    }
   }, [locale]);
 
   useEffect(() => {

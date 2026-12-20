@@ -9,6 +9,10 @@ import { Progress } from "@/components/ui/progress";
 import { acceptLanguageHeader } from "@/lib/api";
 import { formatBytes } from "@/lib/format-bytes";
 import { useI18n } from "@/lib/i18n/context";
+import {
+  resolveLocalText,
+  type LocalText,
+} from "@/lib/i18n/local-text";
 import type { MessageKey } from "@/lib/i18n/translate";
 import type { ApiErrorBody } from "@/lib/play-types";
 
@@ -92,7 +96,7 @@ export function QuestionImageUpload({
   const [alt, setAlt] = useState(currentImageAlt ?? "");
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
+  const [error, setError] = useState<LocalText | null>(null);
   const [successKey, setSuccessKey] = useState<MessageKey | null>(null);
 
   useEffect(() => {
@@ -100,7 +104,7 @@ export function QuestionImageUpload({
     setAlt(currentImageAlt ?? "");
     setUploading(false);
     setProgress(0);
-    setErrorKey(null);
+    setError(null);
     setSuccessKey(null);
     // Nur beim Wechsel der Frage zurücksetzen, nicht bei jedem Tippen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,7 +121,7 @@ export function QuestionImageUpload({
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const selected = event.target.files?.[0] ?? null;
     setSuccessKey(null);
-    setErrorKey(null);
+    setError(null);
 
     if (!selected) {
       setFile(null);
@@ -127,7 +131,7 @@ export function QuestionImageUpload({
     const problem = fileError(selected);
     if (problem) {
       setFile(null);
-      setErrorKey(problem);
+      setError({ key: problem });
       event.target.value = "";
       return;
     }
@@ -141,26 +145,26 @@ export function QuestionImageUpload({
     }
 
     setSuccessKey(null);
-    setErrorKey(null);
+    setError(null);
 
     if (!file) {
-      setErrorKey("imageUpload.chooseFirst");
+      setError({ key: "imageUpload.chooseFirst" });
       return;
     }
 
     const problem = fileError(file);
     if (problem) {
-      setErrorKey(problem);
+      setError({ key: problem });
       return;
     }
 
     const cleanAlt = alt.trim();
     if (!cleanAlt) {
-      setErrorKey("imageUpload.altRequired");
+      setError({ key: "imageUpload.altRequired" });
       return;
     }
     if (cleanAlt.length > MAX_ALT_LENGTH) {
-      setErrorKey("imageUpload.altTooLong");
+      setError({ key: "imageUpload.altTooLong" });
       return;
     }
 
@@ -186,7 +190,7 @@ export function QuestionImageUpload({
         try {
           response = JSON.parse(xhr.responseText) as QuestionImageResponse;
         } catch {
-          setErrorKey("imageUpload.generic");
+          setError({ key: "imageUpload.generic" });
           return;
         }
 
@@ -204,14 +208,21 @@ export function QuestionImageUpload({
       }
 
       let code: string | undefined;
+      let message: string | undefined;
       try {
         const body = JSON.parse(xhr.responseText) as ApiErrorBody;
         code = body.error?.code;
+        message = body.error?.message;
       } catch {
         code = undefined;
+        message = undefined;
       }
 
-      setErrorKey(errorMessageKey(code));
+      setError(
+        message
+          ? { text: message }
+          : { key: errorMessageKey(code) },
+      );
       if (xhr.status === 404 || xhr.status === 410) {
         onStale?.();
       }
@@ -219,12 +230,12 @@ export function QuestionImageUpload({
 
     xhr.onerror = () => {
       setUploading(false);
-      setErrorKey("imageUpload.connection");
+      setError({ key: "imageUpload.connection" });
     };
 
     xhr.onabort = () => {
       setUploading(false);
-      setErrorKey("imageUpload.aborted");
+      setError({ key: "imageUpload.aborted" });
     };
 
     const form = new FormData();
@@ -271,7 +282,7 @@ export function QuestionImageUpload({
         value={alt}
         onChange={(event) => {
           setAlt(event.target.value);
-          setErrorKey(null);
+          setError(null);
           setSuccessKey(null);
         }}
         maxLength={MAX_ALT_LENGTH}
@@ -300,9 +311,9 @@ export function QuestionImageUpload({
             : t("imageUpload.uploadButton")}
       </Button>
 
-      {errorKey ? (
+      {error ? (
         <p className={styles.error} role="alert">
-          {t(errorKey)}
+          {resolveLocalText(error, t)}
         </p>
       ) : null}
       {successKey ? (

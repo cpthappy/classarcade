@@ -71,19 +71,11 @@ export function localeFromBrowserLanguages(
   return DEFAULT_LOCALE;
 }
 
-export function localeFromCookieHeader(
-  cookieHeader: string | null | undefined,
-): Locale | null {
-  if (!cookieHeader) {
-    return null;
-  }
-  for (const part of cookieHeader.split(";")) {
-    const [rawName, ...rest] = part.trim().split("=");
-    if (rawName === LOCALE_COOKIE_NAME) {
-      return resolveLocaleTag(rest.join("="));
-    }
-  }
-  return null;
+export function resolveServerLocale(
+  cookieValue: string | null | undefined,
+  acceptLanguage: string | null | undefined,
+): Locale {
+  return resolveLocaleTag(cookieValue) ?? localeFromAcceptLanguage(acceptLanguage);
 }
 
 export function intlLocale(locale: Locale): string {
@@ -99,15 +91,8 @@ export function setActiveLocale(locale: Locale | null): void {
 }
 
 export function getClientLocale(): Locale {
-  if (activeLocale) {
-    return activeLocale;
-  }
-  if (typeof document !== "undefined") {
-    const fromDocument = resolveLocaleTag(document.documentElement.lang);
-    if (fromDocument) {
-      return fromDocument;
-    }
-  }
+  // Die gespeicherte Wahl hat Vorrang, auch bevor der Provider sie beim Start
+  // übernommen hat (z. B. Cookie gelöscht, localStorage noch da).
   if (typeof localStorage !== "undefined") {
     try {
       const stored = resolveLocaleTag(localStorage.getItem(LOCALE_STORAGE_KEY));
@@ -115,7 +100,16 @@ export function getClientLocale(): Locale {
         return stored;
       }
     } catch {
-      // Kein Zugriff auf den Speicher: weiter mit der Browsersprache.
+      // Kein Zugriff auf den Speicher: weiter mit der aktiven Sprache.
+    }
+  }
+  if (activeLocale) {
+    return activeLocale;
+  }
+  if (typeof document !== "undefined") {
+    const fromDocument = resolveLocaleTag(document.documentElement.lang);
+    if (fromDocument) {
+      return fromDocument;
     }
   }
   if (typeof navigator !== "undefined") {

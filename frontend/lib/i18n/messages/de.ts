@@ -246,7 +246,6 @@ export const de = {
   "results.answerNumber": "Antwort {number}",
   "results.noAnswer": "Keine Antwort",
   "results.elementNumber": "Element {number}",
-  "results.hotspot": "x {x}, y {y}, Radius {radius}",
   "results.hotspotCoords": "x {x}, y {y}",
   "results.correctTag": "richtig",
   "results.nobodyAnswered": "Niemand hat diese Frage beantwortet.",
@@ -538,7 +537,6 @@ export const de = {
   "gamePreview.or": " oder ",
   "gamePreview.solution": "Lösung",
   "gamePreview.targetArea": "Zielbereich",
-  "gamePreview.hotspotSolution": "x {x}, y {y}, Radius {radius}",
   "gamePreview.clozeSolution": "Lückentext mit Lösung",
   "gamePreview.blank": "Lücke {number}",
   "gamePreview.accessInvalid": "Der Zugang zu diesem Spiel ist nicht mehr gültig.",
@@ -638,6 +636,7 @@ export const de = {
   "questionType.hotspot": "Hotspot",
 
   "common.grade": "Klasse {grade}",
+  "common.hotspotSolution": "x {x}, y {y}, Radius {radius}",
   "common.questions_one": "{count} Frage",
   "common.questions_other": "{count} Fragen",
   "common.points_one": "{count} Punkt",

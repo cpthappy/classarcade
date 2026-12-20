@@ -4,7 +4,7 @@ export function acceptLanguageHeader(): string {
   return getClientLocale();
 }
 
-export function localeHeaders(extra?: HeadersInit): Headers {
+function localeHeaders(extra?: HeadersInit): Headers {
   const headers = new Headers(extra);
   headers.set("Accept-Language", acceptLanguageHeader());
   return headers;

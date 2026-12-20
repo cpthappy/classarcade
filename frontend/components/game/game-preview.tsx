@@ -9,8 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { apiFetch } from "@/lib/api";
+import { formatTolerance } from "@/lib/format";
 import type { FullGameView, PreviewQuestion } from "@/lib/game-preview-types";
 import { useI18n } from "@/lib/i18n/context";
+import {
+  resolveLocalText,
+  type LocalText,
+} from "@/lib/i18n/local-text";
 import type { MessageKey } from "@/lib/i18n/translate";
 import { addMyGame } from "@/lib/my-games";
 import type { ApiErrorBody, GameStatus } from "@/lib/play-types";
@@ -37,18 +42,6 @@ const STATUS_KEY: Record<GameStatus, MessageKey> = {
   partial: "gamePreview.status.partial",
   failed: "gamePreview.status.failed",
 };
-
-type LocalText = { key: MessageKey } | { text: string };
-
-function resolveLocalText(
-  value: LocalText | null | undefined,
-  t: (key: MessageKey) => string,
-): string {
-  if (!value) {
-    return "";
-  }
-  return "key" in value ? t(value.key) : value.text;
-}
 
 type LoadError = LocalText & {
   terminal: boolean;
@@ -217,11 +210,7 @@ function QuestionAnswers({ question }: { question: PreviewQuestion }) {
     const solution =
       value === null
         ? t("gamePreview.noSolution")
-        : `${formatDecimal(value, 10, locale)}${
-            tolerance !== null && tolerance > 0
-              ? ` ± ${formatDecimal(tolerance, 10, locale)}`
-              : ""
-          }`;
+        : formatTolerance(value, tolerance, locale);
     return (
       <div className={styles.answerBlock}>
         <span className={styles.answerLabel}>{t("gamePreview.solution")}</span>
@@ -241,7 +230,7 @@ function QuestionAnswers({ question }: { question: PreviewQuestion }) {
   if (type === "hotspot") {
     const target = question.hotspot ?? null;
     const solution = target
-      ? t("gamePreview.hotspotSolution", {
+      ? t("common.hotspotSolution", {
           x: formatPercent(target.x, 2, locale),
           y: formatPercent(target.y, 2, locale),
           radius: formatPercent(target.radius, 2, locale),
@@ -323,7 +312,7 @@ export function GamePreview({ gameId }: GamePreviewProps) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<LoadError | null>(null);
   const [actionError, setActionError] = useState<LocalText | null>(null);
-  const [streamError, setStreamError] = useState<string | null>(null);
+  const [streamError, setStreamError] = useState<LocalText | null>(null);
   const [regenerating, setRegenerating] = useState<number[]>([]);
   const [stalled, setStalled] = useState(false);
   const [streamNonce, setStreamNonce] = useState(0);
@@ -447,7 +436,11 @@ export function GamePreview({ gameId }: GamePreviewProps) {
       setStalled(false);
 
       if (event.kind === "error") {
-        setStreamError(event.message);
+        setStreamError(
+          event.message
+            ? { text: event.message }
+            : { key: "stream.interrupted" },
+        );
       }
 
       // Der Stream liefert die Spieler-Sicht ohne Lösungen. Jede Änderung holt
@@ -634,7 +627,7 @@ export function GamePreview({ gameId }: GamePreviewProps) {
 
         {streamError ? (
           <p className={styles.noticeWarm} role="status">
-            {streamError}
+            {resolveLocalText(streamError, t)}
           </p>
         ) : null}
 

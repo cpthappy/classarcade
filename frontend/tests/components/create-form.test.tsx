@@ -146,6 +146,36 @@ describe("CreateForm Optionen", () => {
     });
   });
 
+  it("sendet die Spielsprache auch beim Upload als FormData", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetch).mockResolvedValue(
+      okResponse({ game_id: "g1", result_token: "t1" }),
+    );
+
+    render(
+      <I18nProvider initialLocale="en">
+        <CreateForm mode={getMode("probeklausuren")} />
+      </I18nProvider>,
+    );
+
+    await user.type(screen.getByLabelText("Topic"), "Photosynthesis");
+    const fileInput = screen.getByLabelText(/Choose a file/);
+    await user.upload(
+      fileInput,
+      new File(["Inhalt"], "blatt.pdf", { type: "application/pdf" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Create game" }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    const [url, init] = vi.mocked(fetch).mock.calls[0];
+    expect(url).toBe("/api/games/upload");
+    const form = init?.body as FormData;
+    expect(form.get("grade_level")).toBe("Grade 7");
+    expect(form.get("content_language")).toBe("en");
+    expect(form.get("ui_language")).toBe("en");
+    expect((init?.headers as Headers).get("Accept-Language")).toBe("en");
+  });
+
   it("lässt die Spielsprache der Oberfläche folgen, bis sie manuell gewählt wird", async () => {
     const user = userEvent.setup();
     render(

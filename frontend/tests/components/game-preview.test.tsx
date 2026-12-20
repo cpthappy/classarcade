@@ -470,7 +470,7 @@ describe("GamePreview", () => {
 
       act(() => {
         FakeXMLHttpRequest.instances[0].respond(status, {
-          error: { code, message: "Servermeldung" },
+          error: { code },
         });
       });
 
@@ -479,6 +479,36 @@ describe("GamePreview", () => {
       expect(alert).not.toHaveTextContent(String(status));
     },
   );
+
+  it("zeigt die Meldung des Backends, wenn sie mitkommt", async () => {
+    saveResultToken(GAME_ID, TOKEN);
+    const user = userEvent.setup();
+    vi.mocked(fetch).mockResolvedValue(okResponse(readyView()));
+
+    render(<GamePreview gameId={GAME_ID} />);
+
+    await user.upload(
+      await screen.findByLabelText(/Bild auswählen/),
+      new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "blatt.png", {
+        type: "image/png",
+      }),
+    );
+    await user.type(screen.getByLabelText(/Alternativtext/), "Skizze");
+    await user.click(screen.getByRole("button", { name: "Bild hochladen" }));
+
+    act(() => {
+      FakeXMLHttpRequest.instances[0].respond(422, {
+        error: {
+          code: "image_invalid",
+          message: "Only JPEG, PNG or WebP are supported.",
+        },
+      });
+    });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Only JPEG, PNG or WebP are supported.",
+    );
+  });
 
   it("zeigt Serverfehler ohne Statuscode und mit Handlungsanweisung", async () => {
     saveResultToken(GAME_ID, TOKEN);
@@ -511,7 +541,7 @@ describe("GamePreview", () => {
     await user.click(screen.getByRole("button", { name: "Bild hochladen" }));
     act(() => {
       FakeXMLHttpRequest.instances[1].respond(401, {
-        error: { code: "invalid_token", message: "Token ungültig." },
+        error: { code: "invalid_token" },
       });
     });
     expect(await screen.findByRole("alert")).toHaveTextContent("Zugang");

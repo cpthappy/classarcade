@@ -27,6 +27,12 @@
   white-space: nowrap;
 }
 
+.wordmark {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .mark {
   display: grid;
   width: 28px;
@@ -45,6 +51,7 @@
 }
 
 .score {
+  flex: none;
   padding: 4px 12px;
   border-radius: var(--pill);
   background: var(--primary-soft);
@@ -53,6 +60,18 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .bar {
+    gap: var(--s-2);
+    padding-left: max(var(--s-3), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--s-3), env(safe-area-inset-right, 0px));
+  }
+
+  .wordmark {
+    display: none;
+  }
 }
 
 .main {

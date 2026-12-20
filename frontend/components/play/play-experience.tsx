@@ -11,6 +11,10 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { apiFetch } from "@/lib/api";
 import { useDocumentTitle, useI18n } from "@/lib/i18n/context";
+import {
+  resolveLocalText,
+  type LocalText,
+} from "@/lib/i18n/local-text";
 import { resolveLocaleTag } from "@/lib/i18n/locale";
 import type { MessageKey } from "@/lib/i18n/translate";
 import type {
@@ -44,9 +48,7 @@ import { ResultView } from "./result-view";
 const PLAYER_ID_KEY = "classarcade.player.id";
 const PLAYER_NAME_KEY = "classarcade.player.name";
 
-type LoadError = {
-  key?: MessageKey;
-  text?: string;
+type LoadError = LocalText & {
   terminal: boolean;
 };
 
@@ -104,14 +106,16 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
   const [examOrdinal, setExamOrdinal] = useState<number | null>(null);
   const [confirmingFinish, setConfirmingFinish] = useState(false);
   const [finishing, setFinishing] = useState(false);
-  const [finishError, setFinishError] = useState<string | null>(null);
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [finishError, setFinishError] = useState<LocalText | null>(null);
+  const [savedNotice, setSavedNotice] = useState<MessageKey | null>(null);
   const [serverAnswered, setServerAnswered] = useState(0);
   const [skipped, setSkipped] = useState<number[]>([]);
   const [viewOrdinal, setViewOrdinal] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
-  const [answerError, setAnswerError] = useState<string | null>(null);
-  const [generationError, setGenerationError] = useState<string | null>(null);
+  const [answerError, setAnswerError] = useState<LocalText | null>(null);
+  const [generationError, setGenerationError] = useState<LocalText | null>(
+    null,
+  );
   const [stalled, setStalled] = useState(false);
   const [streamNonce, setStreamNonce] = useState(0);
 
@@ -260,7 +264,11 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       }
 
       if (event.kind === "error") {
-        setGenerationError(event.message);
+        setGenerationError(
+          event.message
+            ? { text: event.message }
+            : { key: "stream.interrupted" },
+        );
       }
     },
     [loadSnapshot],
@@ -371,7 +379,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
     async (
       response: Response,
       errorBody: ApiErrorBody | null,
-      setError: (message: string) => void,
+      setError: (message: LocalText) => void,
       fallbackKey: MessageKey,
       genericHintKey: MessageKey,
       lockedHintKey: MessageKey,
@@ -383,8 +391,12 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       ) {
         const status = await loadResult();
         if (status !== "finished") {
-          const message = errorBody?.error?.message ?? t(fallbackKey);
-          setError(`${message} ${t(lockedHintKey)}`);
+          const message = errorBody?.error?.message;
+          setError(
+            message
+              ? { text: message, suffixKey: lockedHintKey }
+              : { key: fallbackKey, suffixKey: lockedHintKey },
+          );
         }
         return;
       }
@@ -398,9 +410,13 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
         return;
       }
       const message = errorBody?.error?.message;
-      setError(message ? `${message} ${t(genericHintKey)}` : t(fallbackKey));
+      setError(
+        message
+          ? { text: message, suffixKey: genericHintKey }
+          : { key: fallbackKey },
+      );
     },
-    [loadResult, t],
+    [loadResult],
   );
 
   const questions = useMemo(
@@ -532,7 +548,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
 
           const ack = body as AnswerAck | null;
           if (!ack?.accepted) {
-            setAnswerError(t("play.answerNotReceived"));
+            setAnswerError({ key: "play.answerNotReceived" });
             return;
           }
 
@@ -543,7 +559,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
           setServerAnswered(ack.answered);
           writeExamAnswers(gameId, playerId, next);
           setSavedNotice(
-            existed ? t("play.changeSaved") : t("play.answerSaved"),
+            existed ? "play.changeSaved" : "play.answerSaved",
           );
           return;
         }
@@ -554,9 +570,9 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
           | null;
 
         if (!response.ok) {
+          const message = (body as ApiErrorBody | null)?.error?.message;
           setAnswerError(
-            (body as ApiErrorBody | null)?.error?.message ??
-              t("play.answerNotReceived"),
+            message ? { text: message } : { key: "play.answerNotReceived" },
           );
           return;
         }
@@ -571,7 +587,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
         writeStoredAnswers(gameId, playerId, next);
         setViewOrdinal(currentQuestion.ordinal);
       } catch {
-        setAnswerError(t("play.connectionTypeAgain"));
+        setAnswerError({ key: "play.connectionTypeAgain" });
       } finally {
         setPending(false);
       }
@@ -586,7 +602,6 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       pending,
       playerId,
       playerName,
-      t,
     ],
   );
 
@@ -649,11 +664,11 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       setConfirmingFinish(false);
       setFinishError(null);
     } catch {
-      setFinishError(t("play.connectionTryAgain"));
+      setFinishError({ key: "play.connectionTryAgain" });
     } finally {
       setFinishing(false);
     }
-  }, [finishing, gameId, handleEndFailure, playerId, playerName, t]);
+  }, [finishing, gameId, handleEndFailure, playerId, playerName]);
 
   function join(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -702,7 +717,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
           <span className={styles.mark} aria-hidden="true">
             CA
           </span>
-          Class Arcade
+          <span className={styles.wordmark}>Class Arcade</span>
         </span>
         <span className={styles.spacer} />
         {joined && snapshot && !loadError && displayScore !== null ? (
@@ -728,9 +743,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
                 ? t("gamePreview.notAvailable")
                 : t("common.failedTitle")}
             </h1>
-            <p className={styles.lead}>
-              {loadError.text ?? (loadError.key ? t(loadError.key) : "")}
-            </p>
+            <p className={styles.lead}>{resolveLocalText(loadError, t)}</p>
             {loadError.terminal ? null : (
               <Button
                 variant="primary"
@@ -831,7 +844,8 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
 
             {generationError ? (
               <p className={styles.error} role="alert">
-                {generationError} {t("play.playAvailable")}
+                {resolveLocalText(generationError, t)}{" "}
+                {t("play.playAvailable")}
               </p>
             ) : null}
 
@@ -867,7 +881,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
 
             {isEnd && savedNotice ? (
               <p className={styles.saved} role="status">
-                {savedNotice}
+                {t(savedNotice)}
               </p>
             ) : null}
 
@@ -888,7 +902,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
                 }
                 feedbackMode={feedbackMode}
                 pending={pending}
-                error={answerError}
+                error={resolveLocalText(answerError, t)}
                 onSubmit={submitAnswer}
                 onContinue={continuePlaying}
                 onDraftChange={() => setSavedNotice(null)}
@@ -928,7 +942,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
                     <FinishConfirmation
                       openCount={openCount}
                       pending={finishing || pending}
-                      error={finishError}
+                      error={resolveLocalText(finishError, t)}
                       onConfirm={() => void finishExam()}
                       onCancel={() => {
                         setConfirmingFinish(false);
@@ -1000,7 +1014,7 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
 
             {generationError ? (
               <p className={styles.error} role="alert">
-                {generationError}
+                {resolveLocalText(generationError, t)}
               </p>
             ) : null}
 

@@ -11,7 +11,7 @@ type ProgressProps = {
 };
 
 export function Progress({ value, max = 100, label }: ProgressProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const percent = Math.max(0, Math.min(100, Math.round((value / max) * 100)));
 
   return (
@@ -19,7 +19,7 @@ export function Progress({ value, max = 100, label }: ProgressProps) {
       {label ? (
         <div className={styles.labelRow}>
           <span>{label}</span>
-          <b>{percent} %</b>
+          <b>{locale === "en" ? `${percent}%` : `${percent} %`}</b>
         </div>
       ) : null}
       <div

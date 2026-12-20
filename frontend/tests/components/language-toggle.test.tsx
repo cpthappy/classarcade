@@ -69,5 +69,6 @@ describe("Sprachumschalter in der Kopfleiste", () => {
       }),
     ).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("en");
+    expect(document.cookie).toContain(`${LOCALE_COOKIE_NAME}=en`);
   });
 });

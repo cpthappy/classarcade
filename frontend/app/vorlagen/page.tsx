@@ -8,6 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
+import {
+  resolveLocalText,
+  type LocalText,
+} from "@/lib/i18n/local-text";
 import type { MessageKey } from "@/lib/i18n/translate";
 import { saveResultToken } from "@/lib/share";
 
@@ -40,7 +44,7 @@ type LoadState =
   | { phase: "ready"; templates: TemplateSummary[] }
   | { phase: "error"; messageKey: MessageKey };
 
-type CopyError = { key: MessageKey } | { text: string };
+type CopyError = LocalText;
 
 export default function VorlagenPage() {
   const router = useRouter();
@@ -57,7 +61,10 @@ export default function VorlagenPage() {
       try {
         const response = await apiFetch("/api/templates", { cache: "no-store" });
         if (!response.ok) {
-          throw new Error("templates_load_failed");
+          if (!cancelled) {
+            setState({ phase: "error", messageKey: "templates.loadError" });
+          }
+          return;
         }
         const body = (await response.json()) as TemplateList;
         const templates = Array.isArray(body.templates) ? body.templates : [];
@@ -106,7 +113,8 @@ export default function VorlagenPage() {
         if (body?.error?.message) {
           message = { text: body.error.message };
         }
-        throw new Error("templates_copy_failed");
+        setCopyError(message);
+        return;
       }
       const created = (await response.json()) as GameCreated;
       saveResultToken(created.game_id, created.result_token);
@@ -134,7 +142,7 @@ export default function VorlagenPage() {
 
       {copyError ? (
         <p className={styles.error} role="alert">
-          {"key" in copyError ? t(copyError.key) : copyError.text}
+          {resolveLocalText(copyError, t)}
         </p>
       ) : null}
 

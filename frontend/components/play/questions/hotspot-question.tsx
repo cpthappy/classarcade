@@ -158,7 +158,7 @@ export function HotspotQuestion({
           <label className={styles.sliderLabel} htmlFor={`${sliderId}-x`}>
             <span>{t("question.hotspot.horizontal")}</span>
             <span className={styles.sliderValue}>
-              {shownPoint ? `${percent(horizontal)} %` : "—"}
+              {shownPoint ? formatPercent(horizontal, 0, locale) : "—"}
             </span>
           </label>
           <input
@@ -177,7 +177,7 @@ export function HotspotQuestion({
           <label className={styles.sliderLabel} htmlFor={`${sliderId}-y`}>
             <span>{t("question.hotspot.vertical")}</span>
             <span className={styles.sliderValue}>
-              {shownPoint ? `${percent(vertical)} %` : "—"}
+              {shownPoint ? formatPercent(vertical, 0, locale) : "—"}
             </span>
           </label>
           <input

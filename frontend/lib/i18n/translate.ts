@@ -4,15 +4,13 @@ import { en } from "./messages/en";
 
 export type TranslationParams = Record<string, string | number>;
 
-type PluralSuffix = "zero" | "one" | "other";
+type PluralSuffix = "one" | "other";
 type PluralBase<T extends string> = T extends `${infer Base}_${PluralSuffix}`
   ? Base
   : never;
 
 export type PluralKey = PluralBase<keyof typeof de & string>;
 export type MessageKey = TranslationKey | PluralKey;
-
-const PLURAL_SUFFIXES: readonly PluralSuffix[] = ["zero", "one", "other"];
 
 function resolveKey(
   locale: Locale,
@@ -24,14 +22,8 @@ function resolveKey(
     return candidate;
   }
 
-  const count = params.count;
-  const rules = new Intl.PluralRules(intlLocale(locale));
-  const rule = rules.select(count);
-  const choices = [
-    count === 0 ? `${candidate}_zero` : null,
-    `${candidate}_${rule}`,
-    `${candidate}_other`,
-  ].filter((value): value is string => value !== null);
+  const rule = new Intl.PluralRules(intlLocale(locale)).select(params.count);
+  const choices = [`${candidate}_${rule}`, `${candidate}_other`];
 
   for (const choice of choices) {
     if (choice in de || choice in en) {
@@ -49,8 +41,8 @@ export function translate(
   const resolved = resolveKey(locale, key, params);
   const messages = locale === "en" ? en : de;
   const value =
-    (messages as Record<string, string | undefined>)[resolved] ??
-    (de as Record<string, string | undefined>)[resolved];
+    messages[resolved as TranslationKey] ??
+    de[resolved as TranslationKey];
 
   if (value === undefined) {
     if (process.env.NODE_ENV !== "production") {

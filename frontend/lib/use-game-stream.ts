@@ -3,8 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import { useI18n } from "./i18n/context";
-import type { Locale } from "./i18n/locale";
-import { translate } from "./i18n/translate";
+import { getClientLocale, type Locale } from "./i18n/locale";
 import type { PlaySnapshot, PublicQuestion } from "./play-types";
 
 export type GameStreamEvent =
@@ -12,7 +11,7 @@ export type GameStreamEvent =
   | { kind: "question"; question: PublicQuestion }
   | { kind: "status"; status: string }
   | { kind: "done"; status: string }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message?: string };
 
 export function gameEventsUrl(gameId: string, locale: Locale): string {
   return `/api/games/${encodeURIComponent(gameId)}/events?locale=${locale}`;
@@ -38,7 +37,7 @@ export function useGameStream(
 
     let source: EventSource;
     try {
-      source = new EventSource(gameEventsUrl(gameId, locale));
+      source = new EventSource(gameEventsUrl(gameId, getClientLocale()));
     } catch {
       return;
     }
@@ -91,8 +90,7 @@ export function useGameStream(
       const body = parse<{ error?: { message?: string } }>(event);
       handler.current({
         kind: "error",
-        message:
-          body?.error?.message ?? translate(locale, "stream.interrupted"),
+        message: body?.error?.message,
       });
     });
 
