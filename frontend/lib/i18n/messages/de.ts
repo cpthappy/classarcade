@@ -271,6 +271,9 @@ export const de = {
   "play.loadFailed": "Wir konnten das Spiel nicht laden.",
   "play.loadFailedConnection":
     "Wir konnten das Spiel nicht laden. Prüfe deine Verbindung.",
+  "play.invalidLinkTitle": "Der Link ist ungültig",
+  "play.invalidLinkText":
+    "Prüfe die Adresse oder frag deine Lehrkraft nach dem richtigen Link.",
   "play.answerNotReceived":
     "Die Antwort kam nicht an. Bitte tippe nochmal.",
   "play.connectionTypeAgain":

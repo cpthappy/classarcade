@@ -50,6 +50,7 @@ const PLAYER_NAME_KEY = "classarcade.player.name";
 
 type LoadError = LocalText & {
   terminal: boolean;
+  titleKey?: MessageKey;
 };
 
 // Snapshot und SSE liefern dasselbe Format. Beim Zusammenführen gewinnt die
@@ -158,6 +159,15 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
       });
 
       if (!response.ok) {
+        if (response.status === 422) {
+          setLoadError({
+            key: "play.invalidLinkText",
+            titleKey: "play.invalidLinkTitle",
+            terminal: true,
+          });
+          return;
+        }
+
         const body = (await response.json().catch(() => null)) as ApiErrorBody | null;
         const terminal = response.status === 404 || response.status === 410;
 
@@ -723,9 +733,11 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
         {loadError ? (
           <Card className={styles.card}>
             <h1 className={styles.title}>
-              {loadError.terminal
-                ? t("gamePreview.notAvailable")
-                : t("common.failedTitle")}
+              {loadError.titleKey
+                ? t(loadError.titleKey)
+                : loadError.terminal
+                  ? t("gamePreview.notAvailable")
+                  : t("common.failedTitle")}
             </h1>
             <p className={styles.lead}>{resolveLocalText(loadError, t)}</p>
             {loadError.terminal ? null : (

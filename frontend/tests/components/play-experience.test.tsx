@@ -74,6 +74,34 @@ describe("PlayExperience", () => {
     vi.unstubAllGlobals();
   });
 
+  it("zeigt bei einem ungültigen Link eine verständliche Meldung ohne Retry", async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: false,
+      status: 422,
+      json: async () => ({
+        error: {
+          code: "validation_error",
+          message: "Die Anfrage ist ungültig.",
+        },
+      }),
+    } as unknown as Response);
+
+    render(<PlayExperience gameId="not-a-uuid" />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Der Link ist ungültig" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Prüfe die Adresse oder frag deine Lehrkraft nach dem richtigen Link.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Die Anfrage ist ungültig.")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Nochmal versuchen" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("zeigt eine Meldung, wenn der Name fehlt", async () => {
     const user = userEvent.setup();
     localStorage.removeItem("classarcade.player.name");

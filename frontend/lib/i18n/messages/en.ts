@@ -268,6 +268,9 @@ export const en: Record<TranslationKey, string> = {
   "play.loadFailed": "We could not load the game.",
   "play.loadFailedConnection":
     "We could not load the game. Check your connection.",
+  "play.invalidLinkTitle": "This link is not valid",
+  "play.invalidLinkText":
+    "Check the address or ask your teacher for the right link.",
   "play.answerNotReceived":
     "The answer did not arrive. Please try again.",
   "play.connectionTypeAgain":
