@@ -841,7 +841,6 @@ export function PlayExperience({ gameId }: PlayExperienceProps) {
                   })}
                 </p>
               </div>
-              {isEnd ? null : <b className={styles.points}>{score}</b>}
             </div>
 
             <Progress

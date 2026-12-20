@@ -54,16 +54,11 @@ export function QuestionFeedback({
             >
               <RichText text={feedback.explanation} format={format} />
             </Feedback>
-            <div className={styles.scoreRow}>
-              <span>
-                {feedback.points === 1
-                  ? t("feedback.onePointForQuestion")
-                  : t("feedback.noPointForQuestion")}
-              </span>
-              <b className={styles.score}>
-                {t("feedback.total", { score: feedback.total_score })}
-              </b>
-            </div>
+            <p className={styles.scoreRow}>
+              {feedback.points === 1
+                ? t("feedback.onePointForQuestion")
+                : t("feedback.noPointForQuestion")}
+            </p>
             <Button
               variant="primary"
               className={styles.continue}

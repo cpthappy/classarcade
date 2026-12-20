@@ -359,7 +359,6 @@ export const en: Record<TranslationKey, string> = {
   "feedback.incorrect": "Not quite right.",
   "feedback.onePointForQuestion": "One point for this question",
   "feedback.noPointForQuestion": "No point for this question",
-  "feedback.total": "Total: {score}",
   "feedback.savingAnswer": "Saving answer…",
   "feedback.checkingAnswer": "Checking answer…",
 

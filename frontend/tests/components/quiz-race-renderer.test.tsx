@@ -113,7 +113,7 @@ describe("QuizRaceRenderer", () => {
     expect(screen.getByText("Richtig!")).toBeInTheDocument();
     expect(screen.getByText("Das Blatt enthält Chloroplasten.")).toBeInTheDocument();
     expect(screen.getByText("Ein Punkt für diese Frage")).toBeInTheDocument();
-    expect(screen.getByText("Gesamt: 3")).toBeInTheDocument();
+    expect(screen.queryByText(/Gesamt:/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Blatt/ })).toBeDisabled();
   });
 

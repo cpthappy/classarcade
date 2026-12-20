@@ -362,7 +362,6 @@ export const de = {
   "feedback.incorrect": "Leider falsch.",
   "feedback.onePointForQuestion": "Ein Punkt für diese Frage",
   "feedback.noPointForQuestion": "Kein Punkt für diese Frage",
-  "feedback.total": "Gesamt: {score}",
   "feedback.savingAnswer": "Antwort wird gespeichert …",
   "feedback.checkingAnswer": "Antwort wird geprüft …",
 

@@ -147,18 +147,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.points {
-  display: grid;
-  min-width: 44px;
-  min-height: 44px;
-  place-items: center;
-  border-radius: var(--pill);
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-size: 1rem;
-  font-variant-numeric: tabular-nums;
-}
-
 .notice,
 .noticeWarm,
 .error {
