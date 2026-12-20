@@ -106,11 +106,14 @@ export function AnagramQuestion({
             variant={isEnd ? "ghost" : "primary"}
             type="submit"
             className={styles.submit}
+            loading={pending}
             disabled={pending || text.trim().length === 0 || isSaved}
           >
-            {isEnd
-              ? saveAnswerLabel(isSaved, savedText !== null, t)
-              : t("common.submitAnswer")}
+            {pending
+              ? t(isEnd ? "feedback.savingAnswer" : "feedback.checkingAnswer")
+              : isEnd
+                ? saveAnswerLabel(isSaved, savedText !== null, t)
+                : t("common.submitAnswer")}
           </Button>
         )}
       </form>

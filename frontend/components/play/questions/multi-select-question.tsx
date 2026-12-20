@@ -156,12 +156,15 @@ export function MultiSelectQuestion({
           <Button
             variant={isEnd ? "ghost" : "primary"}
             className={styles.submit}
+            loading={pending}
             disabled={pending || selected.length < 2 || isSaved}
             onClick={submit}
           >
-            {isEnd
-              ? saveAnswerLabel(isSaved, savedIndices !== null, t)
-              : t("common.submitAnswer")}
+            {pending
+              ? t(isEnd ? "feedback.savingAnswer" : "feedback.checkingAnswer")
+              : isEnd
+                ? saveAnswerLabel(isSaved, savedIndices !== null, t)
+                : t("common.submitAnswer")}
           </Button>
         </div>
       )}

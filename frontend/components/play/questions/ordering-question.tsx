@@ -205,12 +205,15 @@ export function OrderingQuestion({
         <Button
           variant={isEnd ? "ghost" : "primary"}
           className={styles.submit}
+          loading={pending}
           disabled={pending || isSaved}
           onClick={submit}
         >
-          {isEnd
-            ? saveAnswerLabel(isSaved, savedOrder !== null, t)
-            : t("question.ordering.submit")}
+          {pending
+            ? t(isEnd ? "feedback.savingAnswer" : "feedback.checkingAnswer")
+            : isEnd
+              ? saveAnswerLabel(isSaved, savedOrder !== null, t)
+              : t("question.ordering.submit")}
         </Button>
       )}
 

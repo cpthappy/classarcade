@@ -16,12 +16,14 @@ export function ShortAnswerQuestion({
   question,
   given,
   feedback,
+  feedbackMode = "immediate",
   pending,
   error,
   onSubmit,
   onContinue,
 }: RendererProps) {
   const { t } = useI18n();
+  const isEnd = feedbackMode === "end";
   const headingId = useId();
   const inputId = useId();
   const [text, setText] = useState("");
@@ -69,9 +71,12 @@ export function ShortAnswerQuestion({
             variant="primary"
             type="submit"
             className={styles.submit}
+            loading={pending}
             disabled={pending || text.trim().length === 0}
           >
-            {t("common.submitAnswer")}
+            {pending
+              ? t(isEnd ? "feedback.savingAnswer" : "feedback.checkingAnswer")
+              : t("common.submitAnswer")}
           </Button>
         )}
       </form>

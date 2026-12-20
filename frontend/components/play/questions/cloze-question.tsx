@@ -234,12 +234,15 @@ export function ClozeQuestion({
         <Button
           variant={isEnd ? "ghost" : "primary"}
           className={styles.submit}
+          loading={pending}
           disabled={pending || !complete || isSaved}
           onClick={submit}
         >
-          {isEnd
-            ? saveAnswerLabel(isSaved, savedBlanks !== null, t)
-            : t("common.submitAnswer")}
+          {pending
+            ? t(isEnd ? "feedback.savingAnswer" : "feedback.checkingAnswer")
+            : isEnd
+              ? saveAnswerLabel(isSaved, savedBlanks !== null, t)
+              : t("common.submitAnswer")}
         </Button>
       )}
 

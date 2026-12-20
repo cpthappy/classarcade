@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -179,6 +179,66 @@ describe("PlayExperience", () => {
     expect(
       vi.mocked(fetch).mock.calls.some(([input]) => String(input) === "/api/answers"),
     ).toBe(false);
+  });
+
+  it("zeigt an der gewählten Antwort einen Ladezustand, solange geprüft wird", async () => {
+    const user = userEvent.setup();
+    const choice = question({
+      ordinal: 1,
+      type: "single_choice",
+      prompt: "Welche Farbe hat der Himmel?",
+      options: ["Blau", "Grün"],
+    });
+    let resolveAnswer: ((response: Response) => void) | null = null;
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === `/api/games/${GAME_ID}/play`) {
+        return okResponse(snapshot([choice]));
+      }
+      if (url === "/api/answers") {
+        return new Promise<Response>((resolve) => {
+          resolveAnswer = resolve;
+        });
+      }
+      throw new Error(`Unerwartete Anfrage: ${url}`);
+    });
+
+    render(<PlayExperience gameId={GAME_ID} />);
+
+    const blue = await screen.findByRole("button", { name: "Blau" });
+    await user.click(blue);
+
+    expect(screen.getByRole("button", { name: "Blau" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Grün" })).not.toHaveAttribute(
+      "aria-busy",
+    );
+
+    await act(async () => {
+      resolveAnswer?.(
+        okResponse({
+          correct: true,
+          correct_index: 0,
+          correct_indices: null,
+          correct_order: null,
+          solution: null,
+          correct_value: null,
+          accepted_answers: null,
+          tolerance: null,
+          correct_blanks: null,
+          blank_results: null,
+          correct_right_id: null,
+          correct_hotspot: null,
+          explanation: "Blau ist richtig.",
+          points: 1,
+          total_score: 1,
+        }),
+      );
+    });
+
+    expect(await screen.findByText("Richtig!")).toBeInTheDocument();
   });
 
   it("sendet eine Zahl und zeigt das Feedback", async () => {

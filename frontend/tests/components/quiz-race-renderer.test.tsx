@@ -132,6 +132,18 @@ describe("QuizRaceRenderer", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Die Antwort kam nicht an.");
   });
 
+  it("zeigt den Ladehinweis am Absenden-Knopf, solange geprüft wird", () => {
+    renderQuiz({
+      question: { ...QUESTION, type: "multi_select" },
+      pending: true,
+    });
+
+    const submit = screen.getByRole("button", {
+      name: "Antwort wird geprüft …",
+    });
+    expect(submit).toHaveAttribute("aria-busy", "true");
+  });
+
   it("zeigt ein hochgeladenes Bild mit Alternativtext", () => {
     renderQuiz({
       question: {

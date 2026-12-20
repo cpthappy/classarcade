@@ -33,6 +33,7 @@ export function HotspotQuestion({
   question,
   given,
   feedback,
+  feedbackMode = "immediate",
   pending,
   error,
   onSubmit,
@@ -40,6 +41,7 @@ export function HotspotQuestion({
   onSkip,
 }: RendererProps) {
   const { locale, t } = useI18n();
+  const isEnd = feedbackMode === "end";
   const headingId = useId();
   const sliderId = useId();
   const [point, setPoint] = useState<Point | null>(null);
@@ -198,10 +200,13 @@ export function HotspotQuestion({
         <Button
           variant="primary"
           className={styles.submit}
+          loading={pending}
           disabled={pending || !shownPoint}
           onClick={submit}
         >
-          {t("common.submitAnswer")}
+          {pending
+            ? t(isEnd ? "feedback.savingAnswer" : "feedback.checkingAnswer")
+            : t("common.submitAnswer")}
         </Button>
       )}
 

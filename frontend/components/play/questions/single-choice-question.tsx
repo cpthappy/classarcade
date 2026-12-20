@@ -115,6 +115,7 @@ export function SingleChoiceQuestion({
               key={`${question.ordinal}-${index}`}
               index={index}
               state={state}
+              loading={pending && chosen === index}
               disabled={pending || (!isEnd && feedback !== null)}
               aria-pressed={chosen === index}
               onClick={() => choose(index)}

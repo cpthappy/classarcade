@@ -87,6 +87,7 @@ export function TrueFalseQuestion({
               variant="ghost"
               className={styles.choice}
               data-state={state}
+              loading={pending && chosen === option.value}
               disabled={pending || (!isEnd && feedback !== null)}
               aria-pressed={chosen === option.value}
               onClick={() => choose(option.value)}
