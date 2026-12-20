@@ -8,6 +8,11 @@ import { PageHead } from "@/components/page-head";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tile } from "@/components/ui/tile";
+import { apiFetch } from "@/lib/api";
+import { formatPoints, formatTolerance } from "@/lib/format";
+import { useDocumentTitle, useI18n } from "@/lib/i18n/context";
+import { intlLocale, type Locale } from "@/lib/i18n/locale";
+import { translate, type MessageKey } from "@/lib/i18n/translate";
 import type { QuestionType, Skill } from "@/lib/play-types";
 import {
   fillCloze,
@@ -92,9 +97,6 @@ type ResultQuestion = {
 
 type ResultEscapeQuestion = {
   item_ref: string;
-  seat: string | null;
-  clue_value: string | null;
-  clue_text: string | null;
   question: ResultQuestion;
 };
 
@@ -160,79 +162,82 @@ type ErrorKind = "not_found" | "expired" | "unavailable";
 type ViewState =
   | { phase: "loading" }
   | { phase: "ready"; results: ResultsView }
-  | { phase: "error"; kind: ErrorKind };
+  | { phase: "error"; kind: ErrorKind; message?: string };
 
 class ResultsError extends Error {
   kind: ErrorKind;
+  apiMessage?: string;
 
-  constructor(kind: ErrorKind) {
-    super(kind);
+  constructor(kind: ErrorKind, apiMessage?: string) {
+    super(apiMessage ?? kind);
     this.kind = kind;
+    this.apiMessage = apiMessage;
   }
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  ready: "Abgeschlossen",
-  partial: "Unvollständig",
-  generating: "Läuft noch",
-  failed: "Fehlgeschlagen",
+const STATUS_KEYS: Record<string, MessageKey> = {
+  ready: "results.statusReady",
+  partial: "results.statusPartial",
+  generating: "results.statusGenerating",
+  failed: "results.statusFailed",
 };
 
-const ERROR_COPY: Record<
+const ERROR_KEYS: Record<
   ErrorKind,
-  { title: string; text: string; hint?: string }
+  { title: MessageKey; text: MessageKey; hint?: MessageKey }
 > = {
   not_found: {
-    title: "Diese Auswertung gibt es nicht.",
-    text: "Der Link enthält einen geheimen Schlüssel. Vielleicht ist er beim Kopieren unvollständig geworden.",
-    hint: "Frage die Person, die das Spiel angelegt hat, nach dem vollständigen Link.",
+    title: "results.errorNotFoundTitle",
+    text: "results.errorNotFoundText",
+    hint: "results.errorNotFoundHint",
   },
   expired: {
-    title: "Dieses Spiel ist nicht mehr verfügbar.",
-    text: "Auswertungen bleiben sieben Tage nach dem Anlegen abrufbar. Danach werden die Antworten gelöscht.",
+    title: "results.errorExpiredTitle",
+    text: "results.errorExpiredText",
   },
   unavailable: {
-    title: "Die Auswertung lässt sich gerade nicht laden.",
-    text: "Das kann am Netz oder am Server liegen. Versuche es gleich noch einmal.",
+    title: "results.errorUnavailableTitle",
+    text: "results.errorUnavailableText",
   },
 };
 
 async function loadResults(token: string): Promise<ResultsView> {
-  const response = await fetch(`/api/results/${encodeURIComponent(token)}`, {
+  const response = await apiFetch(`/api/results/${encodeURIComponent(token)}`, {
     cache: "no-store",
   });
 
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as {
-      error?: { code?: string };
+      error?: { code?: string; message?: string };
     } | null;
     const code = body?.error?.code;
+    const message = body?.error?.message;
 
     if (response.status === 404 || code === "game_not_found") {
-      throw new ResultsError("not_found");
+      throw new ResultsError("not_found", message);
     }
     if (response.status === 410 || code === "game_expired") {
-      throw new ResultsError("expired");
+      throw new ResultsError("expired", message);
     }
-    throw new ResultsError("unavailable");
+    throw new ResultsError("unavailable", message);
   }
 
   return (await response.json()) as ResultsView;
 }
 
-function formatDate(iso: string): string {
+function formatDate(iso: string, locale: Locale): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
     return "";
   }
-  return new Intl.DateTimeFormat("de-DE", {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);
 }
 
-function percent(value: number | null): string {
-  return value === null ? "—" : `${Math.round(value * 100)} %`;
+function percent(value: number | null, locale: Locale): string {
+  return value === null ? "—" : formatPercent(value, 0, locale);
 }
 
 function optionLetter(index: number): string {
@@ -250,69 +255,79 @@ function correctOptionIndices(question: ResultQuestion): number[] {
   return [];
 }
 
-function correctAnswerText(question: ResultQuestion): string {
+function correctAnswerText(question: ResultQuestion, locale: Locale): string {
   const type = normalizeQuestionType(question.type);
   const options = question.options ?? [];
+  const noSolution = translate(locale, "results.noSolution");
 
   if (type === "single_choice") {
     const index = question.correct_index;
     if (index === null) {
-      return "Keine Lösung";
+      return noSolution;
     }
-    return options[index] ?? `Antwort ${index + 1}`;
+    return (
+      options[index] ??
+      translate(locale, "results.answerNumber", { number: index + 1 })
+    );
   }
 
   if (type === "multi_select") {
     const indices = correctOptionIndices(question);
     if (indices.length === 0) {
-      return "Keine Lösung";
+      return noSolution;
     }
     return indices
-      .map((index) => options[index] ?? `Antwort ${index + 1}`)
+      .map(
+        (index) =>
+          options[index] ??
+          translate(locale, "results.answerNumber", { number: index + 1 }),
+      )
       .join(" · ");
   }
 
   if (type === "ordering") {
-    return options.length > 0 ? options.join(" → ") : "Keine Lösung";
+    return options.length > 0 ? options.join(" → ") : noSolution;
   }
 
   if (type === "anagram") {
-    return question.solution ?? "Keine Lösung";
+    return question.solution ?? noSolution;
   }
 
   if (type === "true_false") {
     if (question.correct_value === true) {
-      return "Richtig";
+      return translate(locale, "question.trueFalse.true");
     }
     if (question.correct_value === false) {
-      return "Falsch";
+      return translate(locale, "question.trueFalse.false");
     }
-    return "Keine Lösung";
+    return noSolution;
   }
 
   if (type === "short_answer") {
     const accepted = question.accepted_answers ?? [];
-    return accepted.length > 0 ? accepted.join(" oder ") : "Keine Lösung";
+    return accepted.length > 0
+      ? accepted.join(translate(locale, "question.or"))
+      : noSolution;
   }
 
   if (type === "numeric") {
     if (typeof question.correct_value !== "number") {
-      return "Keine Lösung";
+      return noSolution;
     }
     const tolerance = question.tolerance ?? null;
-    return `${formatDecimal(question.correct_value)}${
-      tolerance !== null && tolerance > 0
-        ? ` ± ${formatDecimal(tolerance)}`
-        : ""
-    }`;
+    return formatTolerance(question.correct_value, tolerance, locale);
   }
 
   if (type === "hotspot") {
     const target = question.hotspot;
     if (!target) {
-      return "Keine Lösung";
+      return noSolution;
     }
-    return `x ${formatPercent(target.x)}, y ${formatPercent(target.y)}, Radius ${formatPercent(target.radius)}`;
+    return translate(locale, "common.hotspotSolution", {
+      x: formatPercent(target.x, 2, locale),
+      y: formatPercent(target.y, 2, locale),
+      radius: formatPercent(target.radius, 2, locale),
+    });
   }
 
   // cloze: den Lückentext mit den richtigen Optionen füllen.
@@ -323,13 +338,18 @@ function correctAnswerText(question: ResultQuestion): string {
   return fillCloze(question.text ?? "", choices);
 }
 
-function givenAnswerText(question: ResultQuestion, answer: PlayerAnswer): string {
+function givenAnswerText(
+  question: ResultQuestion,
+  answer: PlayerAnswer,
+  locale: Locale,
+): string {
   const type = normalizeQuestionType(question.type);
   const options = question.options ?? [];
+  const noAnswer = translate(locale, "results.noAnswer");
 
   if (type === "single_choice") {
     if (answer.given_index === null) {
-      return "Keine Antwort";
+      return noAnswer;
     }
     const option = options[answer.given_index];
     return option
@@ -340,7 +360,7 @@ function givenAnswerText(question: ResultQuestion, answer: PlayerAnswer): string
   if (type === "multi_select") {
     const indices = answer.given_indices ?? [];
     if (indices.length === 0) {
-      return "Keine Antwort";
+      return noAnswer;
     }
     return indices
       .map((index) => {
@@ -353,51 +373,60 @@ function givenAnswerText(question: ResultQuestion, answer: PlayerAnswer): string
   if (type === "ordering") {
     const order = answer.given_order ?? [];
     if (order.length === 0) {
-      return "Keine Antwort";
+      return noAnswer;
     }
     return order
-      .map((index) => options[index] ?? `Element ${index + 1}`)
+      .map(
+        (index) =>
+          options[index] ??
+          translate(locale, "results.elementNumber", { number: index + 1 }),
+      )
       .join(" → ");
   }
 
   if (type === "anagram") {
-    return answer.given_text ?? "Keine Antwort";
+    return answer.given_text ?? noAnswer;
   }
 
   if (type === "true_false") {
     if (answer.given_value === true) {
-      return "Richtig";
+      return translate(locale, "question.trueFalse.true");
     }
     if (answer.given_value === false) {
-      return "Falsch";
+      return translate(locale, "question.trueFalse.false");
     }
-    return "Keine Antwort";
+    return noAnswer;
   }
 
   if (type === "short_answer") {
-    return answer.given_text ?? "Keine Antwort";
+    return answer.given_text ?? noAnswer;
   }
 
   if (type === "numeric") {
     return typeof answer.given_number === "number"
-      ? formatDecimal(answer.given_number)
-      : "Keine Antwort";
+      ? formatDecimal(answer.given_number, 10, locale)
+      : noAnswer;
   }
 
   if (type === "hotspot") {
     return typeof answer.given_x === "number" && typeof answer.given_y === "number"
-      ? `x ${formatPercent(answer.given_x)}, y ${formatPercent(answer.given_y)}`
-      : "Keine Antwort";
+      ? translate(locale, "results.hotspotCoords", {
+          x: formatPercent(answer.given_x, 2, locale),
+          y: formatPercent(answer.given_y, 2, locale),
+        })
+      : noAnswer;
   }
 
   // cloze: den Lückentext mit den gewählten Optionen füllen.
   const blanks = question.blanks ?? [];
   const chosen = answer.given_blanks ?? [];
   if (chosen.length === 0) {
-    return "Keine Antwort";
+    return noAnswer;
   }
   const choices = chosen.map(
-    (index, position) => blanks[position]?.[index] ?? `Lücke ${position + 1}`,
+    (index, position) =>
+      blanks[position]?.[index] ??
+      translate(locale, "question.cloze.blank", { number: position + 1 }),
   );
   return fillCloze(question.text ?? "", choices);
 }
@@ -421,6 +450,7 @@ function OptionRow({
   correct?: boolean;
   showCorrectTag?: boolean;
 }) {
+  const { locale, t } = useI18n();
   const barClass =
     tone === "good"
       ? styles.optionBarGood
@@ -434,9 +464,13 @@ function OptionRow({
         <span className={styles.optionText}>
           {letter ? <span className={styles.optionLetter}>{letter}</span> : null}
           <RichText text={label} format={format} inline />
-          {showCorrectTag ? <span className={styles.correctTag}>richtig</span> : null}
+          {showCorrectTag ? (
+            <span className={styles.correctTag}>{t("results.correctTag")}</span>
+          ) : null}
         </span>
-        <span className={styles.optionCount}>{formatDecimal(count)}×</span>
+        <span className={styles.optionCount}>
+          {formatDecimal(count, 10, locale)}×
+        </span>
       </div>
       <div className={styles.optionBar} aria-hidden="true">
         <span
@@ -457,8 +491,10 @@ function QuestionDistribution({
   wrong: number;
   open: number;
 }) {
+  const { locale, t } = useI18n();
+
   if (question.answered === 0) {
-    return <p className={styles.noAnswer}>Niemand hat diese Frage beantwortet.</p>;
+    return <p className={styles.noAnswer}>{t("results.nobodyAnswered")}</p>;
   }
 
   const type = normalizeQuestionType(question.type);
@@ -473,8 +509,8 @@ function QuestionDistribution({
       <div className={styles.options}>
         <p className={styles.optionsLabel}>
           {type === "multi_select"
-            ? "So oft wurde jede Option gewählt (Mehrfachauswahl)"
-            : "So oft wurde jede Antwort gewählt"}
+            ? t("results.optionCountMulti")
+            : t("results.optionCountSingle")}
         </p>
         <ul className={styles.optionList}>
           {options.map((option, index) => {
@@ -500,9 +536,7 @@ function QuestionDistribution({
   } else if (type === "ordering" && options.length > 0) {
     body = (
       <div className={styles.options}>
-        <p className={styles.optionsLabel}>
-          So oft stand die Option an der richtigen Stelle
-        </p>
+        <p className={styles.optionsLabel}>{t("results.optionCountOrdering")}</p>
         <ul className={styles.optionList}>
           {options.map((option, index) => {
             const count = question.given_counts[index] ?? 0;
@@ -523,12 +557,12 @@ function QuestionDistribution({
     );
   } else if (type === "true_false") {
     const rows = [
-      { label: "Falsch", value: false, position: 0 },
-      { label: "Richtig", value: true, position: 1 },
+      { label: t("question.trueFalse.false"), value: false, position: 0 },
+      { label: t("question.trueFalse.true"), value: true, position: 1 },
     ];
     body = (
       <div className={styles.options}>
-        <p className={styles.optionsLabel}>So oft wurde geantwortet</p>
+        <p className={styles.optionsLabel}>{t("results.trueFalseCounts")}</p>
         <ul className={styles.optionList}>
           {rows.map((row) => {
             const count = question.given_counts[row.position] ?? 0;
@@ -542,6 +576,7 @@ function QuestionDistribution({
                 share={(count / answered) * 100}
                 tone={isCorrect ? "good" : "bad"}
                 correct={isCorrect}
+                showCorrectTag={isCorrect}
               />
             );
           })}
@@ -552,14 +587,16 @@ function QuestionDistribution({
     const blanks = question.blanks ?? [];
     body = (
       <div className={styles.options}>
-        <p className={styles.optionsLabel}>So oft wurde je Lücke gewählt</p>
+        <p className={styles.optionsLabel}>{t("results.clozeCounts")}</p>
         <div className={styles.blankGroups}>
           {blanks.map((blankOptions, blankIndex) => {
             const counts = question.blank_counts?.[blankIndex] ?? [];
             const correctIndex = question.correct_blanks?.[blankIndex];
             return (
               <div key={blankIndex} className={styles.blankGroup}>
-                <p className={styles.blankTitle}>Lücke {blankIndex + 1}</p>
+                <p className={styles.blankTitle}>
+                  {t("question.cloze.blank", { number: blankIndex + 1 })}
+                </p>
                 <ul className={styles.optionList}>
                   {blankOptions.map((option, optionIndex) => {
                     const count = counts[optionIndex] ?? 0;
@@ -569,7 +606,7 @@ function QuestionDistribution({
                         key={`${blankIndex}-${optionIndex}`}
                         letter={optionLetter(optionIndex)}
                         label={option}
-                format={question.format}
+                        format={question.format}
                         count={count}
                         share={(count / answered) * 100}
                         tone={isCorrect ? "good" : "bad"}
@@ -591,7 +628,10 @@ function QuestionDistribution({
       <div
         className={styles.bar}
         role="img"
-        aria-label={`${question.correct} richtig, ${wrong} falsch beantwortet`}
+        aria-label={t("results.barAria", {
+          correct: question.correct,
+          wrong,
+        })}
       >
         <span className={styles.barCorrect} style={{ width: `${share}%` }} />
         <span className={styles.barWrong} style={{ width: `${100 - share}%` }} />
@@ -604,12 +644,17 @@ function QuestionDistribution({
       {body}
       <p className={styles.distribution}>
         <span>
-          <b className={styles.good}>{question.correct}</b> richtig
+          <b className={styles.good}>{question.correct}</b>{" "}
+          {t("results.correctLabel")}
         </span>
         <span>
-          <b className={styles.bad}>{wrong}</b> falsch
+          <b className={styles.bad}>{wrong}</b> {t("results.incorrectLabel")}
         </span>
-        {open > 0 ? <span>{open} ohne Antwort</span> : null}
+        {open > 0 ? (
+          <span>
+            {open} {t("results.withoutAnswer")}
+          </span>
+        ) : null}
       </p>
     </>
   );
@@ -642,15 +687,20 @@ function roomsOpened(
   return match ? Math.min(Number(match[1]) - 1, totalRooms) : 0;
 }
 
-function roomLabel(currentRoom: string | null | undefined): string {
+function roomLabel(
+  currentRoom: string | null | undefined,
+  t: ReturnType<typeof useI18n>["t"],
+): string {
   if (!currentRoom) {
     return "—";
   }
   if (currentRoom === "exit") {
-    return "Ausgang";
+    return t("results.escape.exit");
   }
   const match = /^r(\d+)$/.exec(currentRoom);
-  return match ? `Raum ${match[1]}` : currentRoom;
+  return match
+    ? t("results.escape.roomNumber", { number: match[1] })
+    : currentRoom;
 }
 
 function EscapeReport({
@@ -660,6 +710,7 @@ function EscapeReport({
   results: ResultsView;
   onReload: () => void;
 }) {
+  const { locale, t } = useI18n();
   const { game, players } = results;
   const rooms = results.escape_rooms ?? [];
   const teams = results.escape_teams ?? [];
@@ -667,8 +718,7 @@ function EscapeReport({
   const itemNames = new Map(rooms.map((room) => [room.item_id, room.item_name]));
   const totalRooms = rooms.length;
   const totalQuestions = rooms.reduce(
-    (sum, room) =>
-      sum + (room.puzzle ? 1 : room.questions.length),
+    (sum, room) => sum + (room.puzzle ? 1 : room.questions.length),
     0,
   );
   const averageScore =
@@ -685,28 +735,34 @@ function EscapeReport({
         (sum, player) => sum + roomsOpened(player.current_room, totalRooms),
         0,
       );
+  const statusKey = STATUS_KEYS[game.status];
 
   return (
     <div className={styles.page}>
       <PageHead
         breadcrumb={
           <>
-            <span>Auswertung</span>
+            <span>{t("results.breadcrumb")}</span>
             <span aria-hidden="true">›</span>
             <span>{game.title}</span>
           </>
         }
         title={game.title}
-        lead={`${game.topic} · ${game.grade_level} · ${rooms.length} Räume · ${
-          isTeam ? `Team von ${game.team_size ?? 2}` : "Einzelspieler"
+        lead={`${game.topic} · ${game.grade_level} · ${t(
+          "results.escape.roomsCount",
+          { count: rooms.length },
+        )} · ${
+          isTeam
+            ? t("results.escape.teamOf", { size: game.team_size ?? 2 })
+            : t("results.escape.solo")
         }`}
         aside={
           <div className={styles.headAside}>
             <span className={`${styles.status} ${statusTone(game.status)}`}>
-              {STATUS_LABELS[game.status] ?? game.status}
+              {statusKey ? t(statusKey) : game.status}
             </span>
             <span className={styles.created}>
-              Angelegt am {formatDate(game.created_at)}
+              {t("results.created", { date: formatDate(game.created_at, locale) })}
             </span>
           </div>
         }
@@ -714,34 +770,50 @@ function EscapeReport({
 
       {game.status !== "ready" ? (
         <div className={styles.liveNote} role="status">
-          <span>
-            Die Runde läuft noch. Werte können sich mit jeder Antwort ändern.
-          </span>
-          <Button onClick={onReload}>Aktualisieren</Button>
+          <span>{t("results.liveNote")}</span>
+          <Button onClick={onReload}>{t("results.escape.reload")}</Button>
         </div>
       ) : null}
 
-      <section className={styles.tiles} aria-label="Überblick">
+      <section className={styles.tiles} aria-label={t("results.overview")}>
         <Tile
-          label="Teilgenommen"
-          value={formatDecimal(players.length)}
-          note={isTeam ? `${teams.length} Teams` : "Einzelspieler"}
+          label={t("results.participants")}
+          value={formatDecimal(players.length, 10, locale)}
+          note={
+            isTeam
+              ? t("results.escape.teamsCount", { count: teams.length })
+              : t("results.escape.solo")
+          }
         />
         <Tile
-          label="Ø Punkte"
-          value={averageScore === null ? "—" : formatDecimal(averageScore, 1)}
-          note={averageScore === null ? "noch keine Antworten" : "im Schnitt"}
+          label={t("results.averagePoints")}
+          value={
+            averageScore === null
+              ? "—"
+              : formatDecimal(averageScore, 1, locale)
+          }
+          note={
+            averageScore === null
+              ? t("results.noAnswersYet")
+              : t("results.averageNote")
+          }
         />
         <Tile
-          label="Türen geöffnet"
-          value={formatDecimal(openedTotal)}
-          unit={`von ${groups * Math.max(totalRooms, 1)}`}
-          note={isTeam ? "über alle Teams" : "über alle Spielenden"}
+          label={t("results.escape.doorsOpened")}
+          value={formatDecimal(openedTotal, 10, locale)}
+          unit={t("results.escape.ofTotal", {
+            total: groups * Math.max(totalRooms, 1),
+          })}
+          note={
+            isTeam
+              ? t("results.escape.overTeams")
+              : t("results.escape.overPlayers")
+          }
         />
         <Tile
-          label="Rätsel"
-          value={formatDecimal(totalQuestions)}
-          note={`auf ${totalRooms} ${totalRooms === 1 ? "Raum" : "Räumen"}`}
+          label={t("results.escape.puzzles")}
+          value={formatDecimal(totalQuestions, 10, locale)}
+          note={t("results.escape.onRooms", { count: totalRooms })}
         />
       </section>
 
@@ -749,18 +821,20 @@ function EscapeReport({
         <section className={styles.section} aria-labelledby="teams-title">
           <div className={styles.sectionHead}>
             <h2 id="teams-title" className={styles.sectionTitle}>
-              Teams
+              {t("results.escape.teamsTitle")}
             </h2>
             <p className={styles.sectionLead}>
-              Fortschritt, Mitglieder, Inventar und Fehlversuche je Team.
+              {t("results.escape.teamsLead")}
             </p>
           </div>
 
           {teams.length === 0 ? (
             <Card className={styles.empty}>
-              <p className={styles.emptyTitle}>Noch keine Teams</p>
+              <p className={styles.emptyTitle}>
+                {t("results.escape.noTeamsTitle")}
+              </p>
               <p className={styles.emptyText}>
-                Sobald die Klasse Teams bildet, erscheinen sie hier.
+                {t("results.escape.noTeamsText")}
               </p>
             </Card>
           ) : (
@@ -770,33 +844,41 @@ function EscapeReport({
                   <div className={styles.questionTop}>
                     <div className={styles.questionMeta}>
                       <span className={styles.questionNum}>
-                        Team {team.code}
+                        {t("results.escape.teamCode", { code: team.code })}
                       </span>
                       <span className={styles.typeChip}>
                         {team.finished
-                          ? "Ausgang erreicht"
-                          : roomLabel(team.current_room)}
+                          ? t("results.escape.reachedExit")
+                          : roomLabel(team.current_room, t)}
                       </span>
                     </div>
                     <span className={styles.rate}>
-                      {roomsOpened(team.current_room, totalRooms)} von{" "}
-                      {totalRooms} Türen
+                      {t("results.escape.doorsProgress", {
+                        opened: formatDecimal(
+                          roomsOpened(team.current_room, totalRooms),
+                          10,
+                          locale,
+                        ),
+                        total: totalRooms,
+                      })}
                     </span>
                   </div>
 
                   <ul className={styles.answerList}>
                     {team.members.map((member) => (
                       <li key={member.seat} className={styles.answerItem}>
-                        <span className={styles.answerQ}>Sitz {member.seat}</span>
+                        <span className={styles.answerQ}>
+                          {t("results.escape.seat", { seat: member.seat })}
+                        </span>
                         <span className={styles.answerGiven}>
                           {member.occupied
                             ? member.player_name
-                            : "nicht besetzt"}
+                            : t("results.escape.unoccupied")}
                           {team.released_seats.includes(member.seat)
-                            ? " · freigegeben"
+                            ? ` · ${t("results.escape.released")}`
                             : ""}
                           {" · "}
-                          {formatDecimal(member.score)} Punkte
+                          {t("common.points", { count: member.score })}
                         </span>
                       </li>
                     ))}
@@ -804,14 +886,18 @@ function EscapeReport({
 
                   <p className={styles.distribution}>
                     <span>
-                      Inventar:{" "}
+                      {t("results.escape.inventory")}:{" "}
                       {team.inventory.length > 0
                         ? team.inventory
                             .map((id) => itemNames.get(id) ?? id)
                             .join(", ")
                         : "—"}
                     </span>
-                    <span>Türversuche: {formatDecimal(team.door_attempts)}</span>
+                    <span>
+                      {t("results.escape.doorAttempts", {
+                        count: formatDecimal(team.door_attempts, 10, locale),
+                      })}
+                    </span>
                   </p>
                 </Card>
               ))}
@@ -823,18 +909,20 @@ function EscapeReport({
       <section className={styles.section} aria-labelledby="players-title">
         <div className={styles.sectionHead}>
           <h2 id="players-title" className={styles.sectionTitle}>
-            Teilnahme
+            {t("results.participationTitle")}
           </h2>
           <p className={styles.sectionLead}>
-            Punkte und Fortschritt je Person, sortiert nach Punkten.
+            {t("results.escape.participationLead")}
           </p>
         </div>
 
         {players.length === 0 ? (
           <Card className={styles.empty}>
-            <p className={styles.emptyTitle}>Noch keine Antworten</p>
+            <p className={styles.emptyTitle}>
+              {t("results.noAnswersTitle")}
+            </p>
             <p className={styles.emptyText}>
-              Sobald die Klasse mitspielt, erscheinen hier die Namen und Punkte.
+              {t("results.escape.noAnswersText")}
             </p>
           </Card>
         ) : (
@@ -843,18 +931,18 @@ function EscapeReport({
               <thead>
                 <tr>
                   <th scope="col" className={styles.rank}>
-                    Platz
+                    {t("results.rank")}
                   </th>
-                  <th scope="col">Name</th>
+                  <th scope="col">{t("results.escape.name")}</th>
                   {isTeam ? (
                     <>
-                      <th scope="col">Team</th>
-                      <th scope="col">Sitz</th>
+                      <th scope="col">{t("results.escape.teamColumn")}</th>
+                      <th scope="col">{t("results.escape.seatColumn")}</th>
                     </>
                   ) : null}
-                  <th scope="col">Punkte</th>
-                  <th scope="col">Türen</th>
-                  <th scope="col">Inventar</th>
+                  <th scope="col">{t("results.escape.pointsColumn")}</th>
+                  <th scope="col">{t("results.escape.doorsColumn")}</th>
+                  <th scope="col">{t("results.escape.inventoryColumn")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -864,18 +952,28 @@ function EscapeReport({
                     <td className={styles.name}>{player.player_name}</td>
                     {isTeam ? (
                       <>
-                        <td data-label="Team">{player.team_code ?? "—"}</td>
-                        <td data-label="Sitz">{player.seat ?? "—"}</td>
+                        <td data-label={t("results.escape.teamColumn")}>
+                          {player.team_code ?? "—"}
+                        </td>
+                        <td data-label={t("results.escape.seatColumn")}>
+                          {player.seat ?? "—"}
+                        </td>
                       </>
                     ) : null}
-                    <td data-label="Punkte">
-                      <b>{formatDecimal(player.score)}</b>
+                    <td data-label={t("results.escape.pointsColumn")}>
+                      <b>{formatDecimal(player.score, 10, locale)}</b>
                     </td>
-                    <td data-label="Türen">
-                      {roomsOpened(player.current_room, totalRooms)} von{" "}
-                      {totalRooms}
+                    <td data-label={t("results.escape.doorsColumn")}>
+                      {t("results.escape.doorsProgress", {
+                        opened: formatDecimal(
+                          roomsOpened(player.current_room, totalRooms),
+                          10,
+                          locale,
+                        ),
+                        total: totalRooms,
+                      })}
                     </td>
-                    <td data-label="Inventar">
+                    <td data-label={t("results.escape.inventoryColumn")}>
                       {(player.inventory ?? []).length > 0
                         ? (player.inventory ?? [])
                             .map((id) => itemNames.get(id) ?? id)
@@ -893,19 +991,20 @@ function EscapeReport({
       <section className={styles.section} aria-labelledby="rooms-title">
         <div className={styles.sectionHead}>
           <h2 id="rooms-title" className={styles.sectionTitle}>
-            Räume im Detail
+            {t("results.escape.roomsTitle")}
           </h2>
           <p className={styles.sectionLead}>
-            Pro Raum: Tür, Türcode, Fragen mit Fragmenten und wie oft richtig
-            geantwortet wurde.
+            {t("results.escape.roomsLead")}
           </p>
         </div>
 
         {rooms.length === 0 ? (
           <Card className={styles.empty}>
-            <p className={styles.emptyTitle}>Noch keine Räume</p>
+            <p className={styles.emptyTitle}>
+              {t("results.escape.noRoomsTitle")}
+            </p>
             <p className={styles.emptyText}>
-              Sobald die Generierung fertig ist, erscheinen die Räume hier.
+              {t("results.escape.noRoomsText")}
             </p>
           </Card>
         ) : (
@@ -914,7 +1013,9 @@ function EscapeReport({
               <Card key={room.id} className={styles.question}>
                 <div className={styles.questionTop}>
                   <div className={styles.questionMeta}>
-                    <span className={styles.questionNum}>Raum {room.ordinal}</span>
+                    <span className={styles.questionNum}>
+                      {t("results.escape.roomNumber", { number: room.ordinal })}
+                    </span>
                     <span className={styles.typeChip}>{room.name}</span>
                   </div>
                 </div>
@@ -922,10 +1023,10 @@ function EscapeReport({
                 <p className={styles.prompt}>{room.intro}</p>
                 <p className={styles.distribution}>
                   <span>
-                    Tür: <b>{room.door_label}</b>
+                    {t("results.escape.door")}: <b>{room.door_label}</b>
                   </span>
                   <span>
-                    Gegenstand: <b>{room.item_name}</b> ·{" "}
+                    {t("results.escape.item")}: <b>{room.item_name}</b> ·{" "}
                     {room.item_description}
                   </span>
                 </p>
@@ -933,17 +1034,19 @@ function EscapeReport({
                 {room.puzzle ? (
                   <div className={styles.explanation}>
                     <span className={styles.explanationLabel}>
-                      Gemeinsames Rätsel ·{" "}
-                      {room.puzzle.kind === "cipher"
-                        ? "Geheimbotschaft"
-                        : "Code"}
+                      {t("results.escape.sharedPuzzle", {
+                        kind:
+                          room.puzzle.kind === "cipher"
+                            ? t("results.escape.kindCipher")
+                            : t("results.escape.kindCode"),
+                      })}
                     </span>
                     <h3 className={styles.prompt}>{room.puzzle.prompt}</h3>
                     <ul className={styles.answerList}>
                       {room.puzzle.clues.map((clue) => (
                         <li key={clue.seat} className={styles.answerItem}>
                           <span className={styles.answerQ}>
-                            Sitz {clue.seat}
+                            {t("results.escape.seat", { seat: clue.seat })}
                           </span>
                           <span className={styles.answerGiven}>
                             {clue.lines.join(" · ")}
@@ -952,7 +1055,9 @@ function EscapeReport({
                       ))}
                     </ul>
                     <p className={styles.correct}>
-                      <span className={styles.correctLabel}>Lösung</span>
+                      <span className={styles.correctLabel}>
+                        {t("results.escape.solution")}
+                      </span>
                       <span>
                         <b>{room.puzzle.answer}</b>
                       </span>
@@ -960,8 +1065,9 @@ function EscapeReport({
                     <p className={styles.distribution}>
                       <span>{room.puzzle.explanation}</span>
                       <span>
-                        Gelöst von {formatDecimal(room.puzzle.solved)}{" "}
-                        {room.puzzle.solved === 1 ? "Team" : "Teams"}
+                        {t("results.escape.solvedBy", {
+                          count: room.puzzle.solved,
+                        })}
                       </span>
                     </p>
                   </div>
@@ -974,12 +1080,9 @@ function EscapeReport({
                   return (
                     <div key={entry.item_ref} className={styles.explanation}>
                       <span className={styles.explanationLabel}>
-                        {entry.seat
-                          ? `Sitz ${entry.seat}`
-                          : `Frage ${question.ordinal}`}
-                        {entry.clue_value
-                          ? ` · Fragment ${entry.clue_value}`
-                          : ""}
+                        {t("results.escape.questionNumber", {
+                          number: question.ordinal,
+                        })}
                       </span>
                       <h3 className={styles.prompt}>
                         <RichText
@@ -990,11 +1093,11 @@ function EscapeReport({
                       </h3>
                       <p className={styles.correct}>
                         <span className={styles.correctLabel}>
-                          Richtige Antwort
+                          {t("results.escape.correctAnswer")}
                         </span>
                         <span>
                           <RichText
-                            text={correctAnswerText(question)}
+                            text={correctAnswerText(question, locale)}
                             format={question.format}
                             inline
                           />
@@ -1005,14 +1108,9 @@ function EscapeReport({
                         wrong={wrong}
                         open={open}
                       />
-                      {entry.clue_text ? (
-                        <p className={styles.distribution}>
-                          <span>{entry.clue_text}</span>
-                        </p>
-                      ) : null}
                       {question.explanation ? (
                         <div className={styles.explanation}>
-                          <b>Erklärung.</b>{" "}
+                          <b>{t("results.explanationLabel")}</b>{" "}
                           <RichText
                             text={question.explanation}
                             format={question.format}
@@ -1036,6 +1134,8 @@ type ResultsReportProps = {
 };
 
 export function ResultsReport({ token }: ResultsReportProps) {
+  const { locale, t } = useI18n();
+  useDocumentTitle(t("meta.resultsTitle"));
   const [state, setState] = useState<ViewState>({ phase: "loading" });
   const [attempt, setAttempt] = useState(0);
 
@@ -1056,6 +1156,8 @@ export function ResultsReport({ token }: ResultsReportProps) {
         setState({
           phase: "error",
           kind: error instanceof ResultsError ? error.kind : "unavailable",
+          message:
+            error instanceof ResultsError ? error.apiMessage : undefined,
         });
       });
 
@@ -1075,9 +1177,9 @@ export function ResultsReport({ token }: ResultsReportProps) {
           <span className={styles.stateMark} aria-hidden="true">
             CA
           </span>
-          <h1 className={styles.stateTitle}>Auswertung wird geladen</h1>
+          <h1 className={styles.stateTitle}>{t("results.loadingTitle")}</h1>
           <p className={styles.stateText} role="status">
-            Einen Moment, wir holen die Antworten.
+            {t("results.loadingText")}
           </p>
           <div className={styles.loadTrack} aria-hidden="true">
             <span className={styles.loadFill} />
@@ -1088,22 +1190,25 @@ export function ResultsReport({ token }: ResultsReportProps) {
   }
 
   if (state.phase === "error") {
-    const copy = ERROR_COPY[state.kind];
+    const keys = ERROR_KEYS[state.kind];
 
     return (
-      <div className={styles.stateWrap}>
+      <div className={styles.stateWrap} role="alert">
         <Card className={styles.stateCard}>
           <span className={styles.stateMark} aria-hidden="true">
             CA
           </span>
-          <h1 className={styles.stateTitle}>{copy.title}</h1>
-          <p className={styles.stateText} role="alert">
-            {copy.text}
-          </p>
-          {copy.hint ? <p className={styles.stateHint}>{copy.hint}</p> : null}
+          <h1 className={styles.stateTitle}>{t(keys.title)}</h1>
+          <p className={styles.stateText}>{t(keys.text)}</p>
+          {state.message ? (
+            <p className={styles.stateMessage}>{state.message}</p>
+          ) : null}
+          {keys.hint ? (
+            <p className={styles.stateHint}>{t(keys.hint)}</p>
+          ) : null}
           {state.kind === "unavailable" ? (
             <Button variant="primary" onClick={reload}>
-              Erneut versuchen
+              {t("results.retry")}
             </Button>
           ) : null}
         </Card>
@@ -1126,105 +1231,121 @@ export function ResultsReport({ token }: ResultsReportProps) {
     .filter((question) => question.answered > 0)
     .sort((a, b) => (a.correct_rate ?? 0) - (b.correct_rate ?? 0))[0];
   const questionByOrdinal = new Map(questions.map((question) => [question.ordinal, question]));
+  const statusKey = STATUS_KEYS[game.status];
 
   return (
     <div className={styles.page}>
       <PageHead
         breadcrumb={
           <>
-            <span>Auswertung</span>
+            <span>{t("results.breadcrumb")}</span>
             <span aria-hidden="true">›</span>
             <span>{game.title}</span>
           </>
         }
         title={game.title}
-        lead={`${game.topic} · ${game.grade_level} · ${questions.length} ${
-          questions.length === 1 ? "Frage" : "Fragen"
-        }`}
+        lead={`${game.topic} · ${game.grade_level} · ${t("common.questions", {
+          count: questions.length,
+        })}`}
         aside={
           <div className={styles.headAside}>
             <span className={`${styles.status} ${statusTone(game.status)}`}>
-              {STATUS_LABELS[game.status] ?? game.status}
+              {statusKey ? t(statusKey) : game.status}
             </span>
-            <span className={styles.created}>Angelegt am {formatDate(game.created_at)}</span>
+            <span className={styles.created}>
+              {t("results.created", { date: formatDate(game.created_at, locale) })}
+            </span>
           </div>
         }
       />
 
       {game.status !== "ready" ? (
         <div className={styles.liveNote} role="status">
-          <span>Die Runde läuft noch. Werte können sich mit jeder Antwort ändern.</span>
-          <Button onClick={reload}>Aktualisieren</Button>
+          <span>{t("results.liveNote")}</span>
+          <Button onClick={reload}>{t("leaderboard.refresh")}</Button>
         </div>
       ) : null}
 
-      <section className={styles.tiles} aria-label="Überblick">
+      <section className={styles.tiles} aria-label={t("results.overview")}>
         <Tile
-          label="Teilgenommen"
-          value={formatDecimal(players.length)}
-          note={`${formatDecimal(totalAnswered)} Antworten`}
+          label={t("results.participants")}
+          value={formatDecimal(players.length, 10, locale)}
+          note={t("results.answers", { count: totalAnswered })}
         />
         <Tile
-          label="Ø Punkte"
-          value={averageScore === null ? "—" : formatDecimal(averageScore, 1)}
-          unit={`von ${questions.length}`}
-          note={averageScore === null ? "noch keine Antworten" : "im Schnitt"}
-        />
-        <Tile
-          label="Richtig gesamt"
-          value={formatDecimal(totalCorrect)}
-          unit={`von ${totalAnswered}`}
+          label={t("results.averagePoints")}
+          value={averageScore === null ? "—" : formatDecimal(averageScore, 1, locale)}
+          unit={t("results.of", { count: questions.length })}
           note={
-            totalAnswered > 0
-              ? `${Math.round((totalCorrect / totalAnswered) * 100)} % richtig`
-              : "noch keine Antworten"
+            averageScore === null
+              ? t("results.noAnswersYet")
+              : t("results.averageNote")
           }
         />
         <Tile
-          label="Schwierigste Frage"
-          value={hardest ? `Frage ${hardest.ordinal}` : "—"}
-          note={hardest ? `${percent(hardest.correct_rate)} richtig` : "noch keine Antworten"}
+          label={t("results.correctTotal")}
+          value={formatDecimal(totalCorrect, 10, locale)}
+          unit={t("results.of", { count: totalAnswered })}
+          note={
+            totalAnswered > 0
+              ? t("results.percentCorrect", {
+                  percent: percent(totalCorrect / totalAnswered, locale),
+                })
+              : t("results.noAnswersYet")
+          }
+        />
+        <Tile
+          label={t("results.hardestQuestion")}
+          value={
+            hardest
+              ? t("gamePreview.questionNumber", { number: hardest.ordinal })
+              : "—"
+          }
+          note={
+            hardest
+              ? t("results.percentCorrect", {
+                  percent: percent(hardest.correct_rate, locale),
+                })
+              : t("results.noAnswersYet")
+          }
         />
       </section>
 
       <section className={styles.section} aria-labelledby="players-title">
         <div className={styles.sectionHead}>
           <h2 id="players-title" className={styles.sectionTitle}>
-            Teilnahme
+            {t("results.participationTitle")}
           </h2>
           <p className={styles.sectionLead}>
-            Punkte und Antworten je Person, sortiert nach Punkten.
+            {t("results.participationLead")}
           </p>
         </div>
 
         {players.length === 0 ? (
           <Card className={styles.empty}>
-            <p className={styles.emptyTitle}>Noch keine Antworten</p>
-            <p className={styles.emptyText}>
-              Sobald die Klasse mitspielt, erscheinen hier die Namen und Punkte.
-            </p>
+            <p className={styles.emptyTitle}>{t("results.noAnswersTitle")}</p>
+            <p className={styles.emptyText}>{t("results.noAnswersText")}</p>
             {game.status !== "ready" ? (
-              <Button onClick={reload}>Aktualisieren</Button>
+              <Button onClick={reload}>{t("leaderboard.refresh")}</Button>
             ) : null}
           </Card>
         ) : (
           <Card className={styles.tableCard}>
             <table className={styles.table}>
               <caption className={styles.caption}>
-                Falsch sind beantwortete Fragen ohne richtige Antwort. Ohne Antwort
-                sind Fragen, die die Person nicht beantwortet hat.
+                {t("results.tableCaption")}
               </caption>
               <thead>
                 <tr>
                   <th scope="col" className={styles.rank}>
-                    Platz
+                    {t("results.rank")}
                   </th>
-                  <th scope="col">Name</th>
-                  <th scope="col">Punkte</th>
-                  <th scope="col">Richtig</th>
-                  <th scope="col">Falsch</th>
-                  <th scope="col">Ohne Antwort</th>
-                  <th scope="col">Quote</th>
+                  <th scope="col">{t("leaderboard.name")}</th>
+                  <th scope="col">{t("leaderboard.points")}</th>
+                  <th scope="col">{t("results.correctColumn")}</th>
+                  <th scope="col">{t("results.incorrectColumn")}</th>
+                  <th scope="col">{t("results.withoutAnswerColumn")}</th>
+                  <th scope="col">{t("results.rateColumn")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1237,17 +1358,27 @@ export function ResultsReport({ token }: ResultsReportProps) {
                     <tr key={player.player_id}>
                       <td className={styles.rank}>{index + 1}</td>
                       <td className={styles.name}>{player.player_name}</td>
-                      <td data-label="Punkte">
-                        <b>{formatDecimal(player.score)}</b>
+                      <td data-label={t("leaderboard.points")}>
+                        <b>{formatDecimal(player.score, 10, locale)}</b>
                       </td>
-                      <td data-label="Richtig" className={styles.good}>
-                        {formatDecimal(player.correct)}
+                      <td
+                        data-label={t("results.correctColumn")}
+                        className={styles.good}
+                      >
+                        {formatDecimal(player.correct, 10, locale)}
                       </td>
-                      <td data-label="Falsch" className={wrong > 0 ? styles.bad : undefined}>
-                        {formatDecimal(wrong)}
+                      <td
+                        data-label={t("results.incorrectColumn")}
+                        className={wrong > 0 ? styles.bad : undefined}
+                      >
+                        {formatDecimal(wrong, 10, locale)}
                       </td>
-                      <td data-label="Ohne Antwort">{formatDecimal(open)}</td>
-                      <td data-label="Quote">{percent(rate)}</td>
+                      <td data-label={t("results.withoutAnswerColumn")}>
+                        {formatDecimal(open, 10, locale)}
+                      </td>
+                      <td data-label={t("results.rateColumn")}>
+                        {percent(rate, locale)}
+                      </td>
                     </tr>
                   );
                 })}
@@ -1261,11 +1392,9 @@ export function ResultsReport({ token }: ResultsReportProps) {
         <section className={styles.section} aria-labelledby="per-player-title">
           <div className={styles.sectionHead}>
             <h2 id="per-player-title" className={styles.sectionTitle}>
-              Je Person und Frage
+              {t("results.perPlayerTitle")}
             </h2>
-            <p className={styles.sectionLead}>
-              Richtig oder falsch je Frage. R richtig, F falsch, – ohne Antwort.
-            </p>
+            <p className={styles.sectionLead}>{t("results.perPlayerLead")}</p>
           </div>
           <Card className={styles.perPlayerCard}>
             <ul className={styles.perPlayer}>
@@ -1274,7 +1403,7 @@ export function ResultsReport({ token }: ResultsReportProps) {
                   <div className={styles.perPlayerName}>
                     <span>{player.player_name}</span>
                     <span className={styles.perPlayerScore}>
-                      {formatDecimal(player.score)} Punkte
+                      {formatPoints(player.score, locale)}
                     </span>
                   </div>
                   <div className={styles.perPlayerBody}>
@@ -1283,11 +1412,11 @@ export function ResultsReport({ token }: ResultsReportProps) {
                         const answer = player.answers.find(
                           (entry) => entry.ordinal === question.ordinal,
                         );
-                        const state = answer
+                        const stateKey: MessageKey = answer
                           ? answer.correct
-                            ? "richtig"
-                            : "falsch"
-                          : "ohne Antwort";
+                            ? "results.stateCorrect"
+                            : "results.stateIncorrect"
+                          : "results.stateNoAnswer";
                         const tone = answer
                           ? answer.correct
                             ? styles.badgeGood
@@ -1298,13 +1427,24 @@ export function ResultsReport({ token }: ResultsReportProps) {
                           <span
                             key={question.ordinal}
                             className={`${styles.badge} ${tone}`}
-                            title={`Frage ${question.ordinal}: ${state}`}
+                            title={t("results.badgeTitle", {
+                              ordinal: question.ordinal,
+                              state: t(stateKey),
+                            })}
                           >
-                            <span className={styles.badgeQ}>F{question.ordinal}</span>
-                            <span className={styles.badgeState}>
-                              {answer ? (answer.correct ? "R" : "F") : "–"}
+                            <span className={styles.badgeQ}>
+                              {t("results.badgeQuestion", {
+                                ordinal: question.ordinal,
+                              })}
                             </span>
-                            <span className={styles.srOnly}>{state}</span>
+                            <span className={styles.badgeState}>
+                              {answer
+                                ? answer.correct
+                                  ? t("results.badgeCorrectShort")
+                                  : t("results.badgeWrongShort")
+                                : t("results.badgeNoAnswerShort")}
+                            </span>
+                            <span className={styles.srOnly}>{t(stateKey)}</span>
                           </span>
                         );
                       })}
@@ -1312,25 +1452,31 @@ export function ResultsReport({ token }: ResultsReportProps) {
                     {player.answers.length > 0 ? (
                       <details className={styles.answerDetails}>
                         <summary className={styles.answerSummary}>
-                          Gegebene Antworten
+                          {t("results.givenAnswers")}
                         </summary>
                         <ul className={styles.answerList}>
                           {player.answers.map((answer) => {
                             const question = questionByOrdinal.get(answer.ordinal);
                             const text = question
-                              ? givenAnswerText(question, answer)
-                              : "Keine Antwort";
+                              ? givenAnswerText(question, answer, locale)
+                              : t("results.noAnswer");
                             return (
                               <li key={answer.ordinal} className={styles.answerItem}>
                                 <span className={styles.answerQ}>
-                                  Frage {answer.ordinal}
+                                  {t("gamePreview.questionNumber", {
+                                    number: answer.ordinal,
+                                  })}
                                 </span>
                                 <span
                                   className={
                                     answer.correct ? styles.answerGood : styles.answerBad
                                   }
                                 >
-                                  {answer.correct ? "richtig" : "falsch"}
+                                  {t(
+                                    answer.correct
+                                      ? "results.stateCorrect"
+                                      : "results.stateIncorrect",
+                                  )}
                                 </span>
                                 <span className={styles.answerGiven}>{text}</span>
                               </li>
@@ -1350,22 +1496,17 @@ export function ResultsReport({ token }: ResultsReportProps) {
       <section className={styles.section} aria-labelledby="questions-title">
         <div className={styles.sectionHead}>
           <h2 id="questions-title" className={styles.sectionTitle}>
-            Fragen im Detail
+            {t("results.questionsTitle")}
           </h2>
-          <p className={styles.sectionLead}>
-            Pro Frage: die richtige Antwort und wie oft jede Antwort gewählt wurde.
-          </p>
+          <p className={styles.sectionLead}>{t("results.questionsLead")}</p>
         </div>
 
         {questions.length === 0 ? (
           <Card className={styles.empty}>
-            <p className={styles.emptyTitle}>Noch keine Fragen</p>
-            <p className={styles.emptyText}>
-              Für dieses Spiel liegen keine Fragen vor. Sobald die Generierung
-              fertig ist, erscheinen sie hier.
-            </p>
+            <p className={styles.emptyTitle}>{t("results.noQuestionsTitle")}</p>
+            <p className={styles.emptyText}>{t("results.noQuestionsText")}</p>
             {game.status !== "ready" ? (
-              <Button onClick={reload}>Aktualisieren</Button>
+              <Button onClick={reload}>{t("leaderboard.refresh")}</Button>
             ) : null}
           </Card>
         ) : (
@@ -1378,15 +1519,21 @@ export function ResultsReport({ token }: ResultsReportProps) {
                 <Card key={question.ordinal} className={styles.question}>
                   <div className={styles.questionTop}>
                     <div className={styles.questionMeta}>
-                      <span className={styles.questionNum}>Frage {question.ordinal}</span>
+                      <span className={styles.questionNum}>
+                        {t("gamePreview.questionNumber", {
+                          number: question.ordinal,
+                        })}
+                      </span>
                       <span className={styles.typeChip}>
-                        {questionTypeLabel(question.type)}
+                        {questionTypeLabel(question.type, locale)}
                       </span>
                     </div>
                     <span className={styles.rate}>
                       {question.answered > 0
-                        ? `${percent(question.correct_rate)} richtig`
-                        : "noch keine Antwort"}
+                        ? t("results.percentCorrect", {
+                            percent: percent(question.correct_rate, locale),
+                          })
+                        : t("results.noAnswerYet")}
                     </span>
                   </div>
 
@@ -1397,10 +1544,12 @@ export function ResultsReport({ token }: ResultsReportProps) {
                   <QuestionImage src={question.image_url} alt={question.image_alt} />
 
                   <p className={styles.correct}>
-                    <span className={styles.correctLabel}>Richtige Antwort</span>
+                    <span className={styles.correctLabel}>
+                      {t("result.correctAnswer")}
+                    </span>
                     <span>
                       <RichText
-                        text={correctAnswerText(question)}
+                        text={correctAnswerText(question, locale)}
                         format={question.format}
                         inline
                       />
@@ -1411,7 +1560,7 @@ export function ResultsReport({ token }: ResultsReportProps) {
 
                   {question.explanation ? (
                     <div className={styles.explanation}>
-                      <b>Erklärung.</b>{" "}
+                      <b>{t("results.explanationLabel")}</b>{" "}
                       <RichText text={question.explanation} format={question.format} />
                     </div>
                   ) : null}

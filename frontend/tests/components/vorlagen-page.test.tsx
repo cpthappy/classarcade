@@ -74,7 +74,13 @@ describe("VorlagenPage", () => {
     expect(screen.getAllByText("5 Fragen")).toHaveLength(2);
     expect(screen.getByText("Wie Pflanzen aus Licht Glucose herstellen.")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Quiz nutzen" })).toHaveLength(2);
-    expect(vi.mocked(fetch)).toHaveBeenCalledWith("/api/templates", { cache: "no-store" });
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+      "/api/templates",
+      expect.objectContaining({
+        cache: "no-store",
+        headers: expect.any(Headers),
+      }),
+    );
   });
 
   it("übernimmt eine Vorlage und leitet zum Spiel weiter", async () => {
@@ -98,21 +104,33 @@ describe("VorlagenPage", () => {
     await userEvent.click(buttons[0]);
 
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith(`/game/${GAME_ID}`));
-    expect(fetchMock).toHaveBeenLastCalledWith("/api/templates/photosynthese_klasse_7/copy", {
-      method: "POST",
-    });
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/templates/photosynthese_klasse_7/copy",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.any(Headers),
+      }),
+    );
     expect(readResultToken(GAME_ID)).toBe(TOKEN);
   });
 
-  it("zeigt einen Fehler, wenn die Vorlagen nicht geladen werden", async () => {
+  it("zeigt die Backend-Meldung, wenn die Vorlagen nicht geladen werden", async () => {
     vi.mocked(fetch).mockResolvedValue(errorResponse(500, "kaputt"));
+
+    render(<VorlagenPage />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("kaputt");
+    expect(screen.getByRole("button", { name: "Erneut versuchen" })).toBeInTheDocument();
+  });
+
+  it("zeigt bei einem Verbindungsfehler die lokale Meldung", async () => {
+    vi.mocked(fetch).mockRejectedValue(new Error("offline"));
 
     render(<VorlagenPage />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Die Vorlagen lassen sich gerade nicht laden.",
     );
-    expect(screen.getByRole("button", { name: "Erneut versuchen" })).toBeInTheDocument();
   });
 
   it("zeigt die Meldung des Backends, wenn das Kopieren scheitert", async () => {

@@ -1,6 +1,8 @@
 // Anzeigehilfen für das Abschlussergebnis. Die Bewertung kommt aus dem Backend;
 // hier werden nur gespeicherte Antworten und Lösungen in Text übersetzt.
 
+import type { Locale } from "./i18n/locale";
+import { translate } from "./i18n/translate";
 import type {
   AnswerFeedback,
   FinishAnswer,
@@ -22,15 +24,17 @@ function joinOptions(parts: (string | null)[], separator = " → "): string | nu
 function formatCloze(
   question: PublicQuestion,
   indices: number[] | null | undefined,
+  locale: Locale,
 ): string | null {
   if (!indices || !question.blanks) {
     return null;
   }
   const parts = indices.map((index, blankIndex) => {
     const option = question.blanks?.[blankIndex]?.options[index];
-    return option === undefined
-      ? `Lücke ${blankIndex + 1}: —`
-      : `Lücke ${blankIndex + 1}: ${option}`;
+    return translate(locale, "result.clozeItem", {
+      number: blankIndex + 1,
+      value: option ?? "—",
+    });
   });
   return parts.length > 0 ? parts.join(" · ") : null;
 }
@@ -38,6 +42,7 @@ function formatCloze(
 export function formatGivenAnswer(
   question: PublicQuestion,
   answer: Pick<FinishAnswer, "given" | "correct_order">,
+  locale: Locale = "de",
 ): string | null {
   const given = answer.given;
 
@@ -68,10 +73,15 @@ export function formatGivenAnswer(
       return joinOptions(publicOrder.map((index) => optionAt(question, index)));
     }
     case "true_false":
-      return "value" in given ? (given.value ? "Richtig" : "Falsch") : null;
+      return "value" in given
+        ? translate(
+            locale,
+            given.value ? "question.trueFalse.true" : "question.trueFalse.false",
+          )
+        : null;
     case "cloze":
       return "blanks" in given
-        ? formatCloze(question, given.blanks)
+        ? formatCloze(question, given.blanks, locale)
         : null;
     case "anagram":
       return "text" in given ? given.text : null;
@@ -83,6 +93,7 @@ export function formatGivenAnswer(
 export function formatCorrectAnswer(
   question: PublicQuestion,
   feedback: AnswerFeedback,
+  locale: Locale = "de",
 ): string | null {
   switch (question.type) {
     case "single_choice":
@@ -99,11 +110,14 @@ export function formatCorrectAnswer(
     case "true_false":
       return feedback.correct_value === null
         ? null
-        : feedback.correct_value
-          ? "Richtig"
-          : "Falsch";
+        : translate(
+            locale,
+            feedback.correct_value
+              ? "question.trueFalse.true"
+              : "question.trueFalse.false",
+          );
     case "cloze":
-      return formatCloze(question, feedback.correct_blanks);
+      return formatCloze(question, feedback.correct_blanks, locale);
     case "anagram":
       return feedback.solution;
     default:

@@ -90,10 +90,9 @@
 }
 
 .sectionTitle {
-  font-size: 0.78rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
+  color: var(--ink);
+  font-size: 1.15rem;
+  font-weight: 700;
 }
 
 .sectionLead {
@@ -381,7 +380,7 @@
 .answerSummary {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
+  min-height: 44px;
   color: var(--primary);
   font-size: 0.8rem;
   font-weight: 600;
@@ -567,7 +566,7 @@
   border-radius: var(--pill);
   background: var(--good);
   color: var(--surface);
-  font-size: 0.64rem;
+  font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -663,6 +662,12 @@
 .stateText {
   color: var(--muted);
   font-size: 0.94rem;
+}
+
+.stateMessage {
+  color: var(--ink);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
 }
 
 .stateHint {

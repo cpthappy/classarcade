@@ -43,11 +43,6 @@ export type PublicQuestion = {
   image_alt: string | null;
 };
 
-export type EscapeClue = {
-  value: string;
-  text: string;
-};
-
 export type PublicEscapeClueSet = {
   seat: string;
   lines: string[];
@@ -110,6 +105,8 @@ export type EscapeTeamMember = {
 export type EscapeState = {
   game_id: string;
   player_id: string;
+  state_token?: string | null;
+  score?: number;
   mode: "solo" | "team";
   seat: string | null;
   team_id: string | null;
@@ -182,7 +179,6 @@ export type AnswerFeedback = {
   explanation: string;
   points: number;
   total_score: number;
-  clue?: EscapeClue | null;
   door_opened?: boolean;
   item_gained?: string | null;
   room_ready?: boolean;

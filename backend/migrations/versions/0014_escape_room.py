@@ -67,6 +67,12 @@ def upgrade() -> None:
         sa.Column("inventory", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
         sa.Column("door_attempts", sa.Integer(), nullable=False, server_default="0"),
         sa.Column(
+            "room_attempts",
+            postgresql.JSONB(astext_type=sa.Text()),
+            nullable=False,
+            server_default="{}",
+        ),
+        sa.Column(
             "updated_at",
             sa.DateTime(timezone=True),
             server_default=sa.func.now(),
@@ -83,6 +89,7 @@ def upgrade() -> None:
         ),
         sa.Column("player_id", sa.Uuid(), primary_key=True),
         sa.Column("player_name", sa.String(length=40), nullable=False),
+        sa.Column("secret", sa.String(length=64), nullable=True),
         sa.Column(
             "team_id",
             sa.Uuid(),
@@ -100,6 +107,9 @@ def upgrade() -> None:
             sa.DateTime(timezone=True),
             server_default=sa.func.now(),
             nullable=False,
+        ),
+        sa.UniqueConstraint(
+            "game_id", "team_id", "seat", name="uq_player_state_seat"
         ),
     )
 

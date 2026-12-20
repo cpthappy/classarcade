@@ -51,7 +51,7 @@ class GameCreate(_ApiModel):
     )
     topic: str = Field(min_length=3, max_length=200)
     grade_level: str = Field(min_length=1, max_length=50)
-    question_count: int = Field(default=5, ge=1, le=10)
+    question_count: int = Field(default=5, ge=1, le=24)
     content_language: LanguageCode
     ui_language: LanguageCode
     difficulty: Difficulty = "medium"
@@ -118,6 +118,8 @@ class GameCreate(_ApiModel):
                 raise ValueError("mode und team_size gehören nur zu escape_room")
             if self.room_count != 3:
                 raise ValueError("room_count gehört nur zu escape_room")
+            if self.question_count > 10:
+                raise ValueError("question_count darf höchstens 10 sein")
         elif self.mode == "team":
             if self.team_size is None:
                 raise ValueError("escape_room team braucht team_size 2 oder 3")
@@ -274,12 +276,6 @@ class GivenPoint(_ApiModel):
         return value
 
 
-class GivenCode(_ApiModel):
-    """Türcode im Escape Room Gruppenmodus."""
-
-    code: str = Field(min_length=1, max_length=12)
-
-
 GivenAnswer = (
     GivenIndex
     | GivenIndices
@@ -290,7 +286,6 @@ GivenAnswer = (
     | GivenBlanks
     | GivenRight
     | GivenPoint
-    | GivenCode
 )
 
 
@@ -298,6 +293,7 @@ class AnswerSubmit(_ApiModel):
     game_id: UUID
     player_id: UUID
     player_name: str = Field(min_length=1, max_length=40)
+    state_token: str | None = Field(default=None, max_length=128)
     item_ref: str = Field(
         pattern=r"^(?:[qp][1-9][0-9]*|r[1-9]_(?:puzzle|q[1-9][0-9]*))$",
         max_length=10,
@@ -318,12 +314,14 @@ class EscapeState(_ApiModel):
 
     game_id: UUID
     player_id: UUID
+    state_token: str | None = None
     mode: EscapeMode = "solo"
     seat: str | None = None
     team_id: UUID | None = None
     team_code: str | None = None
     team_size: int | None = None
     current_room: str = "r1"
+    score: int = 0
     unlocked_rooms: list[str] = Field(default_factory=lambda: ["r1"])
     solved_items: list[str] = Field(default_factory=list)
     released_seats: list[str] = Field(default_factory=list)
@@ -339,12 +337,14 @@ class EscapeState(_ApiModel):
 class TeamCreate(_ApiModel):
     player_id: UUID
     player_name: str = Field(min_length=1, max_length=40)
+    state_token: str | None = Field(default=None, max_length=128)
 
 
 class TeamJoin(_ApiModel):
     player_id: UUID
     player_name: str = Field(min_length=1, max_length=40)
-    code: str = Field(min_length=4, max_length=12)
+    state_token: str | None = Field(default=None, max_length=128)
+    code: str = Field(min_length=6, max_length=6, pattern=r"^[A-Za-z0-9]{6}$")
 
 
 class TeamView(_ApiModel):
@@ -358,6 +358,7 @@ class TeamView(_ApiModel):
 
 class ReleaseSeat(_ApiModel):
     player_id: UUID
+    state_token: str | None = Field(default=None, max_length=128)
     seat: str = Field(pattern=r"^[ABC]$")
 
 
@@ -593,9 +594,6 @@ class ResultEscapeTeam(_ApiModel):
 
 class ResultEscapeQuestion(_ApiModel):
     item_ref: str
-    seat: str | None = None
-    clue_value: str | None = None
-    clue_text: str | None = None
     question: ResultQuestion
 
 

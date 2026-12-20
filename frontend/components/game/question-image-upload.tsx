@@ -6,7 +6,14 @@ import { Button } from "@/components/ui/button";
 import { FileDrop } from "@/components/ui/file-drop";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { acceptLanguageHeader } from "@/lib/api";
 import { formatBytes } from "@/lib/format-bytes";
+import { useI18n } from "@/lib/i18n/context";
+import {
+  resolveLocalText,
+  type LocalText,
+} from "@/lib/i18n/local-text";
+import type { MessageKey } from "@/lib/i18n/translate";
 import type { ApiErrorBody } from "@/lib/play-types";
 
 import styles from "./question-image-upload.module.css";
@@ -15,13 +22,6 @@ const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const ACCEPTED_ATTRIBUTE = ACCEPTED_TYPES.join(",");
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 const MAX_ALT_LENGTH = 300;
-const MESSAGE_TOO_LARGE =
-  "Das Bild ist zu groß. Erlaubt sind höchstens 2 MB. Wähle ein kleineres Bild.";
-const MESSAGE_INVALID_TYPE =
-  "Dieses Dateiformat können wir nicht verwenden. Wähle ein Bild als JPEG, PNG oder WebP.";
-const MESSAGE_GENERIC = "Das Bild konnte nicht hochgeladen werden. Versuch es noch einmal.";
-const MESSAGE_CONNECTION =
-  "Die Verbindung war kurz weg. Das Bild wurde nicht hochgeladen. Versuch es nochmal.";
 
 type UploadedImage = {
   image_url: string;
@@ -47,35 +47,14 @@ type QuestionImageUploadProps = {
   onStale?: () => void;
 };
 
-function fileError(file: File): string | null {
+function fileError(file: File): MessageKey | null {
   if (!ACCEPTED_TYPES.includes(file.type)) {
-    return MESSAGE_INVALID_TYPE;
+    return "imageUpload.invalidType";
   }
   if (file.size > MAX_IMAGE_BYTES) {
-    return MESSAGE_TOO_LARGE;
+    return "imageUpload.tooLarge";
   }
   return null;
-}
-
-function errorMessage(code: string | undefined): string {
-  switch (code) {
-    case "image_too_large":
-      return MESSAGE_TOO_LARGE;
-    case "image_invalid":
-      return MESSAGE_INVALID_TYPE;
-    case "invalid_token":
-      return "Der Zugang zu diesem Spiel passt nicht. Öffne die Seite auf dem Gerät, auf dem du das Spiel angelegt hast, oder lade sie neu.";
-    case "game_not_ready":
-      return "Diese Frage wird noch erzeugt. Versuch es gleich noch einmal.";
-    case "question_not_found":
-      return "Diese Frage gibt es nicht mehr. Lade die Vorschau neu.";
-    case "game_expired":
-      return "Dieses Spiel ist nicht mehr verfügbar. Lege ein neues Spiel an.";
-    case "game_closed":
-      return "Dieses Spiel wurde beendet. Die Auswertung bleibt lesbar.";
-    default:
-      return MESSAGE_GENERIC;
-  }
 }
 
 export function QuestionImageUpload({
@@ -89,14 +68,15 @@ export function QuestionImageUpload({
   onUploaded,
   onStale,
 }: QuestionImageUploadProps) {
+  const { locale, t } = useI18n();
   const altInputId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [alt, setAlt] = useState(currentImageAlt ?? "");
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const [error, setError] = useState<LocalText | null>(null);
+  const [successKey, setSuccessKey] = useState<MessageKey | null>(null);
 
   useEffect(() => {
     setFile(null);
@@ -104,7 +84,7 @@ export function QuestionImageUpload({
     setUploading(false);
     setProgress(0);
     setError(null);
-    setSuccess(null);
+    setSuccessKey(null);
     // Nur beim Wechsel der Frage zurücksetzen, nicht bei jedem Tippen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId, ordinal]);
@@ -119,7 +99,7 @@ export function QuestionImageUpload({
 
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const selected = event.target.files?.[0] ?? null;
-    setSuccess(null);
+    setSuccessKey(null);
     setError(null);
 
     if (!selected) {
@@ -130,7 +110,7 @@ export function QuestionImageUpload({
     const problem = fileError(selected);
     if (problem) {
       setFile(null);
-      setError(problem);
+      setError({ key: problem });
       event.target.value = "";
       return;
     }
@@ -143,27 +123,27 @@ export function QuestionImageUpload({
       return;
     }
 
-    setSuccess(null);
+    setSuccessKey(null);
     setError(null);
 
     if (!file) {
-      setError("Wähle zuerst ein Bild aus.");
+      setError({ key: "imageUpload.chooseFirst" });
       return;
     }
 
     const problem = fileError(file);
     if (problem) {
-      setError(problem);
+      setError({ key: problem });
       return;
     }
 
     const cleanAlt = alt.trim();
     if (!cleanAlt) {
-      setError("Bitte gib einen Alternativtext an, der das Bild beschreibt.");
+      setError({ key: "imageUpload.altRequired" });
       return;
     }
     if (cleanAlt.length > MAX_ALT_LENGTH) {
-      setError("Der Alternativtext darf höchstens 300 Zeichen lang sein. Kürze ihn bitte.");
+      setError({ key: "imageUpload.altTooLong" });
       return;
     }
 
@@ -173,6 +153,7 @@ export function QuestionImageUpload({
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `/api/games/${gameId}/questions/${ordinal}/image`);
     xhr.setRequestHeader("authorization", `Bearer ${token}`);
+    xhr.setRequestHeader("Accept-Language", acceptLanguageHeader());
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total > 0) {
@@ -188,12 +169,12 @@ export function QuestionImageUpload({
         try {
           response = JSON.parse(xhr.responseText) as QuestionImageResponse;
         } catch {
-          setError(MESSAGE_GENERIC);
+          setError({ key: "imageUpload.generic" });
           return;
         }
 
         setProgress(100);
-        setSuccess("Bild gespeichert.");
+        setSuccessKey("imageUpload.saved");
         setFile(null);
         if (fileInputRef.current) {
           fileInputRef.current.value = "";
@@ -205,15 +186,19 @@ export function QuestionImageUpload({
         return;
       }
 
-      let code: string | undefined;
+      let message: string | undefined;
       try {
         const body = JSON.parse(xhr.responseText) as ApiErrorBody;
-        code = body.error?.code;
+        message = body.error?.message;
       } catch {
-        code = undefined;
+        message = undefined;
       }
 
-      setError(errorMessage(code));
+      setError(
+        message
+          ? { text: message }
+          : { key: "imageUpload.generic" },
+      );
       if (xhr.status === 404 || xhr.status === 410) {
         onStale?.();
       }
@@ -221,14 +206,12 @@ export function QuestionImageUpload({
 
     xhr.onerror = () => {
       setUploading(false);
-      setError(MESSAGE_CONNECTION);
+      setError({ key: "imageUpload.connection" });
     };
 
     xhr.onabort = () => {
       setUploading(false);
-      setError(
-        "Der Upload wurde abgebrochen. Das Bild wurde nicht hochgeladen. Versuch es nochmal.",
-      );
+      setError({ key: "imageUpload.aborted" });
     };
 
     const form = new FormData();
@@ -240,13 +223,13 @@ export function QuestionImageUpload({
   return (
     <div className={styles.upload}>
       <span className={styles.label}>
-        {currentImageUrl ? "Bild ersetzen" : "Eigenes Bild"}
+        {currentImageUrl
+          ? t("imageUpload.replaceLabel")
+          : t("imageUpload.customLabel")}
       </span>
 
       {isHotspot ? (
-        <p className={styles.hint}>
-          Das Bild erscheint zusätzlich zum Diagramm. Getippt wird weiter im Diagramm.
-        </p>
+        <p className={styles.hint}>{t("imageUpload.hotspotHint")}</p>
       ) : null}
 
       <FileDrop
@@ -254,33 +237,42 @@ export function QuestionImageUpload({
         accept={ACCEPTED_ATTRIBUTE}
         title={
           file
-            ? "Andere Datei wählen"
+            ? t("imageUpload.chooseAnother")
             : currentImageUrl
-              ? "Neues Bild auswählen"
-              : "Bild auswählen"
+              ? t("imageUpload.chooseNew")
+              : t("imageUpload.choose")
         }
-        hint="JPEG, PNG oder WebP, maximal 2 MB."
+        hint={t("imageUpload.hint")}
         disabled={disabled || uploading}
         onChange={handleFileChange}
-        file={file ? { name: file.name, sizeLabel: formatBytes(file.size) } : null}
+        file={
+          file
+            ? { name: file.name, sizeLabel: formatBytes(file.size, locale) }
+            : null
+        }
       />
 
       <Input
         id={altInputId}
-        label="Alternativtext"
+        label={t("imageUpload.altLabel")}
         value={alt}
         onChange={(event) => {
           setAlt(event.target.value);
           setError(null);
-          setSuccess(null);
+          setSuccessKey(null);
         }}
         maxLength={MAX_ALT_LENGTH}
-        placeholder="z. B. Skizze eines Blattes"
-        hint="Beschreibt das Bild für Screenreader. Pflichtfeld, höchstens 300 Zeichen."
+        placeholder={t("imageUpload.altPlaceholder")}
+        hint={t("imageUpload.altHint")}
         disabled={disabled || uploading}
       />
 
-      {uploading ? <Progress value={progress} label="Bild wird hochgeladen …" /> : null}
+      {uploading ? (
+        <Progress
+          value={progress}
+          label={t("imageUpload.uploadingProgress")}
+        />
+      ) : null}
 
       <Button
         variant="soft"
@@ -289,20 +281,20 @@ export function QuestionImageUpload({
         disabled={disabled || uploading}
       >
         {uploading
-          ? "Wird hochgeladen …"
+          ? t("imageUpload.uploadingButton")
           : currentImageUrl
-            ? "Bild ersetzen"
-            : "Bild hochladen"}
+            ? t("imageUpload.replaceButton")
+            : t("imageUpload.uploadButton")}
       </Button>
 
       {error ? (
         <p className={styles.error} role="alert">
-          {error}
+          {resolveLocalText(error, t)}
         </p>
       ) : null}
-      {success ? (
+      {successKey ? (
         <p className={styles.success} role="status">
-          {success}
+          {t(successKey)}
         </p>
       ) : null}
     </div>

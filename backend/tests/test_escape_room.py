@@ -42,8 +42,26 @@ def _solo_game_dict() -> dict:
     }
 
 
+TOKENS: dict[str, str] = {}
+
+
+def _remember_token(body: dict) -> None:
+    if not isinstance(body, dict):
+        return
+    state = body.get("state") if isinstance(body.get("state"), dict) else body
+    token = state.get("state_token")
+    player_id = state.get("player_id")
+    if token and player_id:
+        TOKENS[str(player_id)] = token
+
+
+def _state_token(player_id) -> dict:
+    token = TOKENS.get(str(player_id))
+    return {"state_token": token} if token else {}
+
+
 def _answer(client, game_id, player_id, item, given, name="Anna"):
-    return client.post(
+    response = client.post(
         "/answers",
         json={
             "game_id": str(game_id),
@@ -51,8 +69,22 @@ def _answer(client, game_id, player_id, item, given, name="Anna"):
             "player_name": name,
             "item_ref": item,
             "given": given,
+            **_state_token(player_id),
         },
     )
+    if response.status_code == 200:
+        _remember_token(response.json())
+    return response
+
+
+def _get_state(client, game_id, player_id, **params):
+    response = client.get(
+        f"/games/{game_id}/state",
+        params={"player_id": str(player_id), **_state_token(player_id), **params},
+    )
+    if response.status_code == 200:
+        _remember_token(response.json())
+    return response
 
 
 def _create_team(client, game_id, name="Anna"):
@@ -62,7 +94,9 @@ def _create_team(client, game_id, name="Anna"):
         json={"player_id": str(player_id), "player_name": name},
     )
     assert response.status_code == 201, response.text
-    return player_id, response.json()
+    body = response.json()
+    _remember_token(body)
+    return player_id, body
 
 
 def _join_team(client, game_id, code, name="Ben"):
@@ -72,7 +106,9 @@ def _join_team(client, game_id, code, name="Ben"):
         json={"player_id": str(player_id), "player_name": name, "code": code},
     )
     assert response.status_code == 200, response.text
-    return player_id, response.json()
+    body = response.json()
+    _remember_token(body)
+    return player_id, body
 
 
 # -- Schema ------------------------------------------------------------------
@@ -212,6 +248,12 @@ def test_cipher_loesung_darf_mehrere_woerter_haben() -> None:
     with pytest.raises(ValidationError):
         EscapeRoomGame.model_validate(data)
 
+    # Umlaute sind in Chiffre Lösungen nicht erlaubt, die Verschiebung ist ASCII.
+    data = _team_game_dict(2)
+    data["rooms"][1]["puzzle"]["answer"] = "GRÜN"
+    with pytest.raises(ValidationError):
+        EscapeRoomGame.model_validate(data)
+
     # Eine code-Lösung enthält keine Leerzeichen.
     data = _team_game_dict(2)
     data["rooms"][0]["puzzle"]["answer"] = "4 7"
@@ -283,10 +325,18 @@ def test_team_anlegen_beitreten_und_zustand(test_app) -> None:
 
     again = test_app.client.post(
         f"/games/{game_id}/teams",
-        json={"player_id": str(anna), "player_name": "Anna"},
+        json={"player_id": str(anna), "player_name": "Anna", **_state_token(anna)},
     )
     assert again.status_code == 201
     assert again.json()["team_id"] == created["team_id"]
+
+    # Ohne Token ist ein fremder Spielstand nicht lesbar und wird nicht umbenannt.
+    foreign_state = test_app.client.get(
+        f"/games/{game_id}/state", params={"player_id": str(anna)}
+    )
+    assert foreign_state.status_code == 403
+    assert foreign_state.json()["error"]["code"] == "state_forbidden"
+    assert _get_state(test_app.client, game_id, anna).json()["seat"] == "A"
 
     ben, joined = _join_team(test_app.client, game_id, created["code"].lower())
     assert joined["seat"] == "B"
@@ -316,9 +366,7 @@ def test_team_anlegen_beitreten_und_zustand(test_app) -> None:
 def test_state_vor_teambeitritt_und_fehlerfaelle(test_app) -> None:
     game_id, _ = test_app.create_game_row(game_type="escape_room")
     player_id = uuid4()
-    response = test_app.client.get(
-        f"/games/{game_id}/state", params={"player_id": str(player_id)}
-    )
+    response = _get_state(test_app.client, game_id, player_id)
     assert response.status_code == 200
     body = response.json()
     assert body["mode"] == "team"
@@ -412,9 +460,7 @@ def test_gemeinsames_raetsel_oeffnet_die_tuer_fuer_das_team(test_app) -> None:
     assert door["finished"] is False
 
     # Beide Mitglieder bekommen die Punkte und den Fortschritt.
-    anna_state = client.get(
-        f"/games/{game_id}/state", params={"player_id": str(anna)}
-    ).json()
+    anna_state = _get_state(client, game_id, anna).json()
     assert anna_state["current_room"] == "r2"
     assert anna_state["members"][0]["solved_count"] == 1
     assert anna_state["members"][1]["solved_count"] == 1
@@ -463,14 +509,14 @@ def test_sitz_freigeben_zeigt_hinweise_des_sitzes(test_app) -> None:
 
     own = client.post(
         f"/games/{game_id}/teams/release-seat",
-        json={"player_id": str(anna), "seat": "A"},
+        json={"player_id": str(anna), "seat": "A", **_state_token(anna)},
     )
     assert own.status_code == 409
     assert own.json()["error"]["code"] == "own_seat"
 
     released = client.post(
         f"/games/{game_id}/teams/release-seat",
-        json={"player_id": str(anna), "seat": "B"},
+        json={"player_id": str(anna), "seat": "B", **_state_token(anna)},
     )
     assert released.status_code == 200
     assert released.json()["released_seats"] == ["B"]
@@ -710,9 +756,7 @@ def test_solo_escape_room_oeffnet_tueren_automatisch(test_app) -> None:
     )
     player_id = uuid4()
 
-    state = client.get(
-        f"/games/{game_id}/state", params={"player_id": str(player_id)}
-    ).json()
+    state = _get_state(client, game_id, player_id).json()
     assert state["mode"] == "solo"
     assert state["seat"] is None
     assert len(state["game"]["rooms"][0]["questions"]) == 2
@@ -720,6 +764,9 @@ def test_solo_escape_room_oeffnet_tueren_automatisch(test_app) -> None:
 
     first = _answer(client, game_id, player_id, "r1_q1", {"index": 2})
     assert first.json()["door_opened"] is False
+    assert first.json()["state"]["score"] == 1
+    reloaded = _get_state(client, game_id, player_id).json()
+    assert reloaded["score"] == 1
 
     second = _answer(client, game_id, player_id, "r1_q2", {"index": 2})
     body = second.json()
@@ -808,3 +855,218 @@ def test_escape_room_mit_gewaehlter_raumzahl(test_app) -> None:
     data["rooms"] = data["rooms"][:2]
     with pytest.raises(ValidationError):
         EscapeRoomGame.model_validate(data)
+
+def test_solo_falsche_antwort_verraet_nichts(test_app) -> None:
+    client = test_app.client
+    game_id, _ = test_app.create_game_row(
+        game_type="escape_room", escape_mode="solo"
+    )
+    player_id = uuid4()
+    _get_state(client, game_id, player_id)
+
+    wrong = _answer(client, game_id, player_id, "r1_q1", {"index": 0})
+    assert wrong.status_code == 200
+    body = wrong.json()
+    assert body["correct"] is False
+    assert body["correct_index"] is None
+    assert body["correct_indices"] is None
+    assert body["explanation"] == "Das ist noch nicht richtig. Versuch es noch einmal."
+    assert body["points"] == 0
+    assert "Erklärung Raum" not in str(body)
+
+    retry = _answer(client, game_id, player_id, "r1_q1", {"index": 2})
+    assert retry.status_code == 200
+    assert retry.json()["correct"] is True
+    assert retry.json()["correct_index"] == 2
+
+
+def test_geloestes_raetsel_lehnt_andere_antwort_ab(test_app) -> None:
+    client = test_app.client
+    game_id, _ = test_app.create_game_row(game_type="escape_room")
+    anna, created = _create_team(client, game_id)
+    ben, _ = _join_team(client, game_id, created["code"])
+
+    opened = _answer(client, game_id, anna, "r1_puzzle", {"text": "47"})
+    assert opened.status_code == 200
+    again = _answer(client, game_id, ben, "r1_puzzle", {"text": "00"})
+    assert again.status_code == 409
+    assert again.json()["error"]["code"] == "answer_already_submitted"
+
+
+def test_spaeter_beitritt_setzt_fortschritt_nicht_zurueck(test_app) -> None:
+    client = test_app.client
+    game_id, token = test_app.create_game_row(
+        game_type="escape_room", team_size=3
+    )
+    anna, created = _create_team(client, game_id, "Anna")
+    _join_team(client, game_id, created["code"], "Ben")
+
+    opened = _answer(client, game_id, anna, "r1_puzzle", {"text": "47"})
+    assert opened.json()["state"]["current_room"] == "r2"
+
+    cleo, joined = _join_team(client, game_id, created["code"], "Cleo")
+    assert joined["seat"] == "C"
+    assert joined["state"]["current_room"] == "r2"
+
+    again = _answer(client, game_id, cleo, "r1_puzzle", {"text": "47"})
+    assert again.status_code == 200
+    assert again.json()["state"]["current_room"] == "r2"
+    assert again.json()["door_opened"] is False
+
+    view = client.get(f"/results/{token}").json()
+    anna_answers = next(
+        player["answers"] for player in view["players"] if player["player_name"] == "Anna"
+    )
+    puzzle_answer = next(
+        entry for entry in anna_answers if entry["ordinal"] == 19
+    )
+    assert puzzle_answer["given_text"] == "47"
+
+
+def test_sitz_freigeben_gibt_sitz_wieder_frei(test_app) -> None:
+    client = test_app.client
+    game_id, _ = test_app.create_game_row(game_type="escape_room")
+    anna, created = _create_team(client, game_id, "Anna")
+    ben, _ = _join_team(client, game_id, created["code"], "Ben")
+
+    released = client.post(
+        f"/games/{game_id}/teams/release-seat",
+        json={"player_id": str(anna), "seat": "B", **_state_token(anna)},
+    )
+    assert released.status_code == 200
+    body = released.json()
+    assert body["released_seats"] == ["B"]
+    assert body["members"][1]["occupied"] is False
+
+    blocked = _answer(client, game_id, ben, "r1_puzzle", {"text": "47"})
+    assert blocked.status_code == 409
+    assert blocked.json()["error"]["code"] == "team_required"
+
+    cleo, rejoined = _join_team(client, game_id, created["code"], "Cleo")
+    assert rejoined["seat"] == "B"
+    assert rejoined["state"]["released_seats"] == []
+
+
+def test_fehlversuche_zaehlen_je_raum(test_app) -> None:
+    client = test_app.client
+    game_id, token = test_app.create_game_row(game_type="escape_room")
+    anna, created = _create_team(client, game_id)
+    ben, _ = _join_team(client, game_id, created["code"])
+
+    first = _answer(client, game_id, anna, "r1_puzzle", {"text": "00"})
+    second = _answer(client, game_id, ben, "r1_puzzle", {"text": "01"})
+    assert first.json()["state"]["door_attempts"] == 1
+    assert second.json()["state"]["door_attempts"] == 2
+
+    opened = _answer(client, game_id, anna, "r1_puzzle", {"text": "47"})
+    assert opened.json()["state"]["current_room"] == "r2"
+    assert opened.json()["state"]["door_attempts"] == 0
+
+    wrong_r2 = _answer(client, game_id, anna, "r2_puzzle", {"text": "XXX"})
+    assert wrong_r2.json()["state"]["door_attempts"] == 1
+
+    view = client.get(f"/results/{token}").json()
+    team = view["escape_teams"][0]
+    assert team["door_attempts"] == 3
+
+
+def test_escape_endpunkte_fehlerfaelle(test_app) -> None:
+    client = test_app.client
+    game_id, _ = test_app.create_game_row(game_type="escape_room")
+    anna, created = _create_team(client, game_id, "Anna")
+    ben, _ = _join_team(client, game_id, created["code"], "Ben")
+
+    # Fremde player_id ohne Token wird abgelehnt.
+    foreign = client.post(
+        f"/games/{game_id}/teams/join",
+        json={"player_id": str(anna), "player_name": "X", "code": created["code"]},
+    )
+    assert foreign.status_code == 403
+    assert foreign.json()["error"]["code"] == "state_forbidden"
+
+    # Falsches Token auf /answers.
+    bad_token = client.post(
+        "/answers",
+        json={
+            "game_id": str(game_id),
+            "player_id": str(anna),
+            "player_name": "Anna",
+            "state_token": "falsch",
+            "item_ref": "r1_puzzle",
+            "given": {"text": "47"},
+        },
+    )
+    assert bad_token.status_code == 403
+
+    # Schon in einem anderen Team.
+    other_id, other = _create_team(client, game_id, "Other")
+    already = client.post(
+        f"/games/{game_id}/teams/join",
+        json={
+            "player_id": str(ben),
+            "player_name": "Ben",
+            "code": other["code"],
+            **_state_token(ben),
+        },
+    )
+    assert already.status_code == 409
+    assert already.json()["error"]["code"] == "already_in_team"
+
+    # Sitz außerhalb der Teamgröße.
+    seat = client.post(
+        f"/games/{game_id}/teams/release-seat",
+        json={"player_id": str(anna), "seat": "C", **_state_token(anna)},
+    )
+    assert seat.status_code == 404
+    assert seat.json()["error"]["code"] == "seat_not_found"
+
+    # Teamcode hat immer sechs Zeichen.
+    short_code = client.post(
+        f"/games/{game_id}/teams/join",
+        json={"player_id": str(uuid4()), "player_name": "Cleo", "code": "ABCD"},
+    )
+    assert short_code.status_code == 422
+
+
+def test_anlegen_mit_vielen_raeumen_und_quiz_grenze(test_app) -> None:
+    client = test_app.client
+    solo = client.post(
+        "/games",
+        json={
+            "type": "escape_room",
+            "mode": "solo",
+            "room_count": 6,
+            "question_count": 12,
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "content_language": "de",
+            "ui_language": "de",
+        },
+    )
+    assert solo.status_code == 201, solo.text
+    team = client.post(
+        "/games",
+        json={
+            "type": "escape_room",
+            "mode": "team",
+            "team_size": 3,
+            "room_count": 6,
+            "question_count": 18,
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "content_language": "de",
+            "ui_language": "de",
+        },
+    )
+    assert team.status_code == 201, team.text
+    too_many = client.post(
+        "/games",
+        json={
+            "topic": "Photosynthese",
+            "grade_level": "Klasse 7",
+            "question_count": 11,
+            "content_language": "de",
+            "ui_language": "de",
+        },
+    )
+    assert too_many.status_code == 422

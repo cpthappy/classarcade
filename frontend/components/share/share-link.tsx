@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n/context";
 
 import styles from "./share-link.module.css";
 
@@ -11,6 +12,7 @@ type ShareLinkProps = {
 };
 
 export function ShareLink({ url }: ShareLinkProps) {
+  const { t } = useI18n();
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
 
   async function copy() {
@@ -26,12 +28,19 @@ export function ShareLink({ url }: ShareLinkProps) {
   return (
     <div className={styles.wrap}>
       <div className={styles.row}>
-        <input className={styles.input} value={url} readOnly aria-label="Teilen Link" />
-        <Button onClick={copy}>{state === "copied" ? "Kopiert" : "Kopieren"}</Button>
+        <input
+          className={styles.input}
+          value={url}
+          readOnly
+          aria-label={t("share.linkAria")}
+        />
+        <Button onClick={copy}>
+          {state === "copied" ? t("share.copied") : t("share.copy")}
+        </Button>
       </div>
       {state === "failed" ? (
         <p className={styles.failed} role="status">
-          Kopieren ging nicht. Markiere den Link und kopiere ihn von Hand.
+          {t("share.copyFailedShare")}
         </p>
       ) : null}
     </div>

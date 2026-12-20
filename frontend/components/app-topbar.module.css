@@ -34,6 +34,7 @@
   font-size: 1.05rem;
   font-weight: 800;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .mark {
@@ -51,4 +52,14 @@
 
 .spacer {
   flex: 1;
+}
+
+@media (max-width: 420px) {
+  .bar {
+    gap: var(--s-2);
+  }
+
+  .brand {
+    font-size: 0.95rem;
+  }
 }

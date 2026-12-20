@@ -1,90 +1,86 @@
+"use client";
+
 import Link from "next/link";
 
 import {
   IconChevronRight,
   IconDoor,
   IconExam,
+  IconHomework,
   IconPlus,
   IconQuiz,
 } from "@/components/icons";
+import { useI18n } from "@/lib/i18n/context";
 import { getMode } from "@/lib/modes";
 
 import styles from "./page.module.css";
 
 const quiz = getMode("quiz");
 const exam = getMode("probeklausuren");
+const homework = getMode("hausaufgaben");
 const escape = getMode("escape_room");
 
+const MODE_CARDS = [
+  { mode: quiz, Icon: IconQuiz, iconClassName: styles.modeIcon },
+  {
+    mode: exam,
+    Icon: IconExam,
+    iconClassName: `${styles.modeIcon} ${styles.examIcon}`,
+  },
+  {
+    mode: homework,
+    Icon: IconHomework,
+    iconClassName: `${styles.modeIcon} ${styles.homeworkIcon}`,
+  },
+  {
+    mode: escape,
+    Icon: IconDoor,
+    iconClassName: `${styles.modeIcon} ${styles.escapeIcon}`,
+  },
+];
+
 export default function Home() {
+  const { t } = useI18n();
+
   return (
     <div className={styles.page}>
       <section className={styles.hero} aria-labelledby="start-title">
-        <span className={styles.eyebrow}>Für Lehrkräfte</span>
-        <h1 id="start-title">Ein Thema rein, ein Spiel raus.</h1>
-        <p className={styles.lead}>
-          Thema und Klassenstufe eingeben, in Sekunden steht ein spielbares Quiz für deine
-          Klasse. Die Klasse kommt per Link oder QR Code hinein, ohne Konto und ohne
-          Vorbereitung.
-        </p>
+        <span className={styles.eyebrow}>{t("home.eyebrow")}</span>
+        <h1 id="start-title">{t("home.title")}</h1>
+        <p className={styles.lead}>{t("home.lead")}</p>
         <div className={styles.actions}>
           <Link className={styles.primary} href="/create">
             <IconPlus />
-            Neues Spiel erzeugen
+            {t("home.primary")}
           </Link>
-          <span className={styles.hint}>Erste Frage in unter 3 Sekunden.</span>
+          <span className={styles.hint}>{t("home.hint")}</span>
         </div>
       </section>
 
       <section className={styles.modes} aria-labelledby="modes-title">
         <div className={styles.modesHead}>
-          <h2 id="modes-title">Welcher Modus passt zur Stunde?</h2>
-          <p className={styles.modesLead}>
-            Beide Modi laufen am Handy und liefern dir danach eine Auswertung für die Klasse.
-          </p>
+          <h2 id="modes-title">{t("home.modesTitle")}</h2>
+          <p className={styles.modesLead}>{t("home.modesLead")}</p>
         </div>
 
         <div className={styles.grid}>
-          <Link className={styles.modeCard} href={quiz.href}>
-            <span className={styles.modeIcon} aria-hidden="true">
-              <IconQuiz />
-            </span>
-            <span className={styles.modeText}>
-              <span className={styles.modeName}>{quiz.name}</span>
-              <span className={styles.modeDescription}>{quiz.description}</span>
-              <span className={styles.modeDetail}>{quiz.detail}</span>
-            </span>
-            <span className={styles.modeArrow} aria-hidden="true">
-              <IconChevronRight />
-            </span>
-          </Link>
-
-          <Link className={styles.modeCard} href={exam.href}>
-            <span className={`${styles.modeIcon} ${styles.examIcon}`} aria-hidden="true">
-              <IconExam />
-            </span>
-            <span className={styles.modeText}>
-              <span className={styles.modeName}>{exam.name}</span>
-              <span className={styles.modeDescription}>{exam.description}</span>
-              <span className={styles.modeDetail}>{exam.detail}</span>
-            </span>
-            <span className={styles.modeArrow} aria-hidden="true">
-              <IconChevronRight />
-            </span>
-          </Link>
-
-          <Link className={styles.modeCard} href={escape.href}>
-            <span className={styles.modeIcon} aria-hidden="true">
-              <IconDoor />
-            </span>
-            <span className={styles.modeText}>
-              <span className={styles.modeName}>{escape.name}</span>
-              <span className={styles.modeDescription}>{escape.description}</span>
-              <span className={styles.modeDetail}>{escape.detail}</span>
-            </span>
-            <span className={styles.modeArrow} aria-hidden="true">
-              <IconChevronRight />
-            </span>
-          </Link>
+          {MODE_CARDS.map(({ mode, Icon, iconClassName }) => (
+            <Link key={mode.id} className={styles.modeCard} href={mode.href}>
+              <span className={iconClassName} aria-hidden="true">
+                <Icon />
+              </span>
+              <span className={styles.modeText}>
+                <span className={styles.modeName}>{t(mode.nameKey)}</span>
+                <span className={styles.modeDescription}>
+                  {t(mode.descriptionKey)}
+                </span>
+                <span className={styles.modeDetail}>{t(mode.detailKey)}</span>
+              </span>
+              <span className={styles.modeArrow} aria-hidden="true">
+                <IconChevronRight />
+              </span>
+            </Link>
+          ))}
         </div>
       </section>
     </div>

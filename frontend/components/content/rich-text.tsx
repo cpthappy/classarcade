@@ -1,9 +1,13 @@
+"use client";
+
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
+
+import { useI18n } from "@/lib/i18n/context";
 
 import styles from "./rich-text.module.css";
 
@@ -48,7 +52,7 @@ export function safeUrl(url: string): string {
   return "";
 }
 
-function buildComponents(inline: boolean): Components {
+function buildComponents(inline: boolean, imageFallback: string): Components {
   const paragraph = inline
     ? ({ children }: ComponentPropsWithoutRef<"span">) => (
         <span className={styles.paragraphInline}>{children}</span>
@@ -126,7 +130,9 @@ function buildComponents(inline: boolean): Components {
     ),
     hr: () => <hr className={styles.hr} />,
     // Keine externen Bild Anfragen: statt img nur der Alternativtext.
-    img: ({ alt }) => <span className={styles.imageFallback}>{alt || "Bild"}</span>,
+    img: ({ alt }) => (
+      <span className={styles.imageFallback}>{alt || imageFallback}</span>
+    ),
   };
 }
 
@@ -136,6 +142,8 @@ export function RichText({
   inline = false,
   className,
 }: RichTextProps) {
+  const { t } = useI18n();
+
   if (format === "plain") {
     const classes = [styles.plain, inline ? styles.plainInline : "", className]
       .filter(Boolean)
@@ -151,7 +159,7 @@ export function RichText({
     <ReactMarkdown
       remarkPlugins={[remarkMath, remarkGfm, remarkBreaks]}
       rehypePlugins={[[rehypeKatex, { throwOnError: false, strict: "ignore" }]]}
-      components={buildComponents(inline)}
+      components={buildComponents(inline, t("common.imageFallback"))}
       urlTransform={safeUrl}
     >
       {text}

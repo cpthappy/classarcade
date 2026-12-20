@@ -6,7 +6,12 @@ import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Answer, type AnswerState } from "@/components/ui/answer";
 import { Button } from "@/components/ui/button";
-import { sameNumberOrder, saveAnswerLabel } from "@/lib/answer-utils";
+import {
+  pendingAnswerLabel,
+  sameNumberOrder,
+  saveAnswerLabel,
+} from "@/lib/answer-utils";
+import { useI18n } from "@/lib/i18n/context";
 import type { AnswerGiven } from "@/lib/play-types";
 import type { RendererProps } from "@/lib/renderers";
 
@@ -29,6 +34,7 @@ export function MultiSelectQuestion({
   onContinue,
   onDraftChange,
 }: RendererProps) {
+  const { t } = useI18n();
   const headingId = useId();
   const isEnd = feedbackMode === "end";
   const [selected, setSelected] = useState<number[]>(() =>
@@ -82,13 +88,13 @@ export function MultiSelectQuestion({
 
   const hint = isEnd
     ? selected.length < 2
-      ? "Wähle mindestens zwei Antworten aus."
+      ? t("question.multiSelect.chooseTwo")
       : isSaved
-        ? "Deine Auswahl ist gespeichert."
-        : "Tippe auf Antwort speichern, wenn deine Auswahl passt."
+        ? t("question.multiSelect.saved")
+        : t("question.multiSelect.saveHint")
     : selected.length < 2
-      ? "Wähle mindestens zwei Antworten aus."
-      : "Tippe auf Absenden, wenn deine Auswahl passt.";
+      ? t("question.multiSelect.chooseTwo")
+      : t("question.multiSelect.submitHint");
 
   return (
     <section className={styles.quiz} aria-labelledby={headingId}>
@@ -99,10 +105,14 @@ export function MultiSelectQuestion({
       <QuestionImage src={question.image_url} alt={question.image_alt} />
 
       <p className={styles.instruction}>
-        Mehrere Antworten sind möglich. Wähle mindestens zwei.
+        {t("question.multiSelect.instruction")}
       </p>
 
-      <div className={styles.options} role="group" aria-label="Antwortmöglichkeiten">
+      <div
+        className={styles.options}
+        role="group"
+        aria-label={t("play.answerOptions")}
+      >
         {question.options.map((option, index) => {
           let state: AnswerState = "idle";
           const isChosen = chosen.includes(index);
@@ -128,10 +138,14 @@ export function MultiSelectQuestion({
             >
               <RichText text={option} format={question.format} inline />
               {state === "correct" ? (
-                <span className={`${shared.mark} ${shared.markGood}`}>Richtig</span>
+                <span className={`${shared.mark} ${shared.markGood}`}>
+                  {t("common.correct")}
+                </span>
               ) : null}
               {state === "wrong" ? (
-                <span className={`${shared.mark} ${shared.markBad}`}>Falsch</span>
+                <span className={`${shared.mark} ${shared.markBad}`}>
+                  {t("common.incorrect")}
+                </span>
               ) : null}
             </Answer>
           );
@@ -141,17 +155,20 @@ export function MultiSelectQuestion({
       {feedback ? null : (
         <div className={styles.submitRow}>
           <span className={styles.count} aria-live="polite">
-            {selected.length} ausgewählt
+            {t("question.multiSelect.selected", { count: selected.length })}
           </span>
           <Button
             variant={isEnd ? "ghost" : "primary"}
             className={styles.submit}
+            loading={pending}
             disabled={pending || selected.length < 2 || isSaved}
             onClick={submit}
           >
-            {isEnd
-              ? saveAnswerLabel(isSaved, savedIndices !== null)
-              : "Absenden"}
+            {pending
+              ? pendingAnswerLabel(isEnd, t)
+              : isEnd
+                ? saveAnswerLabel(isSaved, savedIndices !== null, t)
+                : t("common.submitAnswer")}
           </Button>
         </div>
       )}

@@ -1,6 +1,11 @@
+"use client";
+
 import Link from "next/link";
 
+import { useI18n } from "@/lib/i18n/context";
+
 import { IconMenu } from "./icons";
+import { LanguageToggle } from "./language-toggle";
 import { ThemeToggle } from "./theme-toggle";
 
 import styles from "./app-topbar.module.css";
@@ -11,6 +16,8 @@ type AppTopbarProps = {
 };
 
 export function AppTopbar({ expanded, onToggle }: AppTopbarProps) {
+  const { t } = useI18n();
+
   return (
     <header className={styles.bar}>
       <button
@@ -19,12 +26,12 @@ export function AppTopbar({ expanded, onToggle }: AppTopbarProps) {
         onClick={onToggle}
         aria-expanded={expanded}
         aria-controls="app-sidebar"
-        aria-label={expanded ? "Navigation schließen" : "Navigation öffnen"}
+        aria-label={t(expanded ? "nav.closeNavigation" : "nav.openNavigation")}
       >
         <IconMenu />
       </button>
 
-      <Link href="/" className={styles.brand} aria-label="Class Arcade, Startseite">
+      <Link href="/" className={styles.brand} aria-label={t("nav.brandLabel")}>
         <span className={styles.mark} aria-hidden="true">
           CA
         </span>
@@ -32,6 +39,7 @@ export function AppTopbar({ expanded, onToggle }: AppTopbarProps) {
       </Link>
 
       <div className={styles.spacer} />
+      <LanguageToggle />
       <ThemeToggle />
     </header>
   );

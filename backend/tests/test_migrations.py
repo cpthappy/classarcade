@@ -24,6 +24,9 @@ def test_migration_0014_erzeugt_escape_room_tabellen(capsys) -> None:
     assert "ADD COLUMN room_count INTEGER" in sql
     assert "ADD COLUMN rooms JSONB" in sql
     assert "ADD COLUMN escape_exit JSONB" in sql
+    assert "room_attempts" in sql
+    assert "secret VARCHAR(64)" in sql
+    assert "uq_player_state_seat" in sql
     assert "version_num='0014'" in sql
 
 

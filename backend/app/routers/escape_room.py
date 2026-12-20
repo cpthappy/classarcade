@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_session
 from app.deps import load_game
 from app.errors import ApiError
-from app.models import Game, PlayerState, Team, TeamProgress
+from app.models import Answer, Game, PlayerState, Team, TeamProgress
 from app.views import escape_game
 from schemas.api import (
     EscapeState,
@@ -32,13 +32,40 @@ TEAM_CODE_LENGTH = 6
 SEAT_ORDER: tuple[SeatLetter, ...] = ("A", "B", "C")
 
 
+def _new_state_secret() -> str:
+    return secrets.token_urlsafe(24)
+
+
+def verify_state_token(state: PlayerState, token: str | None) -> None:
+    """Schützt einen bestehenden Spielstand vor fremdem Zugriff über player_id."""
+    if state.secret is None:
+        state.secret = _new_state_secret()
+        return
+    if not token or not secrets.compare_digest(state.secret, token):
+        raise ApiError(403, "state_forbidden", "escape_state_forbidden")
+
+
+async def _locked_player_state(
+    session: AsyncSession, game_id: UUID, player_id: UUID
+) -> PlayerState | None:
+    return (
+        await session.execute(
+            select(PlayerState)
+            .where(
+                PlayerState.game_id == game_id,
+                PlayerState.player_id == player_id,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+
+
 def require_escape_team(game: Game, escape: EscapeRoomGame) -> None:
     if game.type != "escape_room" or escape.mode != "team":
-        raise ApiError(
-            409, "mode_not_supported", "Dieses Spiel hat keinen Gruppenmodus."
-        )
+        raise ApiError(409, "mode_not_supported", "escape_no_team_mode")
     if game.status != "ready":
-        raise ApiError(409, "game_not_ready", "Das Spiel wird noch erzeugt.")
+        raise ApiError(409, "game_not_ready", "escape_not_ready")
 
 
 def seat_letters(escape: EscapeRoomGame) -> list[str]:
@@ -52,10 +79,6 @@ def room_ready_solo(room: EscapeRoom, solved: list[str]) -> bool:
     )
 
 
-def puzzle_solved(room: EscapeRoom, solved: list[str]) -> bool:
-    return f"r{room.ordinal}_puzzle" in solved
-
-
 def next_room(room: EscapeRoom, room_count: int) -> str:
     return "exit" if room.ordinal >= room_count else f"r{room.ordinal + 1}"
 
@@ -63,15 +86,17 @@ def next_room(room: EscapeRoom, room_count: int) -> str:
 async def ensure_player_state(
     session: AsyncSession, game: Game, player_id: UUID, player_name: str
 ) -> PlayerState:
-    state = await session.get(PlayerState, (game.id, player_id))
+    """Lädt oder legt den Zustand an; ein vorhandener Name wird nicht überschrieben."""
+    state = await _locked_player_state(session, game.id, player_id)
     if state is not None:
-        if player_name and state.player_name != player_name:
-            state.player_name = player_name
+        if state.secret is None:
+            state.secret = _new_state_secret()
         return state
     state = PlayerState(
         game_id=game.id,
         player_id=player_id,
         player_name=player_name or "Spieler",
+        secret=_new_state_secret(),
         current_room="r1",
         unlocked_rooms=["r1"],
         solved_items=[],
@@ -83,18 +108,46 @@ async def ensure_player_state(
             session.add(state)
             await session.flush()
     except IntegrityError:
-        fresh = await session.get(PlayerState, (game.id, player_id))
+        fresh = await _locked_player_state(session, game.id, player_id)
         if fresh is None:
             raise
+        if fresh.secret is None:
+            fresh.secret = _new_state_secret()
         return fresh
     return state
+
+
+async def _state_with_token(
+    session: AsyncSession,
+    game: Game,
+    player_id: UUID,
+    player_name: str,
+    token: str | None,
+) -> PlayerState:
+    existing = await _locked_player_state(session, game.id, player_id)
+    if existing is not None:
+        verify_state_token(existing, token)
+        return existing
+    return await ensure_player_state(session, game, player_id, player_name)
 
 
 async def _ensure_progress(
     session: AsyncSession, game_id: UUID, team_id: UUID
 ) -> TeamProgress:
-    progress = await session.get(TeamProgress, (game_id, team_id))
+    progress = (
+        await session.execute(
+            select(TeamProgress)
+            .where(
+                TeamProgress.game_id == game_id,
+                TeamProgress.team_id == team_id,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
     if progress is not None:
+        if progress.room_attempts is None:
+            progress.room_attempts = {}
         return progress
     progress = TeamProgress(
         game_id=game_id,
@@ -105,34 +158,46 @@ async def _ensure_progress(
         released_seats=[],
         inventory=[],
         door_attempts=0,
+        room_attempts={},
     )
     try:
         async with session.begin_nested():
             session.add(progress)
             await session.flush()
     except IntegrityError:
-        fresh = await session.get(TeamProgress, (game_id, team_id))
+        fresh = (
+            await session.execute(
+                select(TeamProgress)
+                .where(
+                    TeamProgress.game_id == game_id,
+                    TeamProgress.team_id == team_id,
+                )
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        ).scalar_one_or_none()
         if fresh is None:
             raise
+        if fresh.room_attempts is None:
+            fresh.room_attempts = {}
         return fresh
     return progress
 
 
 async def _team_members(
-    session: AsyncSession, game_id: UUID, team_id: UUID
+    session: AsyncSession,
+    game_id: UUID,
+    team_id: UUID,
+    *,
+    lock: bool = False,
 ) -> list[PlayerState]:
-    return list(
-        (
-            await session.execute(
-                select(PlayerState).where(
-                    PlayerState.game_id == game_id,
-                    PlayerState.team_id == team_id,
-                )
-            )
-        )
-        .scalars()
-        .all()
+    query = select(PlayerState).where(
+        PlayerState.game_id == game_id,
+        PlayerState.team_id == team_id,
     )
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    return list((await session.execute(query)).scalars().all())
 
 
 def _members_view(
@@ -157,6 +222,20 @@ def _members_view(
     return result
 
 
+async def _player_score(
+    session: AsyncSession, game_id: UUID, player_id: UUID
+) -> int:
+    rows = (
+        await session.execute(
+            select(Answer.points).where(
+                Answer.game_id == game_id,
+                Answer.player_id == player_id,
+            )
+        )
+    ).scalars().all()
+    return sum(rows)
+
+
 async def build_escape_state(
     session: AsyncSession,
     game: Game,
@@ -171,10 +250,15 @@ async def build_escape_state(
         progress = await _ensure_progress(session, game.id, state.team_id)
         members = await _team_members(session, game.id, state.team_id)
         current_room = progress.current_room
-        ready = current_room == "exit"
+        room_attempts = progress.room_attempts or {}
+        current_attempts = (
+            0 if current_room == "exit" else int(room_attempts.get(current_room, 0))
+        )
         return EscapeState(
             game_id=game.id,
             player_id=state.player_id,
+            state_token=state.secret,
+            score=await _player_score(session, game.id, state.player_id),
             mode="team",
             seat=state.seat,
             team_id=state.team_id,
@@ -185,9 +269,9 @@ async def build_escape_state(
             solved_items=list(progress.solved_items or []),
             released_seats=list(progress.released_seats or []),
             inventory=list(progress.inventory or []),
-            attempts=dict(state.attempts or {}),
-            door_attempts=progress.door_attempts,
-            room_ready=ready,
+            attempts={},
+            door_attempts=current_attempts,
+            room_ready=current_room == "exit",
             finished=current_room == "exit",
             members=_members_view(escape, progress, members),
             game=(
@@ -209,6 +293,8 @@ async def build_escape_state(
     return EscapeState(
         game_id=game.id,
         player_id=state.player_id,
+        state_token=state.secret,
+        score=await _player_score(session, game.id, state.player_id),
         mode=escape.mode,
         seat=state.seat,
         team_id=state.team_id,
@@ -247,11 +333,9 @@ async def _team_view(
 
 def _escape_for_teams(game: Game) -> EscapeRoomGame:
     if game.type != "escape_room":
-        raise ApiError(
-            409, "mode_not_supported", "Dieses Spiel hat keinen Gruppenmodus."
-        )
+        raise ApiError(409, "mode_not_supported", "escape_no_team_mode")
     if not game.rooms or not game.escape_exit:
-        raise ApiError(409, "game_not_ready", "Das Spiel wird noch erzeugt.")
+        raise ApiError(409, "game_not_ready", "escape_not_ready")
     escape = escape_game(game)
     require_escape_team(game, escape)
     return escape
@@ -269,9 +353,7 @@ async def _new_team_code(session: AsyncSession, game_id: UUID) -> str:
         ).first()
         if exists is None:
             return code
-    raise ApiError(
-        503, "upstream_unavailable", "Der Teamcode konnte nicht erzeugt werden."
-    )
+    raise ApiError(503, "upstream_unavailable", "escape_team_code_failed")
 
 
 @router.post("/games/{game_id}/teams", status_code=201, response_model=TeamView)
@@ -282,8 +364,8 @@ async def create_team(
 ) -> TeamView:
     game = await load_game(session, game_id)
     escape = _escape_for_teams(game)
-    state = await ensure_player_state(
-        session, game, payload.player_id, payload.player_name
+    state = await _state_with_token(
+        session, game, payload.player_id, payload.player_name, payload.state_token
     )
     if state.team_id is not None:
         team = await session.get(Team, state.team_id)
@@ -312,7 +394,7 @@ async def create_team(
         team = await session.get(Team, state.team_id) if state.team_id else None
         if team is None:
             raise ApiError(
-                409, "team_not_found", "Das Team konnte nicht angelegt werden."
+                409, "team_not_found", "escape_team_create_failed"
             ) from None
         return await _team_view(session, game, escape, team, state)
     await session.commit()
@@ -330,37 +412,42 @@ async def join_team(
     code = payload.code.strip().upper()
     team = (
         await session.execute(
-            select(Team).where(Team.game_id == game.id, Team.code == code)
+            select(Team)
+            .where(Team.game_id == game.id, Team.code == code)
+            .with_for_update()
         )
     ).scalar_one_or_none()
     if team is None:
-        raise ApiError(404, "team_not_found", "Diesen Teamcode gibt es nicht.")
-    state = await ensure_player_state(
-        session, game, payload.player_id, payload.player_name
+        raise ApiError(404, "team_not_found", "escape_team_not_found")
+    state = await _state_with_token(
+        session, game, payload.player_id, payload.player_name, payload.state_token
     )
     if state.team_id == team.id:
         await session.commit()
         return await _team_view(session, game, escape, team, state)
     if state.team_id is not None:
-        raise ApiError(
-            409, "already_in_team", "Diese Person ist schon in einem anderen Team."
-        )
+        raise ApiError(409, "already_in_team", "escape_already_in_team")
     progress = await _ensure_progress(session, game.id, team.id)
-    members = await _team_members(session, game.id, team.id)
+    members = await _team_members(session, game.id, team.id, lock=True)
     taken = {member.seat for member in members if member.seat}
     free = [seat for seat in seat_letters(escape) if seat not in taken]
     if not free:
-        raise ApiError(409, "team_full", "Dieses Team ist schon voll.")
+        raise ApiError(409, "team_full", "escape_team_full")
+    seat = free[0]
     state.team_id = team.id
-    state.seat = free[0]
+    state.seat = seat
     state.current_room = progress.current_room
     state.unlocked_rooms = list(progress.unlocked_rooms or ["r1"])
+    released = list(progress.released_seats or [])
+    if seat in released:
+        released.remove(seat)
+        progress.released_seats = released
     try:
         async with session.begin_nested():
             await session.flush()
     except IntegrityError:
         await session.rollback()
-        raise ApiError(409, "seat_taken", "Dieser Sitz ist schon belegt.") from None
+        raise ApiError(409, "seat_taken", "escape_seat_taken") from None
     await session.commit()
     return await _team_view(session, game, escape, team, state)
 
@@ -373,21 +460,37 @@ async def release_seat(
 ) -> EscapeState:
     game = await load_game(session, game_id)
     escape = _escape_for_teams(game)
-    state = await session.get(PlayerState, (game.id, payload.player_id))
-    if state is None or state.team_id is None or state.seat is None:
-        raise ApiError(409, "team_required", "Tritt zuerst einem Team bei.")
+    state = await _locked_player_state(session, game.id, payload.player_id)
+    if state is None:
+        raise ApiError(409, "team_required", "escape_team_required")
+    verify_state_token(state, payload.state_token)
+    if state.team_id is None or state.seat is None:
+        raise ApiError(409, "team_required", "escape_team_required")
     if payload.seat not in seat_letters(escape):
-        raise ApiError(404, "seat_not_found", "Diesen Sitz gibt es nicht.")
+        raise ApiError(404, "seat_not_found", "escape_seat_not_found")
     if payload.seat == state.seat:
-        raise ApiError(
-            409, "own_seat", "Den eigenen Sitz kann man nicht freigeben."
-        )
+        raise ApiError(409, "own_seat", "escape_own_seat")
     progress = await _ensure_progress(session, game.id, state.team_id)
+    member = (
+        await session.execute(
+            select(PlayerState)
+            .where(
+                PlayerState.game_id == game.id,
+                PlayerState.team_id == state.team_id,
+                PlayerState.seat == payload.seat,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+    if member is not None:
+        member.team_id = None
+        member.seat = None
     released = list(progress.released_seats or [])
     if payload.seat not in released:
         released.append(payload.seat)
         progress.released_seats = released
-        await session.commit()
+    await session.commit()
     return await build_escape_state(session, game, escape, state)
 
 
@@ -396,16 +499,17 @@ async def escape_state(
     game_id: UUID,
     player_id: UUID = Query(...),
     player_name: str = Query(default="", max_length=40),
+    state_token: str | None = Query(default=None, max_length=128),
     session: AsyncSession = Depends(get_session),
 ) -> EscapeState:
     game = await load_game(session, game_id)
     if game.type != "escape_room":
-        raise ApiError(
-            400, "state_not_supported", "Dieses Spiel hat keinen Escape Room Zustand."
-        )
+        raise ApiError(400, "state_not_supported", "escape_state_not_supported")
     if game.status != "ready" or not game.rooms or not game.escape_exit:
-        raise ApiError(409, "game_not_ready", "Das Spiel wird noch erzeugt.")
+        raise ApiError(409, "game_not_ready", "escape_not_ready")
     escape = escape_game(game)
-    state = await ensure_player_state(session, game, player_id, player_name)
+    state = await _state_with_token(
+        session, game, player_id, player_name, state_token
+    )
     await session.commit()
     return await build_escape_state(session, game, escape, state)

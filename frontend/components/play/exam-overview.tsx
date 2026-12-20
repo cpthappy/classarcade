@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n/context";
 import type { PublicQuestion } from "@/lib/play-types";
 
 import styles from "./exam-overview.module.css";
@@ -20,27 +21,28 @@ export function ExamOverview({
   currentOrdinal,
   onSelect,
 }: ExamOverviewProps) {
+  const { t } = useI18n();
   const available = new Set(questions.map((question) => question.ordinal));
   const ordinals = Array.from({ length: Math.max(expected, 1) }, (_, index) => index + 1);
 
   return (
-    <nav className={styles.overview} aria-label="Fragenübersicht">
-      <span className={styles.label}>Fragen</span>
+    <nav className={styles.overview} aria-label={t("exam.overviewAria")}>
+      <span className={styles.label}>{t("exam.questions")}</span>
       <div className={styles.items}>
         {ordinals.map((ordinal) => {
           const exists = available.has(ordinal);
           const answered = answeredOrdinals.has(ordinal);
           const current = ordinal === currentOrdinal;
           const status = !exists
-            ? "wird noch erzeugt"
+            ? t("exam.statusGenerating")
             : answered
-              ? "beantwortet"
-              : "offen";
+              ? t("exam.statusAnswered")
+              : t("exam.statusOpen");
           const visibleStatus = !exists
-            ? "wartet"
+            ? t("exam.waiting")
             : answered
-              ? "beantwortet"
-              : "offen";
+              ? t("exam.statusAnswered")
+              : t("exam.statusOpen");
 
           return (
             <Button
@@ -50,7 +52,7 @@ export function ExamOverview({
               data-state={
                 !exists ? "missing" : answered ? "answered" : "open"
               }
-              aria-label={`Frage ${ordinal}, ${status}`}
+              aria-label={t("exam.itemAria", { ordinal, status })}
               aria-current={current ? "step" : undefined}
               disabled={!exists}
               onClick={() => onSelect(ordinal)}

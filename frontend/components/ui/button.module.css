@@ -10,6 +10,7 @@
   font-family: var(--font-body);
   font-size: 0.9rem;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
   transition: transform 120ms ease, background 120ms ease;
 }
@@ -40,7 +41,21 @@
   transform: translateY(-1px);
 }
 
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
 .btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+.btn[aria-busy="true"] {
+  opacity: 1;
+  cursor: progress;
+}
+
+.loadingLabel {
+  font-size: 0.72rem;
+  font-weight: 600;
 }

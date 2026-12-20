@@ -24,20 +24,20 @@ diese Datei. Tokens werden in `frontend/app/globals.css` gepflegt.
 | `--muted` | `#5f6b7a` | Hinweise, Labels |
 | `--line` | `#e5e9f0` | Trennlinien |
 | `--line-strong` | `#d5dbe5` | Rahmen |
-| `--primary` | `#1a73e8` | Hauptaktion, Fortschritt, Fokus |
+| `--primary` | `#1765c1` | Hauptaktion, Fortschritt, Fokus |
 | `--primary-ink` | `#ffffff` | Text auf Primärfarbe |
 | `--primary-soft` | `#e8f0fe` | Auswahl, Status |
 | `--teal` | `#0b7a6b` | Antwort B, ruhiger Akzent |
 | `--teal-soft` | `#ddf3ee` | Fläche Antwort B |
-| `--coral` | `#c2412d` | Hinweis, offene Frage |
+| `--coral` | `#b33a27` | Hinweis, offene Frage |
 | `--coral-soft` | `#fbe3dd` | Fläche Hinweis |
 | `--honey` | `#8a5a00` | Antwort C |
 | `--honey-soft` | `#fff0cc` | Fläche Antwort C |
-| `--violet` | `#6d4aff` | Antwort D, Badge |
+| `--violet` | `#5b3ce0` | Antwort D, Badge |
 | `--violet-soft` | `#eee9ff` | Fläche Antwort D |
-| `--good` | `#188038` | richtig |
+| `--good` | `#137333` | richtig |
 | `--good-soft` | `#e6f4ea` | Fläche richtig |
-| `--bad` | `#d93025` | falsch |
+| `--bad` | `#c5221f` | falsch |
 | `--bad-soft` | `#fce8e6` | Fläche falsch |
 
 ### 1.2 Dunkle Fassung
@@ -125,11 +125,12 @@ beide Ansichten.
 - **Symbol:** eigene Linienzeichnung, 20 px, `currentColor`. Kein Iconpaket.
 - **Materialien:** gestrichelte Fläche in `--surface-2`, eine Datei auswählen (PDF, DOCX, TXT, MD, maximal 5 MB), gewählte Datei mit Name und Größe, dazu ein Linkfeld für Website oder YouTube. Eine gewählte Datei hat Vorrang vor dem Link.
 - **Teilen:** Linkfeld mit Kopierknopf, QR Platzhalter mit Beschriftung. Der Auswertungslink ist standardmäßig geblurrt und nicht auswählbar, dazu die Knöpfe Anzeigen und Verbergen, Kopieren und In neuem Tab öffnen. Kopieren und Öffnen gehen auch im geblurrten Zustand.
-- **Felder:** beschriftete Abschnitte ohne Schrittnummern, mit Trennlinien gegliedert. Quiz: Thema, Klassenstufe, Anzahl Fragen, Schwierigkeit, Fragetypen, Kurzmodus, Quelle (optional). Probeklausuren und Hausaufgaben: Thema, Klassenstufe, Schwierigkeit, Fragetypen, Kurzmodus, Materialien. Ohne Quiz entfällt die Anzahl Fragen, die Schwierigkeit nimmt dann die volle Breite ein.
+- **Felder:** beschriftete Abschnitte ohne Schrittnummern, mit Trennlinien gegliedert. Quiz: Thema, Klassenstufe, Sprache des Spiels, Anzahl Fragen, Schwierigkeit, Fragetypen, Kurzmodus, Quelle (optional). Probeklausuren und Hausaufgaben: Thema, Klassenstufe, Sprache des Spiels, Schwierigkeit, Fragetypen, Kurzmodus, Materialien. Ohne Quiz entfällt die Anzahl Fragen, die Schwierigkeit nimmt dann die volle Breite ein.
+- **Spielsprache:** Chips `Deutsch` und `English` in Muttersprachform, Vorgabe ist die Oberflächensprache der Lehrkraft. Die Spielsprache folgt der Oberflächensprache, bis die Lehrkraft sie selbst wählt.
 - **Schwierigkeit und Fragetypen:** Schwierigkeit als Segmentumschalter (Leicht, Mittel, Schwer, Vorgabe Mittel). Fragetypen als Chips, mehrfach wählbar (Eine Antwort, Mehrfachauswahl, Sortieren, Anagramm, Richtig oder falsch, Lückentext, Vorgabe Eine Antwort, mindestens einer).
 - **Schalter:** Pille als Spur (52 x 30 px) mit rundem Knopf. Aus: `--line-strong`, An: `--primary`, Zustand über `aria-checked`. Die Trefferfläche ist mindestens 44 px hoch, auch wenn die sichtbare Spur kleiner ist. Verwendung: Kurzmodus (Aus oder An, Vorgabe Aus), Label und Hinweis links, Schalter rechts.
 - **Anzahl Fragen:** Zähler mit 1 bis 10, Vorgabe aus dem Modus, Trefferfläche 44 px.
-- **Vorschau:** Kachel rechts, gleich hoch wie das Formular, mit der Überschrift „Dein Spiel“, Modus und Klassenstufe, Thema, darunter eine Zusammenfassung der gewählten Felder (Fragen, Schwierigkeit, Fragetyp, Kurzmodus, Quelle) und die Hauptaktion unten bündig mit dem Formular.
+- **Vorschau:** Kachel rechts in natürlicher Inhaltshöhe, auf breiten Ansichten beim Scrollen sichtbar, mit der Überschrift „Dein Spiel“, Modus und Klassenstufe, Thema, darunter eine Zusammenfassung der gewählten Felder (Fragen, Schwierigkeit, Fragetyp, Kurzmodus, Quelle, Sprache) und die Hauptaktion unten in der Kachel.
 - **Eingabe:** `--surface`, 1 px `--line-strong`, Radius `--r-sm`. Label sichtbar darüber.
 - **Antwort:** `--surface`, 1 px `--line`, Radius `--r-sm`, links Buchstabe in eigener Farbe. Gewählt: Ring in `--primary`. Richtig: `--good-soft` und `--good`. Falsch: `--bad-soft` und `--bad`.
 - **Rückmeldung:** Fläche `--good-soft` oder `--bad-soft`, linker Rand 3 px, immer mit Wort.
@@ -144,6 +145,7 @@ beide Ansichten.
 - **Fortschritt:** 6 px, Fläche `--line`, Füllung `--primary`.
 - **Schrittleiste:** vier Pillen, aktueller Schritt in `--primary-soft`.
 - **Darstellung:** ein Symbolknopf, Sonne oder Mond. Ohne eigene Wahl gilt Auto.
+- **Sprache:** ein Kürzelknopf (`DE`/`EN`) neben der Darstellung, 44 px, in der Kopfleiste der Lehrkraftansicht und im Spieler-Header. Die Wahl liegt in `localStorage`, wird über ein Cookie gespiegelt und vor dem ersten Zeichnen am `lang`-Attribut gesetzt. Ohne eigene Wahl gilt die Browsersprache, Standard Deutsch; in der Spieleransicht ohne eigene Wahl die `ui_language` des Spiels. Alle Oberflächentexte, Formate und API-Anfragen (`Accept-Language`, bei SSE `?locale=`) folgen der Sprache.
 - **Fokus:** `outline: 2px solid var(--primary); outline-offset: 2px`.
 
 ---
@@ -160,7 +162,7 @@ beide Ansichten.
 | Handy unterste Breite | `360px` |
 
 Die Lehrkraftansicht ist ein zusammenhängender Rahmen. Oben die Kopfleiste mit
-Menü, Marke und Darstellung, darunter links die Leiste mit Bereich und Bibliothek,
+Menü, Marke, Sprache und Darstellung, darunter links die Leiste mit Bereich und Bibliothek,
 getrennt nur durch Linien. Die Leiste lässt sich auf Symbole einklappen und hält die
 Wahl in `localStorage`. Rechts die Arbeitsfläche. Unter `860px` öffnet der
 Menüknopf die Leiste als Schublade über dem Inhalt.
@@ -195,10 +197,11 @@ Ist die Generierung nicht konfiguriert, zeigt `/create` die Meldung des Backends
 
 | Route | Rolle | Stream |
 |---|---|---|
-| `/` | Einstieg: Hauptaktion neues Spiel erzeugen, Verweise auf Quiz und Probeklausuren | C |
+| `/` | Einstieg: Hauptaktion neues Spiel erzeugen, Verweise auf Quiz, Probeklausuren und Hausaufgaben | C |
 | `/create` | Thema, Klassenstufe, Spieltyp, Generierung verfolgen | C |
 | `/probeklausuren` | Ablauf mit mehr Fragen und Materialien | C |
 | `/hausaufgaben` | Ablauf mit drei Fragen und sofortiger Rückmeldung | C |
+| `/escape-room` | Escape Room anlegen: Spielform, Anzahl Räume, Schwierigkeit | C |
 | `/game/{id}` | Vorschau, Link, QR Code, geheimer Auswertungslink | C |
 | `/game/demo` | Demo der Teilen Seite: Link und QR Platzhalter, Teil des Erstell Ablaufs | C |
 | `/results/{token}` | Teilnahme, Punkte, schwere Fragen | C |
@@ -235,7 +238,43 @@ zeigen immer auf `joinclassarcade.com`.
 
 ---
 
-## 8. Offen
+## 8. Escape Room
+
+Der Escape Room nutzt dieselben Bausteine wie das Quiz, nur die Hülle ist neu:
+
+- **Raumkarte:** eine `Card` mit Kicker (Spielname), Raumnamen als `h1`, Fortschritt
+  „Raum X von Y“ als `role="status"`, Szene (`intro`) und dem Punktestand als
+  Pill in `--primary-soft`.
+- **Türkarte:** eigene Karte am Ende des Raums mit `door.label` und
+  `door.locked_text`. Ist die Tür offen, ersetzt eine `--good-soft` Karte mit
+  `open_text`, Erklärung und Gegenstand sie; der Knopf „Weiter“ setzt den Fokus
+  auf die nächste Raumüberschrift.
+- **Hinweiskarten:** je Sitz eine Karte in `--violet-soft` mit gestrichelter
+  `--violet` Linie, Sitzbeschriftung in Großbuchstaben und den Hinweiszeilen als
+  Liste. Eigene Hinweise heißen „Deine Hinweise · Sitz A“, freigegebene
+  „Hinweise von Sitz B (freigegeben)“.
+- **Antwortfeld:** `Input` mit `maxLength=24` für gemeinsame Lösungen, darunter
+  der Hauptknopf „Lösung prüfen“ in voller Breite und der Fehlversuchszähler.
+- **Inventar:** Leiste mit einem Platz je Raum. Leere Plätze sind gestrichelt
+  und in `--muted`, belegte sind Knöpfe in `--honey-soft` mit mindestens 44 px
+  Höhe. Ein Tippen öffnet ein Panel mit Beschreibung; `Esc` schließt es und
+  setzt den Fokus zurück.
+- **Teamleiste:** Mitglieder als Pillen mit Sitzbuchstabe, freie Sitze
+  gestrichelt, Einladen Bereich mit QR Code und Teamlink, Aktionen
+  „Team einladen“, „Aktualisieren“ und „Sitz freigeben“ als leise Knöpfe.
+- **Ausgang:** Abschlusskarte mit Ausgangstext, Punktestand, Inventar und einer
+  Übersicht „Eure Reise“ je Raum (gelöst oder offen).
+- **Auswertung:** Kacheln (Teilgenommen, Ø Punkte, Türen geöffnet, Rätsel),
+  Teamkarten mit Mitgliedern, Inventar und Türversuchen, Teilnahmetabelle und
+  Raumdetails mit Hinweisen je Sitz, Lösung und Erklärung.
+
+Zustandsänderungen (Tür offen, Gegenstand erhalten, Raumwechsel) werden über
+eine `aria-live` Region angesagt. Kein Polling: der Zustand reist in der Antwort
+mit, Aktualisieren holt ihn über `GET /state`.
+
+---
+
+## 9. Offen
 
 - [ ] Tokens in `frontend/app/globals.css` angleichen
 - [ ] Abnahme durch Stream B und C

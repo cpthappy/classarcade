@@ -159,7 +159,6 @@ def test_export_schreibt_sechs_schemata(tmp_path, monkeypatch: pytest.MonkeyPatc
         "#/$defs/GivenBlanks",
         "#/$defs/GivenRight",
         "#/$defs/GivenPoint",
-        "#/$defs/GivenCode",
     }
     assert "correct_index" in defs["ResultQuestion"]["properties"]
     assert "correct_index" not in defs["PublicQuestion"]["properties"]
@@ -194,7 +193,6 @@ ERWARTETE_API_MODELLE = {
     "GameCreated",
     "GameView",
     "GivenBlanks",
-    "GivenCode",
     "GivenIndex",
     "GivenIndices",
     "GivenNumber",

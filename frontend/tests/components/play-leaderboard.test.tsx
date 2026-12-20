@@ -209,7 +209,10 @@ describe("PlayExperience mit Rangliste", () => {
     const table = await screen.findByRole("table", { name: "Rangliste" });
     expect(fetchMock).toHaveBeenCalledWith(
       `/api/games/${GAME_ID}/leaderboard?player_id=${PLAYER_ID}`,
-      { cache: "no-store" },
+      expect.objectContaining({
+        cache: "no-store",
+        headers: expect.any(Headers),
+      }),
     );
     const rows = within(table).getAllByRole("row").slice(1);
     expect(within(rows[0]).getByText("Du")).toBeInTheDocument();
@@ -252,7 +255,7 @@ describe("PlayExperience mit Rangliste", () => {
     ).toBeInTheDocument();
     expect(
       await screen.findByText(
-        "Die Rangliste erscheint, sobald deine Lehrkraft das Spiel beendet.",
+        "Die Rangliste ist erst nach dem Spielende verfügbar.",
       ),
     ).toBeInTheDocument();
     expect(boardCalls).toBe(1);
@@ -264,7 +267,10 @@ describe("PlayExperience mit Rangliste", () => {
     expect(boardCalls).toBe(2);
     expect(fetchMock).toHaveBeenCalledWith(
       `/api/games/${GAME_ID}/leaderboard?player_id=${PLAYER_ID}`,
-      { cache: "no-store" },
+      expect.objectContaining({
+        cache: "no-store",
+        headers: expect.any(Headers),
+      }),
     );
   });
 });

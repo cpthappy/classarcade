@@ -265,6 +265,19 @@
           "title": "Player Name",
           "type": "string"
         },
+        "state_token": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "State Token"
+        },
         "item_ref": {
           "maxLength": 10,
           "pattern": "^(?:[qp][1-9][0-9]*|r[1-9]_(?:puzzle|q[1-9][0-9]*))$",
@@ -299,9 +312,6 @@
             },
             {
               "$ref": "#/$defs/GivenPoint"
-            },
-            {
-              "$ref": "#/$defs/GivenCode"
             }
           ],
           "title": "Given"
@@ -685,6 +695,18 @@
           "title": "Player Id",
           "type": "string"
         },
+        "state_token": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "State Token"
+        },
         "mode": {
           "default": "solo",
           "enum": [
@@ -747,6 +769,11 @@
           "default": "r1",
           "title": "Current Room",
           "type": "string"
+        },
+        "score": {
+          "default": 0,
+          "title": "Score",
+          "type": "integer"
         },
         "unlocked_rooms": {
           "items": {
@@ -1293,7 +1320,7 @@
         },
         "question_count": {
           "default": 5,
-          "maximum": 10,
+          "maximum": 24,
           "minimum": 1,
           "title": "Question Count",
           "type": "integer"
@@ -1664,23 +1691,6 @@
         "blanks"
       ],
       "title": "GivenBlanks",
-      "type": "object"
-    },
-    "GivenCode": {
-      "additionalProperties": false,
-      "description": "Türcode im Escape Room Gruppenmodus.",
-      "properties": {
-        "code": {
-          "maxLength": 12,
-          "minLength": 1,
-          "title": "Code",
-          "type": "string"
-        }
-      },
-      "required": [
-        "code"
-      ],
-      "title": "GivenCode",
       "type": "object"
     },
     "GivenIndex": {
@@ -3422,6 +3432,19 @@
           "title": "Player Id",
           "type": "string"
         },
+        "state_token": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "State Token"
+        },
         "seat": {
           "pattern": "^[ABC]$",
           "title": "Seat",
@@ -3557,42 +3580,6 @@
         "item_ref": {
           "title": "Item Ref",
           "type": "string"
-        },
-        "seat": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Seat"
-        },
-        "clue_value": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Clue Value"
-        },
-        "clue_text": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Clue Text"
         },
         "question": {
           "$ref": "#/$defs/ResultQuestion"
@@ -4473,6 +4460,19 @@
           "minLength": 1,
           "title": "Player Name",
           "type": "string"
+        },
+        "state_token": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "State Token"
         }
       },
       "required": [
@@ -4496,9 +4496,23 @@
           "title": "Player Name",
           "type": "string"
         },
+        "state_token": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "State Token"
+        },
         "code": {
-          "maxLength": 12,
-          "minLength": 4,
+          "maxLength": 6,
+          "minLength": 6,
+          "pattern": "^[A-Za-z0-9]{6}$",
           "title": "Code",
           "type": "string"
         }

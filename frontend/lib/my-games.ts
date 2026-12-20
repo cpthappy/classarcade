@@ -2,6 +2,8 @@
 // liegt im localStorage, neueste zuerst. Der Schlüssel und die Form sind mit
 // dem Vorlagen-Bereich abgestimmt.
 
+import { intlLocale, type Locale } from "./i18n/locale";
+
 export const MY_GAMES_KEY = "classarcade.my-games.v1";
 
 const EXPIRY_MS = 7 * 24 * 60 * 60 * 1000;
@@ -85,12 +87,12 @@ export function isExpired(createdAt: string, now: number = Date.now()): boolean 
   return now - created > EXPIRY_MS;
 }
 
-export function formatGameDate(createdAt: string): string {
+export function formatGameDate(createdAt: string, locale: Locale = "de"): string {
   const date = new Date(createdAt);
   if (Number.isNaN(date.getTime())) {
     return "";
   }
-  return new Intl.DateTimeFormat("de-DE", {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",

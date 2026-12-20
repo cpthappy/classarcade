@@ -903,8 +903,7 @@ class PublicMatchPairsGame(_BaseModel):
 
 EscapePuzzleKind = Literal["cipher", "code"]
 CODE_ANSWER_PATTERN = r"^[A-Za-z0-9ÄÖÜäöüß]{2,12}$"
-CIPHER_PATTERN = r"^[A-Za-z0-9ÄÖÜäöüß]+(?: [A-Za-z0-9ÄÖÜäöüß]+)*$"
-ANSWER_PATTERN = CODE_ANSWER_PATTERN
+CIPHER_PATTERN = r"^[A-Za-z0-9]+(?: [A-Za-z0-9]+)*$"
 ENCODED_PLACEHOLDER = "{{encoded}}"
 CIPHER_MAX_CHARS = 24
 
@@ -1101,12 +1100,6 @@ class EscapeRoomGame(_BaseModel):
                     "nur Buchstaben und Ziffern enthalten"
                 )
         return [puzzle.prompt]
-
-    def room(self, room_id: str) -> EscapeRoom:
-        for room in self.rooms:
-            if room.id == room_id:
-                return room
-        raise KeyError(f"Raum {room_id} existiert nicht")
 
     def to_public(
         self, seat: str | None = None, released_seats: list[str] | None = None

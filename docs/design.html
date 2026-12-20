@@ -17,20 +17,20 @@
   --muted: #5f6b7a;
   --line: #e5e9f0;
   --line-strong: #d5dbe5;
-  --primary: #1a73e8;
+  --primary: #1765c1;
   --primary-ink: #ffffff;
   --primary-soft: #e8f0fe;
   --teal: #0b7a6b;
   --teal-soft: #ddf3ee;
-  --coral: #c2412d;
+  --coral: #b33a27;
   --coral-soft: #fbe3dd;
   --honey: #8a5a00;
   --honey-soft: #fff0cc;
-  --violet: #6d4aff;
+  --violet: #5b3ce0;
   --violet-soft: #eee9ff;
-  --good: #188038;
+  --good: #137333;
   --good-soft: #e6f4ea;
-  --bad: #d93025;
+  --bad: #c5221f;
   --bad-soft: #fce8e6;
   --shadow: 0 1px 2px rgba(32,33,36,.08), 0 8px 24px rgba(32,33,36,.07);
   --r: 22px;
@@ -120,8 +120,8 @@ button, input { font: inherit; color: inherit; }
 .brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 800; font-size: 1rem; }
 .mark {
   width: 28px; height: 28px; border-radius: 9px;
-  background: linear-gradient(135deg, #1a73e8, #6d4aff);
-  display: grid; place-items: center; color: #fff; font-size: 0.78rem; font-weight: 800;
+  background: linear-gradient(135deg, var(--primary), var(--violet));
+  display: grid; place-items: center; color: var(--primary-ink); font-size: 0.78rem; font-weight: 800;
 }
 .badge {
   font-size: 0.64rem; letter-spacing: 0.09em; text-transform: uppercase; font-weight: 700;
@@ -565,6 +565,14 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
           </div>
         </div>
 
+        <div class="demo">
+          <h3>Sprache</h3>
+          <div class="row">
+            <button class="btn ghost" type="button" aria-label="Sprache: Deutsch. Umschalten auf Englisch.">DE</button>
+            <button class="btn ghost" type="button" aria-label="Language: English. Switch to German.">EN</button>
+          </div>
+        </div>
+
         <div class="demo wide">
           <h3>Antworten</h3>
           <div class="answers">
@@ -696,6 +704,13 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
                 <span class="chip">5</span><span class="chip">6</span>
                 <span class="chip" aria-pressed="true">7</span>
                 <span class="chip">8</span><span class="chip">9</span>
+              </div>
+            </div>
+            <div class="field">
+              <span class="label">Sprache des Spiels</span>
+              <div class="segment" role="group" aria-label="Sprache des Spiels">
+                <button class="chip" type="button" aria-pressed="true">Deutsch</button>
+                <button class="chip" type="button" aria-pressed="false">English</button>
               </div>
             </div>
             <hr class="rule">
@@ -928,6 +943,26 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
   </div>
 </div>
 
+<section class="section" id="escape-room">
+  <h2>Escape Room Bausteine</h2>
+  <p class="sub">Raumkarte, Türkarte, Hinweiskarten, Inventar und Teamleiste.</p>
+  <div class="panel" style="display:grid;gap:12px">
+    <div class="feedback good"><b>Tür geöffnet.</b> Ein Klicken, die Tür schwingt auf. Gegenstand gefunden: Blattlinse.</div>
+    <div class="panel" style="border:1px dashed var(--violet);background:var(--violet-soft)">
+      <span style="font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--violet)">Deine Hinweise · Sitz A</span>
+      <ul style="margin:8px 0 0;padding-left:1.1rem;line-height:1.45">
+        <li>Die erste Ziffer ist die Zahl der Himmelsrichtungen.</li>
+        <li>Die erste Ziffer ist gerade.</li>
+        <li>Sie ist kleiner als fünf.</li>
+      </ul>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <span class="btn" style="min-height:44px;background:var(--honey-soft);color:var(--honey)">Blattlinse</span>
+      <span class="btn ghost" style="min-height:44px;border:1px dashed var(--line-strong);color:var(--muted)">Noch leer</span>
+      <button class="btn" type="button" style="min-height:44px">Lösung prüfen</button>
+    </div>
+  </div>
+</section>
 <script>
 (function () {
   "use strict";
@@ -940,20 +975,20 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
     ["--muted", "#5f6b7a", "#a7a29a"],
     ["--line", "#e5e9f0", "#383530"],
     ["--line-strong", "#d5dbe5", "#4a4640"],
-    ["--primary", "#1a73e8", "#9ab8e8"],
+    ["--primary", "#1765c1", "#9ab8e8"],
     ["--primary-ink", "#ffffff", "#16181d"],
     ["--primary-soft", "#e8f0fe", "#2b3038"],
     ["--teal", "#0b7a6b", "#83cbbd"],
     ["--teal-soft", "#ddf3ee", "#21322f"],
-    ["--coral", "#c2412d", "#e39a88"],
+    ["--coral", "#b33a27", "#e39a88"],
     ["--coral-soft", "#fbe3dd", "#392521"],
     ["--honey", "#8a5a00", "#e6c27c"],
     ["--honey-soft", "#fff0cc", "#352b1a"],
-    ["--violet", "#6d4aff", "#b9a9e8"],
+    ["--violet", "#5b3ce0", "#b9a9e8"],
     ["--violet-soft", "#eee9ff", "#2d2938"],
-    ["--good", "#188038", "#86cfa6"],
+    ["--good", "#137333", "#86cfa6"],
     ["--good-soft", "#e6f4ea", "#1e2e25"],
-    ["--bad", "#d93025", "#e79a94"],
+    ["--bad", "#c5221f", "#e79a94"],
     ["--bad-soft", "#fce8e6", "#382322"]
   ];
 

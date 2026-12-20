@@ -5,6 +5,7 @@ import { useId } from "react";
 import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n/context";
 import type { RendererProps } from "@/lib/renderers";
 
 import styles from "./unsupported-question.module.css";
@@ -13,6 +14,7 @@ export function UnsupportedQuestion({
   question,
   onSkip,
 }: Pick<RendererProps, "question" | "onSkip">) {
+  const { t } = useI18n();
   const headingId = useId();
 
   return (
@@ -21,12 +23,10 @@ export function UnsupportedQuestion({
         <RichText text={question.prompt} format={question.format} inline />
       </h2>
       <QuestionImage src={question.image_url} alt={question.image_alt} />
-      <p className={styles.notice}>Diese Frage kann hier nicht angezeigt werden.</p>
-      <p className={styles.hint}>
-        Du kannst sie überspringen und mit der nächsten Frage weitermachen.
-      </p>
+      <p className={styles.notice}>{t("question.unsupported.notice")}</p>
+      <p className={styles.hint}>{t("question.unsupported.hint")}</p>
       <Button variant="primary" className={styles.continue} onClick={onSkip}>
-        Weiter
+        {t("common.next")}
       </Button>
     </section>
   );

@@ -1,29 +1,28 @@
+"use client";
+
 import Link from "next/link";
 
 import { PageHead } from "@/components/page-head";
 import buttonStyles from "@/components/ui/button.module.css";
 import { Card } from "@/components/ui/card";
+import { useI18n } from "@/lib/i18n/context";
 
 import styles from "./not-found.module.css";
 
 export default function NotFound() {
+  const { t } = useI18n();
+
   return (
     <div className={styles.page}>
-      <PageHead
-        title="Diese Seite gibt es nicht"
-        lead="Vielleicht ist der Link unvollständig oder das Spiel wurde entfernt."
-      />
+      <PageHead title={t("notFound.title")} lead={t("notFound.lead")} />
       <Card className={styles.card}>
-        <p className={styles.text}>
-          Prüfe die Adresse oder starte neu: auf der Startseite findest du alle Wege zu
-          deinen Spielen.
-        </p>
+        <p className={styles.text}>{t("notFound.text")}</p>
         <div className={styles.actions}>
           <Link href="/" className={`${buttonStyles.btn} ${buttonStyles.primary}`}>
-            Zur Startseite
+            {t("notFound.home")}
           </Link>
           <Link href="/create" className={`${buttonStyles.btn} ${buttonStyles.ghost}`}>
-            Neues Spiel anlegen
+            {t("notFound.create")}
           </Link>
         </div>
       </Card>

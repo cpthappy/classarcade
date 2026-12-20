@@ -5,6 +5,8 @@ import { useEffect, useId, useState } from "react";
 import { QuestionImage } from "@/components/content/question-image";
 import { RichText } from "@/components/content/rich-text";
 import { Button } from "@/components/ui/button";
+import { pendingAnswerLabel } from "@/lib/answer-utils";
+import { useI18n } from "@/lib/i18n/context";
 import { formatPercent } from "@/lib/question-display";
 import type { RendererProps } from "@/lib/renderers";
 
@@ -32,12 +34,15 @@ export function HotspotQuestion({
   question,
   given,
   feedback,
+  feedbackMode = "immediate",
   pending,
   error,
   onSubmit,
   onContinue,
   onSkip,
 }: RendererProps) {
+  const { locale, t } = useI18n();
+  const isEnd = feedbackMode === "end";
   const headingId = useId();
   const sliderId = useId();
   const [point, setPoint] = useState<Point | null>(null);
@@ -95,11 +100,9 @@ export function HotspotQuestion({
           <RichText text={question.prompt} format={question.format} inline />
         </h2>
         <QuestionImage src={question.image_url} alt={question.image_alt} />
-        <p className={styles.fallback}>
-          Dieses Diagramm konnte nicht dargestellt werden.
-        </p>
+        <p className={styles.fallback}>{t("question.hotspot.fallback")}</p>
         <Button variant="primary" className={styles.submit} onClick={onSkip}>
-          Weiter
+          {t("common.next")}
         </Button>
       </section>
     );
@@ -111,15 +114,13 @@ export function HotspotQuestion({
         <RichText text={question.prompt} format={question.format} inline />
       </h2>
       <QuestionImage src={question.image_url} alt={question.image_alt} />
-      <p className={styles.instruction}>
-        Tippe auf die Stelle im Diagramm. Mit den Reglern geht es auch per Tastatur.
-      </p>
+      <p className={styles.instruction}>{t("question.hotspot.instruction")}</p>
 
       <div className={styles.diagramFrame}>
         <div
           className={styles.diagram}
           role="img"
-          aria-label={question.alt_text ?? "Diagramm zur Frage"}
+          aria-label={question.alt_text ?? t("question.hotspot.diagramAlt")}
           data-disabled={disabled}
           onClick={handleDiagramClick}
         >
@@ -158,9 +159,9 @@ export function HotspotQuestion({
       <div className={styles.sliders}>
         <div className={styles.sliderField}>
           <label className={styles.sliderLabel} htmlFor={`${sliderId}-x`}>
-            <span>Waagerecht</span>
+            <span>{t("question.hotspot.horizontal")}</span>
             <span className={styles.sliderValue}>
-              {shownPoint ? `${percent(horizontal)} %` : "—"}
+              {shownPoint ? formatPercent(horizontal, 0, locale) : "—"}
             </span>
           </label>
           <input
@@ -177,9 +178,9 @@ export function HotspotQuestion({
         </div>
         <div className={styles.sliderField}>
           <label className={styles.sliderLabel} htmlFor={`${sliderId}-y`}>
-            <span>Senkrecht</span>
+            <span>{t("question.hotspot.vertical")}</span>
             <span className={styles.sliderValue}>
-              {shownPoint ? `${percent(vertical)} %` : "—"}
+              {shownPoint ? formatPercent(vertical, 0, locale) : "—"}
             </span>
           </label>
           <input
@@ -200,18 +201,24 @@ export function HotspotQuestion({
         <Button
           variant="primary"
           className={styles.submit}
+          loading={pending}
           disabled={pending || !shownPoint}
           onClick={submit}
         >
-          Absenden
+          {pending
+            ? pendingAnswerLabel(isEnd, t)
+            : t("common.submitAnswer")}
         </Button>
       )}
 
       {target ? (
         <p className={styles.solution}>
-          <span className={styles.solutionLabel}>Lösung:</span> Zielbereich bei{" "}
-          {formatPercent(target.x)} waagerecht und {formatPercent(target.y)} senkrecht,
-          Radius {formatPercent(target.radius)}.
+          <span className={styles.solutionLabel}>{t("question.solution")}</span>{" "}
+          {t("question.hotspot.solution", {
+            x: formatPercent(target.x, 2, locale),
+            y: formatPercent(target.y, 2, locale),
+            radius: formatPercent(target.radius, 2, locale),
+          })}
         </p>
       ) : null}
 
@@ -219,8 +226,9 @@ export function HotspotQuestion({
         feedback={feedback}
         pending={pending}
         error={error}
-        hint="Wähle eine Stelle im Diagramm und tippe dann auf Absenden."
+        hint={t("question.hotspot.feedbackHint")}
         format={question.format}
+        feedbackMode={feedbackMode}
         onContinue={onContinue}
       />
     </section>

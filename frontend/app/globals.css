@@ -12,24 +12,24 @@
   --line-strong: #d5dbe5;
 
   /* Leitfarbe */
-  --primary: #1a73e8;
+  --primary: #1765c1;
   --primary-ink: #ffffff;
   --primary-soft: #e8f0fe;
 
   /* Antwortfarben */
   --teal: #0b7a6b;
   --teal-soft: #ddf3ee;
-  --coral: #c2412d;
+  --coral: #b33a27;
   --coral-soft: #fbe3dd;
   --honey: #8a5a00;
   --honey-soft: #fff0cc;
-  --violet: #6d4aff;
+  --violet: #5b3ce0;
   --violet-soft: #eee9ff;
 
   /* Rückmeldung */
-  --good: #188038;
+  --good: #137333;
   --good-soft: #e6f4ea;
-  --bad: #d93025;
+  --bad: #c5221f;
   --bad-soft: #fce8e6;
 
   /* Radien */

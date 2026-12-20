@@ -1,17 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 
 import { QrCode } from "@/components/share/qr-code";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { apiFetch } from "@/lib/api";
+import { useI18n } from "@/lib/i18n/context";
+import {
+  resolveLocalText,
+  type LocalText,
+} from "@/lib/i18n/local-text";
 import type {
   AnswerFeedback,
   AnswerGiven,
   ApiErrorBody,
   EscapeState,
   PlaySnapshot,
+  PublicEscapeDoor,
   PublicEscapeRoom,
   PublicGame,
   PublicQuestion,
@@ -32,7 +39,9 @@ type OpenFeedback = {
   feedback: AnswerFeedback;
 };
 
-type PuzzleDone = {
+type OpenedDoor = {
+  label: string;
+  openText: string;
   explanation: string;
   itemName: string | null;
 };
@@ -48,9 +57,13 @@ function visibleQuestions(room: PublicEscapeRoom): VisibleQuestion[] {
   }));
 }
 
-async function postJson<T>(url: string, body: unknown): Promise<PostResult<T>> {
+async function postJson<T>(
+  url: string,
+  body: unknown,
+  messages: { generic: string; connection: string },
+): Promise<PostResult<T>> {
   try {
-    const response = await fetch(url, {
+    const response = await apiFetch(url, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
@@ -65,18 +78,35 @@ async function postJson<T>(url: string, body: unknown): Promise<PostResult<T>> {
         ok: false,
         status: response.status,
         code: error?.error?.code,
-        message:
-          error?.error?.message ??
-          "Das hat nicht geklappt. Bitte versuche es nochmal.",
+        message: error?.error?.message ?? messages.generic,
       };
     }
     return { ok: true, data: data as T };
   } catch {
-    return {
-      ok: false,
-      status: 0,
-      message: "Die Verbindung war kurz weg. Bitte versuche es nochmal.",
-    };
+    return { ok: false, status: 0, message: messages.connection };
+  }
+}
+
+function tokenKey(gameId: string): string {
+  return `classarcade.escape.token:${gameId}`;
+}
+
+function readStateToken(gameId: string): string | null {
+  try {
+    return localStorage.getItem(tokenKey(gameId));
+  } catch {
+    return null;
+  }
+}
+
+function saveStateToken(gameId: string, token: string | null | undefined): void {
+  if (!token) {
+    return;
+  }
+  try {
+    localStorage.setItem(tokenKey(gameId), token);
+  } catch {
+    // Ohne Speicher funktioniert der Einstieg weiter, nur der Reload braucht ein neues Token.
   }
 }
 
@@ -93,8 +123,9 @@ export function EscapeRoomExperience({
   playerId,
   playerName,
 }: EscapeRoomExperienceProps) {
+  const { t } = useI18n();
   const [state, setState] = useState<EscapeState | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<LocalText | null>(null);
   const [pending, setPending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -102,18 +133,26 @@ export function EscapeRoomExperience({
   const [showRelease, setShowRelease] = useState(false);
   const [feedback, setFeedback] = useState<OpenFeedback | null>(null);
   const [answerError, setAnswerError] = useState<string | null>(null);
-  const [doorNotice, setDoorNotice] = useState<string | null>(null);
+  const [openedDoor, setOpenedDoor] = useState<OpenedDoor | null>(null);
   const [puzzleAnswer, setPuzzleAnswer] = useState("");
   const [puzzleError, setPuzzleError] = useState<string | null>(null);
-  const [puzzleDone, setPuzzleDone] = useState<PuzzleDone | null>(null);
-  const [totalScore, setTotalScore] = useState<number | null>(null);
+  const [selectedItem, setSelectedItem] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
   const [attempt, setAttempt] = useState(0);
 
-  const applyState = useCallback((next: EscapeState) => {
-    setState((current) =>
-      current ? { ...next, game: next.game ?? current.game } : next,
-    );
-  }, []);
+  const roomHeadingRef = useRef<HTMLHeadingElement>(null);
+  const previousRoom = useRef<string | null>(null);
+  const itemButtons = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const applyState = useCallback(
+    (next: EscapeState) => {
+      saveStateToken(gameId, next.state_token);
+      setState((current) =>
+        current ? { ...next, game: next.game ?? current.game } : next,
+      );
+    },
+    [gameId],
+  );
 
   const loadState = useCallback(async () => {
     if (!playerId) {
@@ -123,8 +162,12 @@ export function EscapeRoomExperience({
       player_id: playerId,
       player_name: playerName,
     });
+    const token = readStateToken(gameId);
+    if (token) {
+      params.set("state_token", token);
+    }
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/games/${gameId}/state?${params.toString()}`,
         { cache: "no-store" },
       );
@@ -133,43 +176,77 @@ export function EscapeRoomExperience({
           | ApiErrorBody
           | null;
         setLoadError(
-          body?.error?.message ?? "Wir konnten den Raum nicht laden.",
+          body?.error?.message
+            ? { text: body.error.message }
+            : { key: "escape.loadError" },
         );
         return;
       }
-      setState((await response.json()) as EscapeState);
+      const next = (await response.json()) as EscapeState;
+      applyState(next);
       setLoadError(null);
     } catch {
-      setLoadError(
-        "Wir konnten den Raum nicht laden. Prüfe deine Verbindung.",
-      );
+      setLoadError({ key: "escape.loadErrorConnection" });
     }
-  }, [gameId, playerId, playerName]);
+  }, [applyState, gameId, playerId, playerName]);
 
   useEffect(() => {
     void loadState();
   }, [loadState]);
 
-  const shouldPoll = Boolean(
-    state && state.mode === "team" && state.team_id && !state.finished,
-  );
-
-  // Teamfortschritt sichtbar halten, ohne den Raum neu zu laden.
-  useEffect(() => {
-    if (!shouldPoll) {
-      return;
-    }
-    const timer = window.setInterval(() => {
-      void loadState();
-    }, 4000);
-    return () => window.clearInterval(timer);
-  }, [loadState, shouldPoll]);
-
   const game: PublicGame | undefined = state?.game ?? snapshot.game ?? undefined;
   const mode = state?.mode ?? game?.mode ?? "solo";
-  const title = game?.title ?? "Escape Room";
+  const title = game?.title ?? t("escape.titleFallback");
   const room =
     game?.rooms?.find((item) => item.id === state?.current_room) ?? null;
+  const totalRooms = game?.rooms?.length ?? 0;
+
+  // Beim Raumwechsel alte Eingaben und Fehler zurücksetzen und den Fokus setzen.
+  useEffect(() => {
+    if (!state) {
+      return;
+    }
+    const current = state.current_room;
+    if (previousRoom.current && previousRoom.current !== current) {
+      setPuzzleAnswer("");
+      setPuzzleError(null);
+      setAnswerError(null);
+      setActionError(null);
+      setFeedback(null);
+      if (current !== "exit" && room) {
+        setAnnouncement(
+          t("escape.announceRoom", {
+            current: room.ordinal,
+            total: totalRooms,
+            name: room.name,
+          }),
+        );
+      }
+      window.requestAnimationFrame(() => roomHeadingRef.current?.focus());
+    }
+    previousRoom.current = current;
+  }, [room, state, t, totalRooms]);
+
+  useEffect(() => {
+    if (!selectedItem) {
+      return;
+    }
+    const id = selectedItem;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setSelectedItem(null);
+        itemButtons.current[id]?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedItem]);
+
+  const messages = {
+    generic: t("escape.errorGeneric"),
+    connection: t("escape.connectionLost"),
+  };
 
   async function createTeam() {
     if (busy) {
@@ -177,12 +254,17 @@ export function EscapeRoomExperience({
     }
     setBusy(true);
     setActionError(null);
-    const result = await postJson<TeamView>(`/api/games/${gameId}/teams`, {
-      player_id: playerId,
-      player_name: playerName,
-    });
+    const result = await postJson<TeamView>(
+      `/api/games/${gameId}/teams`,
+      {
+        player_id: playerId,
+        player_name: playerName,
+        state_token: readStateToken(gameId) ?? undefined,
+      },
+      messages,
+    );
     if (result.ok) {
-      setState(result.data.state);
+      applyState(result.data.state);
     } else {
       setActionError(result.message);
     }
@@ -191,7 +273,7 @@ export function EscapeRoomExperience({
 
   const joinWithCode = useCallback(
     async (rawCode: string) => {
-      const code = rawCode.trim();
+      const code = rawCode.trim().toUpperCase();
       if (!code) {
         return;
       }
@@ -199,17 +281,24 @@ export function EscapeRoomExperience({
       setActionError(null);
       const result = await postJson<TeamView>(
         `/api/games/${gameId}/teams/join`,
-        { player_id: playerId, player_name: playerName, code },
+        {
+          player_id: playerId,
+          player_name: playerName,
+          state_token: readStateToken(gameId) ?? undefined,
+          code,
+        },
+        messages,
       );
       if (result.ok) {
-        setState(result.data.state);
+        applyState(result.data.state);
         window.history.replaceState(null, "", window.location.pathname);
       } else {
         setActionError(result.message);
       }
       setBusy(false);
     },
-    [gameId, playerId, playerName],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [applyState, gameId, playerId, playerName, t],
   );
 
   // Beitritt läuft nur über den Team-Link (?team=CODE) oder QR-Code, nicht
@@ -242,7 +331,12 @@ export function EscapeRoomExperience({
     setActionError(null);
     const result = await postJson<EscapeState>(
       `/api/games/${gameId}/teams/release-seat`,
-      { player_id: playerId, seat },
+      {
+        player_id: playerId,
+        state_token: readStateToken(gameId) ?? undefined,
+        seat,
+      },
+      messages,
     );
     if (result.ok) {
       applyState(result.data);
@@ -251,6 +345,33 @@ export function EscapeRoomExperience({
       setActionError(result.message);
     }
     setBusy(false);
+  }
+
+  function itemNameFor(id: string | null | undefined): string | null {
+    if (!id) {
+      return null;
+    }
+    const item = game?.rooms
+      ?.flatMap((entry) => [entry.item])
+      .find((entry) => entry.id === id);
+    return item?.name ?? null;
+  }
+
+  function rememberDoor(door: PublicEscapeDoor, feedback: AnswerFeedback) {
+    setOpenedDoor({
+      label: door.label,
+      openText: door.open_text,
+      explanation: feedback.explanation,
+      itemName: itemNameFor(feedback.item_gained),
+    });
+    setAnnouncement(
+      t("escape.announceDoor", { label: door.label }) +
+        (feedback.item_gained
+          ? ` ${t("escape.announceItem", {
+              name: itemNameFor(feedback.item_gained) ?? feedback.item_gained,
+            })}`
+          : ""),
+    );
   }
 
   async function submitQuestion(given: AnswerGiven) {
@@ -267,13 +388,18 @@ export function EscapeRoomExperience({
 
     setPending(true);
     setAnswerError(null);
-    const result = await postJson<AnswerFeedback>("/api/answers", {
-      game_id: gameId,
-      player_id: playerId,
-      player_name: playerName,
-      item_ref: active.ref,
-      given,
-    });
+    const result = await postJson<AnswerFeedback>(
+      "/api/answers",
+      {
+        game_id: gameId,
+        player_id: playerId,
+        player_name: playerName,
+        state_token: readStateToken(gameId) ?? undefined,
+        item_ref: active.ref,
+        given,
+      },
+      messages,
+    );
     if (!result.ok) {
       if (
         result.status === 409 &&
@@ -290,9 +416,8 @@ export function EscapeRoomExperience({
     if (next.state) {
       applyState(next.state);
     }
-    setTotalScore(next.total_score);
     if (next.door_opened) {
-      setDoorNotice(next.explanation);
+      rememberDoor(room.door, next);
     }
     setPending(false);
   }
@@ -310,20 +435,28 @@ export function EscapeRoomExperience({
     }
     const answer = puzzleAnswer.trim();
     if (!answer) {
-      setPuzzleError("Tippe die gemeinsame Lösung ein.");
+      setPuzzleError(t("escape.answerRequired"));
       return;
     }
     setPending(true);
     setPuzzleError(null);
-    const result = await postJson<AnswerFeedback>("/api/answers", {
-      game_id: gameId,
-      player_id: playerId,
-      player_name: playerName,
-      item_ref: `r${room.ordinal}_puzzle`,
-      given: { text: answer },
-    });
+    const result = await postJson<AnswerFeedback>(
+      "/api/answers",
+      {
+        game_id: gameId,
+        player_id: playerId,
+        player_name: playerName,
+        state_token: readStateToken(gameId) ?? undefined,
+        item_ref: `r${room.ordinal}_puzzle`,
+        given: { text: answer },
+      },
+      messages,
+    );
     if (!result.ok) {
-      if (result.status === 409 && result.code === "room_locked") {
+      if (
+        result.status === 409 &&
+        (result.code === "room_locked" || result.code === "game_finished")
+      ) {
         await loadState();
       }
       setPuzzleError(result.message);
@@ -334,17 +467,10 @@ export function EscapeRoomExperience({
     if (next.state) {
       applyState(next.state);
     }
-    setTotalScore(next.total_score);
     if (next.correct) {
-      const item = game?.rooms
-        ?.flatMap((entry) => [entry.item])
-        .find((entry) => entry.id === next.item_gained);
       setPuzzleAnswer("");
       setPuzzleError(null);
-      setPuzzleDone({
-        explanation: next.explanation,
-        itemName: item?.name ?? null,
-      });
+      rememberDoor(room.door, next);
     } else {
       setPuzzleError(next.explanation);
     }
@@ -354,8 +480,8 @@ export function EscapeRoomExperience({
   if (loadError) {
     return (
       <Card className={styles.card}>
-        <h1 className={styles.title}>Das hat nicht geklappt</h1>
-        <p className={styles.lead}>{loadError}</p>
+        <h1 className={styles.title}>{t("escape.loadFailedTitle")}</h1>
+        <p className={styles.lead}>{resolveLocalText(loadError, t)}</p>
         <Button
           variant="primary"
           className={styles.wide}
@@ -364,7 +490,7 @@ export function EscapeRoomExperience({
             void loadState();
           }}
         >
-          Nochmal versuchen
+          {t("error.retry")}
         </Button>
       </Card>
     );
@@ -374,7 +500,7 @@ export function EscapeRoomExperience({
     return (
       <Card className={styles.card}>
         <p className={styles.lead} role="status">
-          Raum wird geladen …
+          {t("escape.loading")}
         </p>
       </Card>
     );
@@ -384,11 +510,9 @@ export function EscapeRoomExperience({
     return (
       <Card className={styles.card}>
         <span className={styles.kicker}>{title}</span>
-        <h1 className={styles.title}>Spiel im Team</h1>
+        <h1 className={styles.title}>{t("escape.teamTitle")}</h1>
         <p className={styles.lead}>
-          Ihr löst diesen Escape Room zu {game?.team_size ?? 2} Personen. Jedes
-          Rätsel seht ihr gemeinsam, aber jede Person kennt nur eigene Hinweise.
-          Sprecht euch ab, sonst bleibt die Tür zu.
+          {t("escape.teamLead", { size: game?.team_size ?? 2 })}
         </p>
         <Button
           variant="primary"
@@ -396,12 +520,9 @@ export function EscapeRoomExperience({
           disabled={busy}
           onClick={() => void createTeam()}
         >
-          Team erstellen
+          {t("escape.createTeam")}
         </Button>
-        <p className={styles.hint}>
-          Mitspieler:innen kommen über den Team-Link oder QR-Code dazu. Beides
-          erscheint, sobald das Team erstellt ist.
-        </p>
+        <p className={styles.hint}>{t("escape.teamJoinHint")}</p>
         {actionError ? (
           <p className={styles.error} role="alert">
             {actionError}
@@ -415,16 +536,36 @@ export function EscapeRoomExperience({
     return (
       <Card className={styles.card}>
         <span className={styles.kicker}>{title}</span>
-        <h1 className={styles.title}>{game?.exit?.label ?? "Ausgang"}</h1>
+        <h1 className={styles.title} tabIndex={-1} ref={roomHeadingRef}>
+          {game?.exit?.label ?? t("escape.exitFallback")}
+        </h1>
         <p className={styles.lead}>
-          {game?.exit?.finish_text ?? "Ihr habt es geschafft!"}
+          {game?.exit?.finish_text ?? t("escape.finishedFallback")}
         </p>
-        {totalScore !== null ? (
-          <p className={styles.bigScore}>{totalScore} Punkte</p>
+        {openedDoor ? (
+          <section className={styles.doorNotice} role="status">
+            <div>
+              <b>{openedDoor.label}</b>
+              <p>{openedDoor.openText}</p>
+              <p>{openedDoor.explanation}</p>
+              {openedDoor.itemName ? (
+                <p>{t("escape.itemFound", { name: openedDoor.itemName })}</p>
+              ) : null}
+            </div>
+          </section>
         ) : null}
-        {state.inventory.length > 0 ? (
-          <Inventory inventory={state.inventory} game={game} />
-        ) : null}
+        <p className={styles.bigScore}>
+          {t("common.points", { count: state.score ?? 0 })}
+        </p>
+        <Inventory
+          inventory={state.inventory}
+          game={game}
+          selectedItem={selectedItem}
+          onSelect={setSelectedItem}
+          itemButtons={itemButtons}
+          t={t}
+        />
+        <RoomOverview rooms={game?.rooms ?? []} solved={state.solved_items} t={t} />
       </Card>
     );
   }
@@ -432,10 +573,8 @@ export function EscapeRoomExperience({
   if (!game || !room) {
     return (
       <Card className={styles.card}>
-        <h1 className={styles.title}>Der Raum fehlt gerade</h1>
-        <p className={styles.lead}>
-          Wir konnten den aktuellen Raum nicht laden. Bitte lade die Seite neu.
-        </p>
+        <h1 className={styles.title}>{t("escape.roomMissingTitle")}</h1>
+        <p className={styles.lead}>{t("escape.roomMissingText")}</p>
       </Card>
     );
   }
@@ -464,34 +603,52 @@ export function EscapeRoomExperience({
 
   return (
     <div className={styles.stack}>
+      <p className={styles.srOnly} aria-live="polite">
+        {announcement}
+      </p>
       <Card className={styles.card}>
         <div className={styles.top}>
           <div>
             <span className={styles.kicker}>{title}</span>
-            <h1 className={styles.title}>{room.name}</h1>
+            <h1
+              className={styles.title}
+              tabIndex={-1}
+              ref={roomHeadingRef}
+            >
+              {room.name}
+            </h1>
           </div>
-          {totalScore !== null ? (
-            <b className={styles.points} aria-live="polite">
-              {totalScore} Punkte
-            </b>
-          ) : null}
+          <b className={styles.points} aria-live="polite">
+            {t("common.points", { count: state.score ?? 0 })}
+          </b>
         </div>
         <p className={styles.roomMeta} role="status">
-          Raum {room.ordinal} von {game.rooms?.length ?? 3}
+          {t("escape.roomProgress", {
+            current: room.ordinal,
+            total: totalRooms,
+          })}
         </p>
         <p className={styles.intro}>{room.intro}</p>
 
         {state.mode === "team" ? (
-          <section className={styles.team} aria-label="Team">
+          <section className={styles.team} aria-label={t("escape.team")}>
             <div className={styles.teamHead}>
-              <span>Team</span>
+              <span>{t("escape.team")}</span>
               <div className={styles.teamActions}>
                 <Button
                   variant="ghost"
                   className={styles.small}
                   onClick={() => setInviteOverride(!showInvite)}
                 >
-                  {showInvite ? "Einladen schließen" : "Team einladen"}
+                  {showInvite ? t("escape.inviteClose") : t("escape.inviteOpen")}
+                </Button>
+                <Button
+                  variant="ghost"
+                  className={styles.small}
+                  disabled={busy}
+                  onClick={() => void loadState()}
+                >
+                  {t("escape.refresh")}
                 </Button>
                 <Button
                   variant="ghost"
@@ -499,7 +656,7 @@ export function EscapeRoomExperience({
                   disabled={busy}
                   onClick={() => setShowRelease((value) => !value)}
                 >
-                  Sitz freigeben
+                  {t("escape.releaseSeat")}
                 </Button>
               </div>
             </div>
@@ -515,24 +672,23 @@ export function EscapeRoomExperience({
                     {member.seat}
                   </span>
                   <span className={styles.memberName}>
-                    {member.occupied ? member.player_name : "frei"}
-                    {member.seat === state.seat ? " (du)" : ""}
+                    {member.occupied ? member.player_name : t("escape.seatFree")}
+                    {member.seat === state.seat ? ` ${t("escape.you")}` : ""}
                   </span>
                   {state.released_seats.includes(member.seat) ? (
-                    <span className={styles.memberMeta}>freigegeben</span>
+                    <span className={styles.memberMeta}>
+                      {t("escape.released")}
+                    </span>
                   ) : null}
                 </li>
               ))}
             </ul>
             {joinUrl && showInvite ? (
               <div className={styles.invite}>
-                <p className={styles.hint}>
-                  Mitspielen: QR-Code scannen oder Link öffnen. Der Beitritt
-                  läuft automatisch, ohne Code eintippen.
-                </p>
+                <p className={styles.hint}>{t("escape.inviteHint")}</p>
                 <div className={styles.inviteBody}>
                   <div className={styles.inviteQr}>
-                    <QrCode value={joinUrl} label="QR-Code zum Teambeitritt" />
+                    <QrCode value={joinUrl} label={t("escape.qrLabel")} />
                   </div>
                   <a className={styles.inviteLink} href={joinUrl}>
                     {joinUrl}
@@ -542,10 +698,7 @@ export function EscapeRoomExperience({
             ) : null}
             {showRelease ? (
               <div className={styles.release}>
-                <p className={styles.hint}>
-                  Fehlt jemand, könnt ihr den Sitz freigeben. Seine Hinweise
-                  werden dann für euch sichtbar.
-                </p>
+                <p className={styles.hint}>{t("escape.releaseHint")}</p>
                 <div className={styles.releaseRow}>
                   {state.members
                     .filter((member) => member.seat !== state.seat)
@@ -561,8 +714,8 @@ export function EscapeRoomExperience({
                           onClick={() => void releaseSeat(member.seat)}
                         >
                           {released
-                            ? `Sitz ${member.seat} ist frei`
-                            : `Sitz ${member.seat} freigeben`}
+                            ? t("escape.seatReleased", { seat: member.seat })
+                            : t("escape.seatRelease", { seat: member.seat })}
                         </Button>
                       );
                     })}
@@ -577,29 +730,38 @@ export function EscapeRoomExperience({
           </section>
         ) : null}
 
-        {state.inventory.length > 0 ? (
-          <Inventory inventory={state.inventory} game={game} />
+        <Inventory
+          inventory={state.inventory}
+          game={game}
+          selectedItem={selectedItem}
+          onSelect={setSelectedItem}
+          itemButtons={itemButtons}
+          t={t}
+        />
+
+        {openedDoor ? (
+          <section className={styles.doorNotice} role="status">
+            <div>
+              <b>{openedDoor.label}</b>
+              <p>{openedDoor.openText}</p>
+              <p>{openedDoor.explanation}</p>
+              {openedDoor.itemName ? (
+                <p>{t("escape.itemFound", { name: openedDoor.itemName })}</p>
+              ) : null}
+            </div>
+            <Button variant="soft" onClick={() => setOpenedDoor(null)}>
+              {t("escape.continue")}
+            </Button>
+          </section>
         ) : null}
 
         {state.mode === "team" ? (
-          puzzleDone ? (
-            <section className={styles.doorNotice} role="status">
-              <div>
-                <p>{puzzleDone.explanation}</p>
-                {puzzleDone.itemName ? (
-                  <p>Gegenstand gefunden: {puzzleDone.itemName}</p>
-                ) : null}
-              </div>
-              <Button variant="soft" onClick={() => setPuzzleDone(null)}>
-                Weiter
-              </Button>
-            </section>
-          ) : room.puzzle ? (
-            <section className={styles.puzzle} aria-label="Rätsel">
+          room.puzzle ? (
+            <section className={styles.puzzle} aria-label={t("escape.sharedPuzzle")}>
               <p className={styles.questionLabel}>
                 {room.puzzle.kind === "cipher"
-                  ? "Geheimbotschaft"
-                  : "Gemeinsames Rätsel"}
+                  ? t("escape.cipher")
+                  : t("escape.sharedPuzzle")}
               </p>
               <h2 className={styles.subtitle}>{room.puzzle.prompt}</h2>
               <div className={styles.clueList}>
@@ -607,8 +769,8 @@ export function EscapeRoomExperience({
                   <div key={clue.seat} className={styles.clueCard}>
                     <span className={styles.clueLabel}>
                       {clue.seat === state.seat
-                        ? `Deine Hinweise · Sitz ${clue.seat}`
-                        : `Hinweise von Sitz ${clue.seat} (freigegeben)`}
+                        ? t("escape.yourClues", { seat: clue.seat })
+                        : t("escape.releasedClues", { seat: clue.seat })}
                     </span>
                     <ul>
                       {clue.lines.map((line, index) => (
@@ -620,18 +782,15 @@ export function EscapeRoomExperience({
               </div>
               {room.puzzle.clues.length > 0 &&
               room.puzzle.clues.every((clue) => clue.seat === state.seat) ? (
-                <p className={styles.hint}>
-                  Nur du siehst diese Hinweise. Sag sie deinem Team, bevor ihr
-                  antwortet.
-                </p>
+                <p className={styles.hint}>{t("escape.cluePrivateHint")}</p>
               ) : null}
               <form className={styles.form} onSubmit={submitPuzzle}>
                 <Input
                   id="puzzle-answer"
-                  label="Gemeinsame Lösung"
+                  label={t("escape.answerLabel")}
                   value={puzzleAnswer}
                   onChange={(event) => setPuzzleAnswer(event.target.value)}
-                  placeholder="Lösung aus allen Hinweisen"
+                  placeholder={t("escape.answerPlaceholder")}
                   maxLength={24}
                   autoComplete="off"
                   autoCapitalize="characters"
@@ -642,7 +801,7 @@ export function EscapeRoomExperience({
                   className={styles.wide}
                   disabled={pending || !puzzleAnswer.trim()}
                 >
-                  {pending ? "Wird geprüft …" : "Lösung prüfen"}
+                  {pending ? t("escape.checking") : t("escape.checkAnswer")}
                 </Button>
               </form>
               {puzzleError ? (
@@ -652,62 +811,143 @@ export function EscapeRoomExperience({
               ) : null}
               {state.door_attempts > 0 ? (
                 <p className={styles.hint}>
-                  Fehlversuche an diesem Rätsel: {state.door_attempts}
+                  {t("escape.attempts", { count: state.door_attempts })}
                 </p>
               ) : null}
             </section>
           ) : null
         ) : (
-          <>
-            {doorNotice ? (
-              <div className={styles.doorNotice} role="status">
-                <p>{doorNotice}</p>
-                <Button variant="soft" onClick={() => setDoorNotice(null)}>
-                  Weiter
-                </Button>
-              </div>
-            ) : null}
-            {activeQuestion ? (
-              <section className={styles.question}>
-                <QuizRaceRenderer
-                  key={`${activeQuestion.ref}-${activeFeedback ? "fb" : "open"}-${attempt}`}
-                  game={game}
-                  question={activeQuestion.question}
-                  given={activeFeedback?.given ?? null}
-                  feedback={activeFeedback?.feedback ?? null}
-                  feedbackMode="immediate"
-                  pending={pending}
-                  error={answerError}
-                  onSubmit={(given) => void submitQuestion(given)}
-                  onContinue={continueQuestion}
-                  onSkip={() => undefined}
-                />
-              </section>
-            ) : null}
-          </>
+          activeQuestion ? (
+            <section className={styles.question}>
+              <QuizRaceRenderer
+                key={`${activeQuestion.ref}-${activeFeedback ? "fb" : "open"}-${attempt}`}
+                game={game}
+                question={activeQuestion.question}
+                given={activeFeedback?.given ?? null}
+                feedback={activeFeedback?.feedback ?? null}
+                feedbackMode="immediate"
+                pending={pending}
+                error={answerError}
+                onSubmit={(given) => void submitQuestion(given)}
+                onContinue={continueQuestion}
+                onSkip={() => undefined}
+              />
+            </section>
+          ) : null
         )}
+
+        <section className={styles.door} aria-label={t("escape.doorLabel")}>
+          <span className={styles.questionLabel}>{t("escape.doorLabel")}</span>
+          <p>
+            <b>{room.door.label}</b>
+          </p>
+          <p>{room.door.locked_text}</p>
+        </section>
       </Card>
     </div>
   );
 }
 
+type Translate = ReturnType<typeof useI18n>["t"];
+
 function Inventory({
   inventory,
   game,
+  selectedItem,
+  onSelect,
+  itemButtons,
+  t,
 }: {
   inventory: string[];
   game: PublicGame | undefined;
+  selectedItem: string | null;
+  onSelect: (id: string | null) => void;
+  itemButtons: MutableRefObject<Record<string, HTMLButtonElement | null>>;
+  t: Translate;
 }) {
   const items = new Map(
     (game?.rooms ?? []).map((room) => [room.item.id, room.item]),
   );
+  const slots = Math.max(game?.rooms?.length ?? 0, 3);
+  const selected = selectedItem ? items.get(selectedItem) : undefined;
   return (
-    <section className={styles.inventory} aria-label="Inventar">
-      <span className={styles.label}>Inventar</span>
+    <section className={styles.inventory} aria-label={t("escape.inventory")}>
+      <span className={styles.label}>{t("escape.inventory")}</span>
       <ul>
-        {inventory.map((id) => (
-          <li key={id}>{items.get(id)?.name ?? id}</li>
-        ))}
+        {Array.from({ length: slots }, (_, index) => {
+          const id = inventory[index];
+          const item = id ? items.get(id) : undefined;
+          if (!id) {
+            return (
+              <li key={`empty-${index}`} className={styles.inventoryEmpty}>
+                {t("escape.inventoryEmpty")}
+              </li>
+            );
+          }
+          return (
+            <li key={id}>
+              <button
+                type="button"
+                className={styles.inventoryItem}
+                ref={(node) => {
+                  itemButtons.current[id] = node;
+                }}
+                aria-expanded={selectedItem === id}
+                onClick={() => onSelect(id)}
+              >
+                {item?.name ?? id}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {selected ? (
+        <div className={styles.inventoryPanel} role="region" aria-label={selected.name}>
+          <p>
+            <b>{selected.name}</b> {selected.description}
+          </p>
+          <Button variant="soft" onClick={() => onSelect(null)}>
+            {t("escape.close")}
+          </Button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function RoomOverview({
+  rooms,
+  solved,
+  t,
+}: {
+  rooms: PublicEscapeRoom[];
+  solved: string[];
+  t: Translate;
+}) {
+  if (rooms.length === 0) {
+    return null;
+  }
+  return (
+    <section className={styles.overview} aria-label={t("escape.overviewTitle")}>
+      <span className={styles.label}>{t("escape.overviewTitle")}</span>
+      <ul>
+        {rooms.map((room) => {
+          const done =
+            room.puzzle !== null && room.puzzle !== undefined
+              ? solved.includes(`r${room.ordinal}_puzzle`)
+              : room.questions.every((question) =>
+                  solved.includes(`r${room.ordinal}_q${question.ordinal}`),
+                );
+          return (
+            <li key={room.id}>
+              <b>{room.name}</b>{" "}
+              <span>
+                {done ? t("escape.overviewSolved") : t("escape.overviewOpen")}
+              </span>
+              {done ? <span> · {room.item.name}</span> : null}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

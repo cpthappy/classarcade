@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { translate } from "@/lib/i18n/translate";
 import { MAX_UPLOAD_BYTES, parseSourceLink } from "@/lib/source-input";
 
 describe("parseSourceLink", () => {
@@ -40,7 +41,8 @@ describe("parseSourceLink", () => {
       const result = parseSourceLink(input);
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.message).toContain("vollständigen Link");
+        expect(translate("de", result.messageKey)).toContain("vollständigen Link");
+        expect(translate("en", result.messageKey)).toContain("full link");
       }
     }
   });
@@ -66,7 +68,7 @@ describe("parseSourceLink", () => {
       const result = parseSourceLink(input);
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.message).toContain("http oder https");
+        expect(translate("de", result.messageKey)).toContain("http oder https");
       }
     }
   });

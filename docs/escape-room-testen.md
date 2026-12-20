@@ -1,6 +1,6 @@
 # Escape Room manuell testen
 
-**Stand:** 19.12.2026 · **Branch:** `feat/escape-room-gruppenmodus`
+**Stand:** 20.12.2026 · **Branch:** `feat/escape-room-gruppenmodus`
 
 Diese Seite beschreibt den lokalen Testaufbau und die Testpfade für den
 Escape Room. Im Gruppenmodus hat jeder Raum **ein gemeinsames Rätsel mit
@@ -13,8 +13,11 @@ ihre eigenen Hinweise. Erst zusammen ergibt sich die Lösung, die die Tür öffn
 
    ```sh
    cd backend
-   .venv/Scripts/python.exe -m scripts.seed_demo
+   python -m scripts.seed_demo
    ```
+
+   Im aktivierten venv (`python`); ohne Aktivierung Windows
+   `.venv/Scripts/python.exe`, Linux und macOS `.venv/bin/python`.
 
    Das Skript ersetzt die vier Demo-Spiele mit festen IDs und druckt alle Links,
    Lösungen und Hinweise je Sitz.
@@ -23,7 +26,7 @@ ihre eigenen Hinweise. Erst zusammen ergibt sich die Lösung, die die Tür öffn
 
    ```sh
    DATABASE_URL="sqlite+aiosqlite:///./dev-local.db" \
-     .venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+     python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
    ```
 
 3. Frontend starten (aus `frontend/`): `npm run dev`, dann `http://localhost:3000`.
@@ -75,7 +78,9 @@ localStorage.setItem(
    (Verschiebung drei). Gemeinsam ergibt sich `LICHT`.
 6. Raum 3 mit `25` löst den Ausgang aus.
 7. **Sitz freigeben** testen: eine Person gibt den Sitz der anderen frei; deren
-   Hinweise erscheinen dann bei ihr als „Hinweise von Sitz B (freigegeben)“.
+   Hinweise erscheinen dann als „Hinweise von Sitz B (freigegeben)“, die
+   Person kann nicht mehr antworten und der Sitz ist für einen neuen Beitritt
+   wieder frei.
 
 ### Team zu 3
 

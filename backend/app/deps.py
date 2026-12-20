@@ -19,13 +19,6 @@ from app.ratelimit import DailyBudget, RateLimiter, StreamLimiter
 from app.services.events import EventBus
 from app.services.generation import GenerationService
 
-MESSAGES = {
-    "game_not_found": "Dieses Spiel gibt es nicht.",
-    "game_expired": "Dieses Spiel ist nicht mehr verfügbar.",
-    "game_closed": "Dieses Spiel wurde beendet.",
-    "invalid_token": "Der Zugang ist ungültig.",
-}
-
 
 def client_ip(request: Request) -> str:
     """Hinter Caddy liegt die echte Adresse im letzten X-Forwarded-For-Eintrag."""
@@ -68,18 +61,18 @@ def is_closed(game: Game) -> bool:
 
 def _ensure_usable(game: Game) -> None:
     if is_expired(game):
-        raise ApiError(410, "game_expired", MESSAGES["game_expired"])
+        raise ApiError(410, "game_expired")
     if is_closed(game):
-        raise ApiError(410, "game_closed", MESSAGES["game_closed"])
+        raise ApiError(410, "game_closed")
 
 
 async def load_game(session: AsyncSession, game_id: UUID, *, allow_closed: bool = False) -> Game:
     game = await session.get(Game, game_id)
     if game is None:
-        raise ApiError(404, "game_not_found", MESSAGES["game_not_found"])
+        raise ApiError(404, "game_not_found")
     if allow_closed:
         if is_expired(game):
-            raise ApiError(410, "game_expired", MESSAGES["game_expired"])
+            raise ApiError(410, "game_expired")
     else:
         _ensure_usable(game)
     return game
@@ -96,10 +89,10 @@ async def load_game_with_questions(
     )
     game = result.unique().scalar_one_or_none()
     if game is None:
-        raise ApiError(404, "game_not_found", MESSAGES["game_not_found"])
+        raise ApiError(404, "game_not_found")
     if allow_closed:
         if is_expired(game):
-            raise ApiError(410, "game_expired", MESSAGES["game_expired"])
+            raise ApiError(410, "game_expired")
     else:
         _ensure_usable(game)
     return game
@@ -107,10 +100,10 @@ async def load_game_with_questions(
 
 def _bearer_token(authorization: str | None) -> str:
     if not authorization or not authorization.lower().startswith("bearer "):
-        raise ApiError(401, "invalid_token", MESSAGES["invalid_token"])
+        raise ApiError(401, "invalid_token")
     token = authorization[7:].strip()
     if not token:
-        raise ApiError(401, "invalid_token", MESSAGES["invalid_token"])
+        raise ApiError(401, "invalid_token")
     return token
 
 
@@ -130,7 +123,7 @@ async def _require_token(
     if not secrets.compare_digest(
         token.encode("utf-8"), game.result_token.encode("utf-8")
     ):
-        raise ApiError(401, "invalid_token", MESSAGES["invalid_token"])
+        raise ApiError(401, "invalid_token")
     return game
 
 
