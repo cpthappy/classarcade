@@ -479,7 +479,7 @@ export const en: Record<TranslationKey, string> = {
     "This link shows results and answers. Do not show it on the projector or share it with the class.",
   "share.reportMissing":
     "The report link is not stored on this device. Open this page on the device where you created the game.",
-  "share.reportPending": "Preparing report link",
+  "share.reportPending": "Preparing the report link",
   "share.nextTitle": "What happens next",
   "share.nextQr": "Show the QR code",
   "share.nextPlay": "The class plays on phones",

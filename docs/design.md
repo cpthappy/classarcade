@@ -197,7 +197,7 @@ Ist die Generierung nicht konfiguriert, zeigt `/create` die Meldung des Backends
 
 | Route | Rolle | Stream |
 |---|---|---|
-| `/` | Einstieg: Hauptaktion neues Spiel erzeugen, Verweise auf Quiz und Probeklausuren | C |
+| `/` | Einstieg: Hauptaktion neues Spiel erzeugen, Verweise auf Quiz, Probeklausuren und Hausaufgaben | C |
 | `/create` | Thema, Klassenstufe, Spieltyp, Generierung verfolgen | C |
 | `/probeklausuren` | Ablauf mit mehr Fragen und Materialien | C |
 | `/hausaufgaben` | Ablauf mit drei Fragen und sofortiger Rückmeldung | C |
