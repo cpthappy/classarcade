@@ -156,7 +156,6 @@ export function CreateForm({ mode }: CreateFormProps) {
     const orderedTypes = QUESTION_TYPES.map((entry) => entry.value).filter((value) =>
       questionTypes.includes(value),
     );
-    const gradeLevel = translate(contentLanguage, "common.grade", { grade });
 
     setLoading(true);
     setStatus(null);
@@ -224,6 +223,7 @@ export function CreateForm({ mode }: CreateFormProps) {
   const selectedTypeLabels = QUESTION_TYPES.filter((entry) =>
     questionTypes.includes(entry.value),
   ).map((entry) => t(entry.labelKey));
+  const gradeLevel = translate(contentLanguage, "common.grade", { grade });
 
   return (
     <div className={styles.layout}>
@@ -417,7 +417,7 @@ export function CreateForm({ mode }: CreateFormProps) {
       <Card className={styles.aside}>
         <span className={styles.eyebrow}>{t("create.preview.eyebrow")}</span>
         <p className={styles.previewTitle}>
-          {t(mode.nameKey)} · {translate(contentLanguage, "common.grade", { grade })}
+          {t(mode.nameKey)} · {gradeLevel}
         </p>
         <p className={styles.previewTopic}>
           {topic.trim() || t("create.preview.noTopic")}
